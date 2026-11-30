@@ -668,6 +668,7 @@
   "bookingDetails.unknownGuest": "Huésped desconocido",
   "bookingDetails.nights": "noches",
   "bookingDetails.accessCodes": "Códigos de acceso",
+  "bookings.cancelled": "Cancelada",
   "bookings.checkinCompleted": "Check-in completado",
   "bookings.checkinPending": "Check-in pendiente",
   "bookings.pvSent": "SES Parte de Viajeros registrado",

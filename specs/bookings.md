@@ -105,6 +105,8 @@ List and read bookings, with fields filtered by the caller's role.
   - **Contractor:** 403 on the property and single-booking endpoints; `GET /v1/bookings` leaves
     out the bookings of those properties. Their only booking view is the
     `booking_context` on a cleaning task (see crew-access).
+  - Cancelled bookings stay in the dashboard list with a "Cancelled" badge instead of the status
+    icons, and never show the ongoing-stay dot.
 - **Tests:** `BookingsPropertiesAccessControlTest`.
 
 ### BOOK-003 · Edit a booking
