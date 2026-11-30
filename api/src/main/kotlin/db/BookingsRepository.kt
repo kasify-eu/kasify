@@ -585,27 +585,23 @@ WHERE apartamento_id = $1
         }
 
     /**
-     * Bookings of [channel] the sync has seen and cancelled (`cancelled_at` set) that haven't ended and
-     * still have access codes to revoke.
+     * (booking, property) ids of cancelled bookings that haven't ended and still have access codes to
+     * revoke. Only direct bookings, which just their owner cancels, and bookings the sync has seen: the
+     * sync used to cancel hand-entered channel bookings by mistake, and those may have a valid guest.
      */
-    suspend fun getCancelledBookingIdsWithAccessCodes(
-        propertyId: Uuid,
-        channel: BookingChannel,
-    ): List<Uuid> =
+    suspend fun getCancelledBookingsWithAccessCodes(): List<Pair<Uuid, Uuid>> =
         dbQuery {
             BookingsTable
                 .innerJoin(CalendarEventsTable, { BookingsTable.calendarEventId }, { CalendarEventsTable.id })
                 .innerJoin(BookingAccessCodesTable, { BookingsTable.id }, { BookingAccessCodesTable.bookingId })
-                .select(BookingsTable.id)
+                .select(BookingsTable.id, BookingsTable.propertyId)
                 .where {
-                    (BookingsTable.propertyId eq propertyId) and
-                        (BookingsTable.channel eq channel) and
-                        (BookingsTable.status eq BookingStatus.Cancelled) and
+                    (BookingsTable.status eq BookingStatus.Cancelled) and
                         (BookingsTable.cancelledAt.isNotNull()) and
-                        (BookingsTable.lastSyncAt.isNotNull()) and
+                        ((BookingsTable.lastSyncAt.isNotNull()) or (BookingsTable.channel eq BookingChannel.Direct)) and
                         (BookingAccessCodesTable.deletedAt.isNull()) and
                         (CalendarEventsTable.to greaterEq OffsetDateTime.now(ZoneOffset.UTC))
-                }.map { it[BookingsTable.id] }
+                }.map { it[BookingsTable.id] to it[BookingsTable.propertyId] }
                 .distinct()
         }
 

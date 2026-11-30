@@ -21,6 +21,7 @@ import eu.kasify.plugins.airbnb.AirbnbCalendarSyncPlugin
 import eu.kasify.plugins.airbnb.AirbnbIcalEvent
 import eu.kasify.plugins.booking.BookingCalendarSyncPlugin
 import eu.kasify.routes.BaseRouteDBTests
+import eu.kasify.services.BookingCancellationService
 import eu.kasify.services.BookingService
 import eu.kasify.services.ChannelBookingService
 import eu.kasify.services.SmartlocksService
@@ -61,24 +62,22 @@ class CalendarImportJobTest : BaseRouteDBTests() {
     private val propertiesRepository = PropertiesRepository()
     private val smartlocksService = mockk<SmartlocksService>(relaxUnitFun = true)
 
+    private val bookingService = BookingService(bookingsRepository, tasksRepository, propertiesRepository, GuestsRepository())
+
     private val job =
         CalendarImportJob(
             bookingsRepository = bookingsRepository,
             propertyChannelIntegrationsRepository = PropertyChannelIntegrationsRepository(),
-            bookingService =
-                BookingService(
-                    bookingsRepository = bookingsRepository,
-                    tasksRepository = tasksRepository,
-                    propertiesRepository = propertiesRepository,
-                    guestsRepository = GuestsRepository(),
-                ),
-            channelBookingService =
-                ChannelBookingService(
-                    bookingsRepository = bookingsRepository,
-                    tasksRepository = tasksRepository,
-                    propertiesRepository = propertiesRepository,
-                    bookingAccessCodesRepository = BookingAccessCodesRepository(),
-                    smartlocksService = smartlocksService,
+            bookingService = bookingService,
+            channelBookingService = ChannelBookingService(bookingsRepository, tasksRepository, propertiesRepository, smartlocksService),
+            bookingCancellationService =
+                BookingCancellationService(
+                    bookingsRepository,
+                    tasksRepository,
+                    propertiesRepository,
+                    BookingAccessCodesRepository(),
+                    smartlocksService,
+                    bookingService,
                 ),
             airbnbPlugin = airbnbPlugin,
             bookingPlugin = mockk<BookingCalendarSyncPlugin>(),
@@ -573,7 +572,7 @@ class CalendarImportJobTest : BaseRouteDBTests() {
     /** An Airbnb booking the owner typed in, with its auto-created cleaning task. */
     private fun enterByHand() =
         runBlocking {
-            BookingService(bookingsRepository, tasksRepository, propertiesRepository, GuestsRepository())
+            bookingService
                 .createBookingWithCleaningTask(
                     BookingData(from = futureFrom, to = futureTo, channel = BookingChannel.Airbnb, channelId = channelId),
                     propertyId,
@@ -642,6 +641,20 @@ class CalendarImportJobTest : BaseRouteDBTests() {
         sync(id = otherEvent)
 
         assertEquals(listOf("111111"), remainingCodes())
+    }
+
+    @Test
+    fun `BOOK-004 leftover codes of a cancelled direct booking are revoked without any calendar`() {
+        enterByHand()
+        testDBConnection.executeQuery("UPDATE bookings SET channel = 'direct'")
+        addAccessCodes("111111")
+        stubRevocation()
+        runBlocking { bookingsRepository.cancelBooking(booking().id) }
+        testDBConnection.executeQuery("DELETE FROM property_channel_integrations")
+
+        job.execute(null)
+
+        assertEquals(emptyList(), remainingCodes())
     }
 
     @Test

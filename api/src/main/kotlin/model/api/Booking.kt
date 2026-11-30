@@ -87,6 +87,11 @@ class Booking(
     @Serializable(with = JavaOffsetDateTimeSerializer::class)
     @SerialName("last_sync_at")
     val lastSyncAt: OffsetDateTime? = null,
+    // Whether its channel's sync owns the booking, so dates and status can't be changed here. Only set
+    // on single-booking responses, null in lists.
+    @VisibleTo(Visibility.MANAGER)
+    @SerialName("synced_by_channel")
+    val syncedByChannel: Boolean? = null,
     // SES communication state (PV/RH × alta/anulación) — the single source of truth for a booking's
     // SES Hospedajes status. Derived per-type by clients from these rows.
     @VisibleTo(Visibility.MANAGER)
@@ -111,6 +116,7 @@ class Booking(
             cleaningTask: eu.kasify.model.Task? = null,
             sesCommunications: List<eu.kasify.model.SesCommunication>? = null,
             role: String? = null,
+            syncedByChannel: Boolean? = null,
         ): Booking =
             Booking(
                 id = booking.id,
@@ -147,6 +153,7 @@ class Booking(
                 createdAt = booking.createdAt,
                 checkinCompletedAt = booking.checkinCompletedAt,
                 lastSyncAt = booking.lastSyncAt,
+                syncedByChannel = syncedByChannel,
                 sesCommunications = sesCommunications?.map { SesCommunicationDto.from(it) } ?: emptyList(),
                 accessCodes =
                     accessCodes?.map {

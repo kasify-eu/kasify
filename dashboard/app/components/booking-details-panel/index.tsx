@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { showSuccessToast, showErrorToast, showWarningToast } from "~/lib/toast";
 import { sesLockSubmittedAt } from "~/lib/ses-status";
 import { Alert } from "@mantine/core";
+import { MainButton } from "~/components/main-button/main-button";
 import { ApiClient, ApiClientError, createApiConfig } from "~/lib/api-client";
 import { type Booking, DEFAULT_PAYMENT_TYPE } from "~/types/bookings";
 import type { GuestRegistrationRequest } from "~/types/checkin";
@@ -13,12 +14,14 @@ import { GuestDetailsDrawer, type GuestDetailsDrawerMode } from "~/components/gu
 import { AccessCodesSection } from "./AccessCodesSection";
 import { BookingInfoSection } from "./BookingInfoSection";
 import { BookingPanelHeader } from "./BookingPanelHeader";
+import { CancelBookingModal } from "./CancelBookingModal";
 import { CheckinSection } from "./CheckinSection";
 import { CleaningTaskSection } from "./CleaningTaskSection";
 import { DeleteAccessCodeModal } from "./DeleteAccessCodeModal";
 import { GuestDetailsForm } from "./GuestDetailsForm";
 import { GuestStaySummarySection, type StaySummaryData } from "./GuestStaySummarySection";
 import { useBookingDetails } from "./useBookingDetails";
+import classes from "./booking-details-panel.module.css";
 
 function formatShortDate(dateStr: string): string {
   const d = new Date(dateStr);
@@ -77,6 +80,7 @@ export function BookingDetailsPanel({
   const [actionLoading, setActionLoading] = useState(false);
   const [accessCodeToDelete, setAccessCodeToDelete] = useState<string | null>(null);
   const [editingTimes, setEditingTimes] = useState(false);
+  const [cancelModalOpened, setCancelModalOpened] = useState(false);
   const [selectedGuestId, setSelectedGuestId] = useState<string | null>(null);
   const [guestDrawerMode, setGuestDrawerMode] = useState<GuestDetailsDrawerMode>("view");
   const [pendingSlotIndex, setPendingSlotIndex] = useState<number | null>(null);
@@ -97,6 +101,7 @@ export function BookingDetailsPanel({
   // doesn't briefly re-appear next time the booking drawer is opened.
   useEffect(() => {
     if (!opened) {
+      setCancelModalOpened(false);
       setSelectedGuestId(null);
       setPendingSlotIndex(null);
       setGuestDrawerMode("view");
@@ -264,6 +269,29 @@ export function BookingDetailsPanel({
     }
   };
 
+  const handleCancelBooking = async () => {
+    if (!bookingId) return;
+    setActionLoading(true);
+    try {
+      const response = await apiClient.cancelBooking(bookingId);
+      setBooking(response.data);
+      setCancelModalOpened(false);
+      // Codes still listed are the ones the smart lock couldn't revoke.
+      if ((response.data.access_codes?.length ?? 0) > 0) {
+        showWarningToast(t("bookingDetails.toast.bookingCancelledCodesLeft"));
+      } else {
+        showSuccessToast(t("bookingDetails.toast.bookingCancelled"));
+      }
+      onUpdate?.();
+    } catch (err) {
+      showErrorToast(
+        translateApiError(err, "bookingDetails.toast.bookingCancelError"),
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const dateInfo = useMemo(() => {
     if (!booking) {
       return {
@@ -299,6 +327,19 @@ export function BookingDetailsPanel({
   const showCheckin = showsCheckinSection || admin;
   const canEditGuest = showsCheckinSection;
   const canEditTimes = showsCheckinSection;
+
+  const isCancelled = booking?.status.toLowerCase() === "cancelled";
+  // `to` is a plain YYYY-MM-DD, so compare it with today's local date in that format: a stay that ends
+  // today can still be cancelled.
+  const hasEnded =
+    booking != null && booking.to < new Date().toLocaleDateString("en-CA");
+  const canCancelBooking =
+    booking != null &&
+    !admin &&
+    propertyRole === PropertyAccessLevel.Owner &&
+    booking.synced_by_channel === false &&
+    !isCancelled &&
+    !hasEnded;
 
   const guestFullName = booking
     ? `${booking.guest_first_name || ""} ${booking.guest_last_name || ""}`.trim() ||
@@ -399,6 +440,12 @@ export function BookingDetailsPanel({
           </Alert>
         )}
 
+        {isCancelled && (
+          <Alert color="red" mt="md">
+            {t("bookingDetails.cancelledNotice")}
+          </Alert>
+        )}
+
         {booking && (
           <>
             <BookingInfoSection
@@ -456,7 +503,7 @@ export function BookingDetailsPanel({
                 onCreateAccessCode={handleCreateAccessCode}
                 onDeleteAccessCode={setAccessCodeToDelete}
                 loading={actionLoading}
-                isCompleted={new Date(booking.to) < new Date()}
+                isCompleted={isCancelled || new Date(booking.to) < new Date()}
               />
             )}
 
@@ -480,9 +527,24 @@ export function BookingDetailsPanel({
                 loading={actionLoading}
               />
             )}
+
+            {canCancelBooking && (
+              <div className={classes.cancelBooking}>
+                <MainButton variant="danger" onClick={() => setCancelModalOpened(true)}>
+                  {t("bookingDetails.cancelBooking")}
+                </MainButton>
+              </div>
+            )}
           </>
         )}
       </DetailsDrawer>
+
+      <CancelBookingModal
+        opened={cancelModalOpened}
+        onClose={() => setCancelModalOpened(false)}
+        onConfirm={handleCancelBooking}
+        loading={actionLoading}
+      />
 
       <DeleteAccessCodeModal
         opened={accessCodeToDelete !== null}

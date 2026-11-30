@@ -1,23 +1,20 @@
 package eu.kasify.services
 
-import eu.kasify.db.BookingAccessCodesRepository
 import eu.kasify.db.BookingsRepository
 import eu.kasify.db.PropertiesRepository
 import eu.kasify.db.TasksRepository
-import eu.kasify.db.model.BookingChannel
 import eu.kasify.db.model.BookingStatus
 import eu.kasify.model.Booking
 import eu.kasify.model.ChannelBookingUpdate
 import eu.kasify.utils.createLocalTimeUtc
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.time.temporal.ChronoUnit
-import kotlin.uuid.Uuid
 
 private val logger = KotlinLogging.logger {}
 
 /**
  * Applies a channel's changes to an imported booking (BOOK-005) and carries moved dates and
- * cancellations over to what hangs off the stay: smart-lock access codes and the cleaning task.
+ * reconfirmations over to what hangs off the stay: smart-lock access codes and the cleaning task.
  *
  * The carry-over is best-effort: the booking is already saved, so a failure is logged and never
  * aborts the sync.
@@ -26,7 +23,6 @@ class ChannelBookingService(
     private val bookingsRepository: BookingsRepository,
     private val tasksRepository: TasksRepository,
     private val propertiesRepository: PropertiesRepository,
-    private val bookingAccessCodesRepository: BookingAccessCodesRepository,
     private val smartlocksService: SmartlocksService,
 ) {
     suspend fun applyUpdate(
@@ -39,46 +35,6 @@ class ChannelBookingService(
 
         if (existing.to != update.to) moveCleaningTasks(existing, update)
         if (existing.from != update.from || existing.to != update.to) moveAccessCodes(existing, update)
-    }
-
-    /**
-     * Cancels a booking its channel dropped, along with its pending tasks. Access codes are revoked by
-     * [revokeAccessCodesOfCancelledBookings].
-     */
-    suspend fun cancel(booking: Booking) {
-        bookingsRepository.cancelBooking(booking.id)
-        try {
-            tasksRepository.cancelTasksForBooking(booking.id)
-        } catch (e: Exception) {
-            logger.error(e) { "Failed to cancel the tasks of cancelled booking ${booking.id}" }
-        }
-    }
-
-    /**
-     * Revokes every access code left on cancelled bookings. Discovery-driven rather than a step of
-     * [cancel], so a lock that can't be reached is retried on each sync until the stay ends instead of
-     * leaving a working code behind.
-     */
-    suspend fun revokeAccessCodesOfCancelledBookings(
-        propertyId: Uuid,
-        channel: BookingChannel,
-    ) {
-        try {
-            val bookingIds = bookingsRepository.getCancelledBookingIdsWithAccessCodes(propertyId, channel)
-            if (bookingIds.isEmpty()) return
-            val property = propertiesRepository.getProperty(propertyId) ?: return
-            bookingIds.flatMap { bookingAccessCodesRepository.getByBookingId(it) }.forEach { accessCode ->
-                try {
-                    smartlocksService.deleteAccessCode(accessCode, property.accountId)
-                } catch (e: Exception) {
-                    logger.error(e) {
-                        "Failed to revoke access code ${accessCode.id} of cancelled booking ${accessCode.bookingId}, will retry"
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            logger.error(e) { "Failed to revoke access codes of cancelled bookings on property $propertyId" }
-        }
     }
 
     private suspend fun restoreTasks(booking: Booking) {

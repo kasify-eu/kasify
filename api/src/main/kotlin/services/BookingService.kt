@@ -100,6 +100,7 @@ class BookingService(
     /**
      * Update a booking with guard rails:
      * - Reject changes to channel-owned fields while the channel syncs the booking.
+     * - Reject status changes: cancelling has side effects, see [BookingCancellationService].
      * - Reject guest-count changes once the booking has been submitted to SES.
      * - After a guest-count change, recompute checkin_completed_at to reflect
      *   the new expected vs. registered comparison (registered guests come
@@ -115,6 +116,13 @@ class BookingService(
             throw ConflictException(
                 Errors.ERROR_BOOKING_MANAGED_BY_CHANNEL,
                 code = Errors.CODE_BOOKING_MANAGED_BY_CHANNEL,
+            )
+        }
+
+        if (data.status != null && data.status != existing.status) {
+            throw ConflictException(
+                Errors.ERROR_BOOKING_STATUS_NOT_EDITABLE,
+                code = Errors.CODE_BOOKING_STATUS_NOT_EDITABLE,
             )
         }
 
@@ -155,7 +163,7 @@ class BookingService(
      * property. Anything else has no other owner (entered by hand, or the sync was removed), so it
      * stays editable.
      */
-    private suspend fun isSyncedByChannel(booking: Booking): Boolean =
+    suspend fun isSyncedByChannel(booking: Booking): Boolean =
         booking.lastSyncAt != null &&
             channelIntegrationsRepository
                 .getIntegrationsByPropertyId(booking.propertyId)

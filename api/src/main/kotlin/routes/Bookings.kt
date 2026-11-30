@@ -7,6 +7,7 @@ import eu.kasify.db.PropertiesRepository
 import eu.kasify.db.SesCommunicationsRepository
 import eu.kasify.db.TasksRepository
 import eu.kasify.db.model.PropertyAccessLevel
+import eu.kasify.model.Property
 import eu.kasify.model.api.Booking
 import eu.kasify.model.api.SecuritySerializer
 import eu.kasify.model.api.requests.BookingData
@@ -23,6 +24,7 @@ import eu.kasify.routes.extensions.getPathProperty
 import eu.kasify.routes.extensions.getProperty
 import eu.kasify.security.getKasifyUser
 import eu.kasify.services.AuthorizationService
+import eu.kasify.services.BookingCancellationService
 import eu.kasify.services.BookingService
 import eu.kasify.services.GuestHydrationService
 import eu.kasify.services.SmartlocksService
@@ -44,6 +46,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.koin.ktor.ext.inject
+import eu.kasify.model.Booking as DbBooking
 
 @OptIn(ExperimentalKtorApi::class)
 fun Application.configureBookingsRouting() {
@@ -57,7 +60,23 @@ fun Application.configureBookingsRouting() {
     val guestHydrationService by inject<GuestHydrationService>()
     val tasksRepository by inject<TasksRepository>()
     val smartlocksService by inject<SmartlocksService>()
+    val bookingCancellationService by inject<BookingCancellationService>()
     val logger = KotlinLogging.logger {}
+
+    suspend fun ownerBooking(
+        booking: DbBooking,
+        property: Property,
+    ): Booking =
+        Booking.from(
+            booking,
+            property,
+            bookingAccessCodesRepository.getByBookingId(booking.id),
+            guestHydrationService.hydrate(guestsRepository.getAllGuestsByBooking(booking.id)),
+            tasksRepository.getCleaningTaskByBookingId(booking.id),
+            sesCommunications = communicationsRepository.listByBooking(booking.id),
+            role = "owner",
+            syncedByChannel = bookingService.isSyncedByChannel(booking),
+        )
 
     versionedRouting {
         authenticatedAndRateLimited {
@@ -294,6 +313,7 @@ fun Application.configureBookingsRouting() {
                         cleaningTask,
                         sesCommunications = sesCommunications,
                         role = access.role,
+                        syncedByChannel = bookingService.isSyncedByChannel(booking),
                     )
                 call.respond(SecuritySerializer.serialize(apiBooking, access))
             }.describe {
@@ -311,6 +331,46 @@ fun Application.configureBookingsRouting() {
                         description = "Caller lacks access to the property, or is a contractor"
                     }
                     HttpStatusCode.NotFound { description = "Booking not found" }
+                }
+            }
+
+            post("/bookings/{id}/cancel") {
+                val user = call.getKasifyUser()
+                val booking = call.getPathBooking(service)
+                val property = call.getProperty(propertiesService, booking.propertyId)
+
+                // Only owners can cancel bookings
+                authorizationService.requireOwner(user, property)
+
+                bookingCancellationService.cancelByOwner(booking, property)
+
+                val cancelledBooking =
+                    service.getBooking(booking.id)
+                        ?: throw InternalServerException("Failed to retrieve cancelled booking")
+                call.respond(ownerBooking(cancelledBooking, property))
+            }.describe {
+                tag("Bookings")
+                summary = "Cancel booking"
+                description =
+                    "Cancels a booking that isn't synced from its channel, along with its pending tasks and access codes. " +
+                    "Codes the smart-lock provider couldn't revoke are still listed in `access_codes`."
+                parameters {
+                    path("id") { description = "Booking id" }
+                }
+                responses {
+                    HttpStatusCode.OK {
+                        description = "The cancelled booking"
+                        schema = jsonSchema<Booking>()
+                    }
+                    HttpStatusCode.Forbidden {
+                        description = "Caller is not the property owner"
+                    }
+                    HttpStatusCode.NotFound { description = "Booking not found" }
+                    HttpStatusCode.Conflict {
+                        description =
+                            "The booking is synced from its channel (code: booking.managed_by_channel), is already " +
+                            "cancelled (code: booking.already_cancelled) or its stay has ended (code: booking.already_completed)"
+                    }
                 }
             }
 
@@ -349,22 +409,7 @@ fun Application.configureBookingsRouting() {
                     }
                 }
 
-                val accessCodes = bookingAccessCodesRepository.getByBookingId(updatedBooking.id)
-                val guests = guestsRepository.getAllGuestsByBooking(updatedBooking.id)
-                val apiGuests = guestHydrationService.hydrate(guests)
-                val cleaningTask = tasksRepository.getCleaningTaskByBookingId(updatedBooking.id)
-                val sesCommunications = communicationsRepository.listByBooking(updatedBooking.id)
-                val apiBooking =
-                    Booking.from(
-                        updatedBooking,
-                        property,
-                        accessCodes,
-                        apiGuests,
-                        cleaningTask,
-                        sesCommunications = sesCommunications,
-                        role = "owner",
-                    )
-                call.respond(apiBooking)
+                call.respond(ownerBooking(updatedBooking, property))
             }.describe {
                 tag("Bookings")
                 summary = "Update booking"
@@ -390,7 +435,8 @@ fun Application.configureBookingsRouting() {
                             "Guest counts cannot be modified after the SES report has been " +
                             "submitted (code: booking.ses_already_submitted), or the request changes " +
                             "the dates, status, channel or channel id of a booking synced from its " +
-                            "channel (code: booking.managed_by_channel)"
+                            "channel (code: booking.managed_by_channel), or the status of any other " +
+                            "booking (code: booking.status_not_editable)"
                     }
                 }
             }

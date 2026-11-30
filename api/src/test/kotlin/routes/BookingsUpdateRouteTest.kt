@@ -386,6 +386,7 @@ class BookingsUpdateRouteTest : BaseRouteDBTests() {
     private fun assertPatch(
         expected: HttpStatusCode,
         vararg requests: BookingData,
+        code: String = "booking.managed_by_channel",
     ) = testApplication {
         application { configureTestModules() }
         val client = createClient()
@@ -399,7 +400,7 @@ class BookingsUpdateRouteTest : BaseRouteDBTests() {
             assertEquals(expected, response.status, "$request")
             if (expected == HttpStatusCode.Conflict) {
                 val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
-                assertEquals("booking.managed_by_channel", body["code"]?.jsonPrimitive?.content)
+                assertEquals(code, body["code"]?.jsonPrimitive?.content)
             }
         }
     }
@@ -462,14 +463,14 @@ class BookingsUpdateRouteTest : BaseRouteDBTests() {
     }
 
     @Test
-    fun `BOOK-003 direct bookings keep every field editable`() {
+    fun `BOOK-003 direct bookings keep dates and channel id editable`() {
         enableSync()
         setChannel("direct")
 
         assertPatch(
             HttpStatusCode.OK,
             BookingData(from = from.plusDays(1), to = to.plusDays(1)),
-            BookingData(status = BookingStatus.Cancelled),
+            BookingData(channelId = "NEWID"),
         )
     }
 
@@ -490,7 +491,19 @@ class BookingsUpdateRouteTest : BaseRouteDBTests() {
         assertPatch(
             HttpStatusCode.OK,
             BookingData(from = from.plusDays(1), to = to.plusDays(1)),
-            BookingData(status = BookingStatus.Cancelled),
+            BookingData(channelId = "NEWID"),
         )
+    }
+
+    @Test
+    fun `BOOK-003 the status is never editable, use the cancel endpoint`() {
+        setChannel("direct")
+
+        assertPatch(
+            HttpStatusCode.Conflict,
+            BookingData(status = BookingStatus.Cancelled),
+            code = "booking.status_not_editable",
+        )
+        assertPatch(HttpStatusCode.OK, BookingData(status = BookingStatus.Confirmed))
     }
 }

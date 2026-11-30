@@ -33,6 +33,14 @@ object Errors {
     const val CODE_BOOKING_MANAGED_BY_CHANNEL = "booking.managed_by_channel"
     const val ERROR_BOOKING_MANAGED_BY_CHANNEL =
         "Dates, status and channel of a synced booking can only be changed in its channel"
+    const val CODE_BOOKING_STATUS_NOT_EDITABLE = "booking.status_not_editable"
+    const val ERROR_BOOKING_STATUS_NOT_EDITABLE = "The booking status can't be edited; use the cancel endpoint to cancel it"
+
+    // Bookings — cancellation by the owner (BOOK-004).
+    const val CODE_BOOKING_ALREADY_CANCELLED = "booking.already_cancelled"
+    const val ERROR_BOOKING_ALREADY_CANCELLED = "Booking is already cancelled"
+    const val CODE_BOOKING_ALREADY_COMPLETED = "booking.already_completed"
+    const val ERROR_BOOKING_CANCEL_ALREADY_ENDED = "A stay that has already ended can't be cancelled"
 
     // Checkin — codes (returned to the frontend for translated error display)
     const val CODE_CHECKIN_CLOSED = "checkin.closed"

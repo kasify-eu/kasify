@@ -239,6 +239,10 @@ export class ApiClient {
     return this.get<Booking>(`/bookings/${bookingId}`);
   }
 
+  async cancelBooking(bookingId: string): Promise<ApiResponse<Booking>> {
+    return this.post<Booking>(`/bookings/${bookingId}/cancel`, {});
+  }
+
   async createBooking(propertyId: string, data: Omit<CreateBookingRequest, "property_id">): Promise<ApiResponse<Booking>> {
     return this.post<Booking>(`/properties/${propertyId}/bookings`, data);
   }

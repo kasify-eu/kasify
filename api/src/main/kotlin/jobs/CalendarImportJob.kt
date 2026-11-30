@@ -16,6 +16,7 @@ import eu.kasify.plugins.PluginFactory
 import eu.kasify.plugins.airbnb.AirbnbCalendarSyncPlugin
 import eu.kasify.plugins.booking.BookingCalendarSyncPlugin
 import eu.kasify.security.EncryptionService
+import eu.kasify.services.BookingCancellationService
 import eu.kasify.services.BookingService
 import eu.kasify.services.ChannelBookingService
 import eu.kasify.services.SmartlocksService
@@ -44,34 +45,48 @@ class CalendarImportJob(
     private val propertyChannelIntegrationsRepository: PropertyChannelIntegrationsRepository,
     private val bookingService: BookingService,
     private val channelBookingService: ChannelBookingService,
+    private val bookingCancellationService: BookingCancellationService,
     private val airbnbPlugin: AirbnbCalendarSyncPlugin,
     private val bookingPlugin: BookingCalendarSyncPlugin,
 ) : Job {
     // Quartz instantiates jobs via the no-arg constructor; production deps are wired here.
-    // The private secondary constructor lets the whole dependency tree share these repositories.
-    constructor() : this(BookingsRepository(), TasksRepository(), PropertiesRepository())
+    // The private secondary constructors let the whole dependency tree share these instances.
+    constructor() : this(BookingsRepository(), TasksRepository(), PropertiesRepository(), BookingAccessCodesRepository())
 
     private constructor(
         bookingsRepository: BookingsRepository,
         tasksRepository: TasksRepository,
         propertiesRepository: PropertiesRepository,
+        bookingAccessCodesRepository: BookingAccessCodesRepository,
+    ) : this(
+        bookingsRepository = bookingsRepository,
+        tasksRepository = tasksRepository,
+        propertiesRepository = propertiesRepository,
+        bookingAccessCodesRepository = bookingAccessCodesRepository,
+        bookingService = BookingService(bookingsRepository, tasksRepository, propertiesRepository, GuestsRepository()),
+        smartlocksService = buildSmartlocksService(propertiesRepository, bookingAccessCodesRepository),
+    )
+
+    private constructor(
+        bookingsRepository: BookingsRepository,
+        tasksRepository: TasksRepository,
+        propertiesRepository: PropertiesRepository,
+        bookingAccessCodesRepository: BookingAccessCodesRepository,
+        bookingService: BookingService,
+        smartlocksService: SmartlocksService,
     ) : this(
         bookingsRepository = bookingsRepository,
         propertyChannelIntegrationsRepository = PropertyChannelIntegrationsRepository(),
-        bookingService =
-            BookingService(
-                bookingsRepository = bookingsRepository,
-                tasksRepository = tasksRepository,
-                propertiesRepository = propertiesRepository,
-                guestsRepository = GuestsRepository(),
-            ),
-        channelBookingService =
-            ChannelBookingService(
-                bookingsRepository = bookingsRepository,
-                tasksRepository = tasksRepository,
-                propertiesRepository = propertiesRepository,
-                bookingAccessCodesRepository = BookingAccessCodesRepository(),
-                smartlocksService = buildSmartlocksService(propertiesRepository),
+        bookingService = bookingService,
+        channelBookingService = ChannelBookingService(bookingsRepository, tasksRepository, propertiesRepository, smartlocksService),
+        bookingCancellationService =
+            BookingCancellationService(
+                bookingsRepository,
+                tasksRepository,
+                propertiesRepository,
+                bookingAccessCodesRepository,
+                smartlocksService,
+                bookingService,
             ),
         airbnbPlugin = AirbnbCalendarSyncPlugin(),
         bookingPlugin = BookingCalendarSyncPlugin(),
@@ -95,6 +110,9 @@ class CalendarImportJob(
                     integrations.forEach { integration ->
                         if (syncIntegration(integration)) succeeded++ else failed++
                     }
+                    // After the syncs, so bookings a feed brought back are confirmed again and skipped.
+                    bookingCancellationService.revokeLeftoverAccessCodes()
+
                     val durationMs = System.currentTimeMillis() - startedAt
 
                     logger.info { "calendar.sync.done succeeded=$succeeded failed=$failed duration_ms=$durationMs" }
@@ -154,7 +172,7 @@ class CalendarImportJob(
                             )
                         futureBookings.forEach { existingBooking ->
                             if (existingBooking.channelId !in feedChannelIds) {
-                                channelBookingService.cancel(existingBooking)
+                                bookingCancellationService.cancel(existingBooking)
                                 cancelled++
                                 logger.warn {
                                     "calendar.sync.booking.cancel booking_id=${existingBooking.id} " +
@@ -163,9 +181,6 @@ class CalendarImportJob(
                             }
                         }
                     }
-
-                    // After the upserts, so bookings the feed brought back are confirmed again and skipped.
-                    channelBookingService.revokeAccessCodesOfCancelledBookings(integration.propertyId, integration.channel)
 
                     propertyChannelIntegrationsRepository.markSyncSucceeded(integration.id)
                     val totalMs = System.currentTimeMillis() - integrationStartedAt
@@ -266,11 +281,14 @@ class CalendarImportJob(
     private enum class UpsertOutcome { Inserted, Updated, Unchanged }
 
     private companion object {
-        fun buildSmartlocksService(propertiesRepository: PropertiesRepository): SmartlocksService {
+        fun buildSmartlocksService(
+            propertiesRepository: PropertiesRepository,
+            bookingAccessCodesRepository: BookingAccessCodesRepository,
+        ): SmartlocksService {
             val encryptionService = EncryptionService()
             val integrationsRepository = IntegrationsRepository(propertiesRepository, encryptionService)
             return SmartlocksService(
-                BookingAccessCodesRepository(),
+                bookingAccessCodesRepository,
                 SmartlocksRepository(),
                 PluginFactory(integrationsRepository, UnifiSessionManager(integrationsRepository, encryptionService)),
             )
