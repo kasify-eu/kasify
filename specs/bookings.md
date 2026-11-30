@@ -40,10 +40,11 @@ It is the anchor for cleaning tasks, smart-lock access codes, guest check-in and
   (`BookingChannel`).
 - **Direct booking**: created in Kasify by the host (`channel = direct`). Kasify owns it.
 - **Imported booking**: synced from an external channel's iCal feed. The channel owns it;
-  Kasify holds a mirror. In code: the property has an enabled sync for the booking's channel and
-  the channel has an iCal plugin (`BookingService.isSyncedByChannel`).
-- **Hand-entered channel booking**: created by the owner for a non-direct channel. If that channel
-  isn't synced on the property, nobody else owns it and it's edited like a direct booking.
+  Kasify holds a mirror. In code: the sync has seen it in the feed (`last_sync_at` is set).
+- **Hand-entered channel booking**: created by the owner for a non-direct channel and never seen
+  in its feed (`last_sync_at` is null). Nobody else owns it, so it's edited like a direct booking
+  and the sync never cancels it. If its `channel_id` later shows up in the feed, it becomes
+  imported.
 - **channel_id**: the booking's id in its channel. For imported bookings the sync uses
   it to match feed events to rows: Airbnb's reservation code (from the event description) or
   the Booking.com event UID without its host. For direct bookings Kasify generates a random
@@ -112,7 +113,7 @@ The owner changes a booking's dates, guest details, counts or notes.
 - API: `PATCH /v1/bookings/{id}` (all fields optional)
 - **Rules**
   - Only the property owner can edit; crew get 403.
-  - On an **imported** booking only the check-in/check-out *times* can change, not the days. The
+  - On an **imported** booking whose sync is still enabled, only the check-in/check-out *times* can change, not the days. The
     channel also owns `status`, `channel` and `channel_id`: changing any of them returns 409
     `booking.managed_by_channel` and applies nothing. Repeating the current value is allowed.
   - Dates go together: sending only one of `from`/`to` is rejected by validation.
@@ -177,8 +178,9 @@ Kasify mirrors bookings from each property's channel calendars.
   - When the channel moves a date, the booking keeps its local check-in/check-out time.
   - A cancelled booking whose event is still in the feed is confirmed again and its
     `cancelled_at` cleared.
-  - **Future, confirmed** bookings of that channel whose `channel_id` is missing from the
-    feed are cancelled. Past bookings are never cancelled by the sync.
+  - Every booking in the feed gets `last_sync_at = now()`, without touching `updated_at`.
+  - **Future, confirmed, imported** bookings of that channel whose `channel_id` is missing from
+    the feed are cancelled. Hand-entered ones are left alone. Past bookings are never cancelled by the sync.
   - **An empty feed never cancels anything.** Zero events is far more likely an upstream or
     parser failure than a property with no bookings (`calendar.sync.feed.empty`).
   - Imports skip the overlap check: they mirror the channel even if they conflict with a
@@ -198,8 +200,8 @@ Kasify mirrors bookings from each property's channel calendars.
       keep their times. Only pending ones dated on or after the old check-out: started or
       completed cleanings and mid-stay ones stay put.
 - **Gaps**
-  - A hand-entered booking of a synced channel whose `channel_id` isn't in the feed counts as
-    missing: if future and confirmed, the next sync cancels it and revokes its codes.
+  - `last_sync_at` was never written before 2026-11-30 and wasn't backfilled: an older booking counts
+    as imported once the first sync sees it in the feed.
   - A failed smart-lock move isn't retried: on the next tick the booking already matches.
   - Codes can be created on a cancelled booking (`POST /v1/bookings/{id}/accesscode` doesn't check
     the status). On an imported one, the next sync revokes them.

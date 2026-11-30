@@ -373,6 +373,8 @@ class BookingsUpdateRouteTest : BaseRouteDBTests() {
 
     private fun setChannel(channel: String) = testDBConnection.executeQuery("UPDATE bookings SET channel = '$channel' WHERE id = '$testBookingId'")
 
+    private fun markSeenInFeed() = testDBConnection.executeQuery("UPDATE bookings SET last_sync_at = now() WHERE id = '$testBookingId'")
+
     private fun enableSync(
         channel: String = "airbnb",
         enabled: Boolean = true,
@@ -408,6 +410,7 @@ class BookingsUpdateRouteTest : BaseRouteDBTests() {
     @Test
     fun `BOOK-003 channel-owned fields of a synced booking cannot be changed`() {
         enableSync()
+        markSeenInFeed()
 
         assertPatch(
             HttpStatusCode.Conflict,
@@ -432,6 +435,7 @@ class BookingsUpdateRouteTest : BaseRouteDBTests() {
     @Test
     fun `BOOK-003 stay times and guest details of a synced booking can be changed`() {
         enableSync()
+        markSeenInFeed()
 
         assertPatch(
             HttpStatusCode.OK,
@@ -443,6 +447,7 @@ class BookingsUpdateRouteTest : BaseRouteDBTests() {
     @Test
     fun `BOOK-003 repeating the channel-owned values of a synced booking is allowed`() {
         enableSync()
+        markSeenInFeed()
 
         assertPatch(
             HttpStatusCode.OK,
@@ -471,6 +476,7 @@ class BookingsUpdateRouteTest : BaseRouteDBTests() {
     @Test
     fun `BOOK-003 a booking whose channel is not synced on the property stays editable`() {
         // Another channel's sync doesn't own this booking, nor does a disabled one.
+        markSeenInFeed()
         enableSync(channel = "booking")
         enableSync(channel = "airbnb", enabled = false)
 
@@ -478,10 +484,13 @@ class BookingsUpdateRouteTest : BaseRouteDBTests() {
     }
 
     @Test
-    fun `BOOK-003 a channel without calendar plugin never locks its bookings`() {
-        setChannel("vrbo")
-        enableSync(channel = "vrbo")
+    fun `BOOK-003 a hand-entered booking never seen in the feed stays editable`() {
+        enableSync()
 
-        assertPatch(HttpStatusCode.OK, BookingData(from = from.plusDays(1), to = to.plusDays(1)))
+        assertPatch(
+            HttpStatusCode.OK,
+            BookingData(from = from.plusDays(1), to = to.plusDays(1)),
+            BookingData(status = BookingStatus.Cancelled),
+        )
     }
 }

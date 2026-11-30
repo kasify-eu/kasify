@@ -570,6 +570,80 @@ class CalendarImportJobTest : BaseRouteDBTests() {
         assertNotNull(taskCancelledAt())
     }
 
+    /** An Airbnb booking the owner typed in, with its auto-created cleaning task. */
+    private fun enterByHand() =
+        runBlocking {
+            BookingService(bookingsRepository, tasksRepository, propertiesRepository, GuestsRepository())
+                .createBookingWithCleaningTask(
+                    BookingData(from = futureFrom, to = futureTo, channel = BookingChannel.Airbnb, channelId = channelId),
+                    propertyId,
+                )
+        }
+
+    private fun lastSyncAt(): String? = queryString("SELECT last_sync_at FROM bookings WHERE channel_id = '$channelId'")
+
+    @Test
+    fun `BOOK-005 a hand-entered booking never seen in the feed is not cancelled`() {
+        enterByHand()
+        addAccessCodes("111111")
+        stubRevocation()
+
+        sync(id = otherEvent)
+
+        assertEquals(BookingStatus.Confirmed, booking().status)
+        assertNull(lastSyncAt())
+        assertNull(taskCancelledAt())
+        assertEquals(listOf("111111"), remainingCodes())
+    }
+
+    @Test
+    fun `BOOK-005 a hand-entered booking seen in the feed becomes imported`() {
+        enterByHand()
+
+        syncFuture()
+        assertNotNull(lastSyncAt())
+        assertEquals(1, queryString("SELECT count(*) FROM bookings")?.toInt())
+
+        sync(id = otherEvent)
+        assertEquals(BookingStatus.Cancelled, booking().status)
+    }
+
+    @Test
+    fun `BOOK-005 seeing a booking again records it without touching updated_at`() {
+        syncFuture()
+        testDBConnection.executeQuery("UPDATE bookings SET last_sync_at = '2026-06-01 10:00:00+00'")
+        val before = lastSyncAt()
+        pinUpdatedAt()
+
+        syncFuture()
+
+        assertTrue(lastSyncAt() != before)
+        assertFalse(wasRewritten())
+    }
+
+    @Test
+    fun `BOOK-005 a booking missing from the feed is not recorded as seen`() {
+        syncFuture()
+        testDBConnection.executeQuery("UPDATE bookings SET last_sync_at = '2026-06-01 10:00:00+00'")
+        val before = lastSyncAt()
+
+        sync(id = otherEvent)
+
+        assertEquals(before, lastSyncAt())
+    }
+
+    @Test
+    fun `BOOK-005 codes of a cancelled booking the sync never saw are not revoked`() {
+        enterByHand()
+        addAccessCodes("111111")
+        stubRevocation()
+        runBlocking { bookingsRepository.cancelBooking(booking().id) }
+
+        sync(id = otherEvent)
+
+        assertEquals(listOf("111111"), remainingCodes())
+    }
+
     @Test
     fun `Quartz can instantiate the job`() {
         CalendarImportJob::class.java.getDeclaredConstructor().newInstance()

@@ -139,6 +139,8 @@ class CalendarImportJob(
                         }
                     }
 
+                    bookingsRepository.markSeenInFeed(integration.propertyId, integration.channel, feedChannelIds)
+
                     // Empty feed almost always means upstream/parser failure rather than a property
                     // legitimately having zero future bookings. Skip the cancellation pass so a
                     // transient blip can't wipe out every confirmed booking on the property.
@@ -146,7 +148,7 @@ class CalendarImportJob(
                         logger.warn { "calendar.sync.feed.empty host=$host skipping_cancellation=true" }
                     } else {
                         val futureBookings =
-                            bookingsRepository.getFutureConfirmedBookingsByPropertyAndChannel(
+                            bookingsRepository.getFutureSyncedBookings(
                                 integration.propertyId,
                                 integration.channel,
                             )

@@ -151,11 +151,12 @@ class BookingService(
             (data.channelId != null && data.channelId != existing.channelId)
 
     /**
-     * The calendar sync is enabled for the booking's channel on its property. A booking entered by
-     * hand for a channel nobody syncs (e.g. Vrbo) has no other owner, so it stays editable.
+     * The sync has seen the booking in its channel's feed and is still enabled for that channel on the
+     * property. Anything else has no other owner (entered by hand, or the sync was removed), so it
+     * stays editable.
      */
     private suspend fun isSyncedByChannel(booking: Booking): Boolean =
-        booking.channel.hasCalendarSync &&
+        booking.lastSyncAt != null &&
             channelIntegrationsRepository
                 .getIntegrationsByPropertyId(booking.propertyId)
                 .any { it.channel == booking.channel && it.syncEnabled }

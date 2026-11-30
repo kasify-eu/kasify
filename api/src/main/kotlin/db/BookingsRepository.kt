@@ -555,7 +555,11 @@ WHERE apartamento_id = $1
         }
     }
 
-    suspend fun getFutureConfirmedBookingsByPropertyAndChannel(
+    /**
+     * Future confirmed bookings of [channel] the sync has seen in its feed. One the owner entered by
+     * hand and the feed never carried says nothing by being absent from it, so it is left out.
+     */
+    suspend fun getFutureSyncedBookings(
         propertyId: Uuid,
         channel: BookingChannel,
     ): List<Booking> =
@@ -572,6 +576,7 @@ WHERE apartamento_id = $1
                     (BookingsTable.propertyId eq propertyId) and
                         (BookingsTable.channel eq channel) and
                         (BookingsTable.status eq BookingStatus.Confirmed) and
+                        (BookingsTable.lastSyncAt.isNotNull()) and
                         (PropertiesTable.deletedAt.isNull()) and
                         (CalendarEventsTable.from greaterEq currentDateTime)
                 }.map { row ->
@@ -580,8 +585,8 @@ WHERE apartamento_id = $1
         }
 
     /**
-     * Bookings of [channel] cancelled by the sync (`cancelled_at` set) that haven't ended and still
-     * have access codes to revoke.
+     * Bookings of [channel] the sync has seen and cancelled (`cancelled_at` set) that haven't ended and
+     * still have access codes to revoke.
      */
     suspend fun getCancelledBookingIdsWithAccessCodes(
         propertyId: Uuid,
@@ -597,6 +602,7 @@ WHERE apartamento_id = $1
                         (BookingsTable.channel eq channel) and
                         (BookingsTable.status eq BookingStatus.Cancelled) and
                         (BookingsTable.cancelledAt.isNotNull()) and
+                        (BookingsTable.lastSyncAt.isNotNull()) and
                         (BookingAccessCodesTable.deletedAt.isNull()) and
                         (CalendarEventsTable.to greaterEq OffsetDateTime.now(ZoneOffset.UTC))
                 }.map { it[BookingsTable.id] }
@@ -623,6 +629,28 @@ WHERE apartamento_id = $1
                     Booking.Companion.from(row)
                 }
         }
+
+    /**
+     * Records that the feed of [channel] carries these bookings, which makes them imported (BOOK-005).
+     * Leaves `updated_at` alone: being seen again is not a data change, and that column is the SES
+     * rejected-alta retry watermark.
+     */
+    suspend fun markSeenInFeed(
+        propertyId: Uuid,
+        channel: BookingChannel,
+        channelIds: Set<String>,
+    ) {
+        if (channelIds.isEmpty()) return
+        dbQuery {
+            BookingsTable.update({
+                (BookingsTable.propertyId eq propertyId) and
+                    (BookingsTable.channel eq channel) and
+                    (BookingsTable.channelId inList channelIds)
+            }) {
+                it[BookingsTable.lastSyncAt] = now()
+            }
+        }
+    }
 
     suspend fun markCheckinCompletedAt(bookingId: Uuid) {
         dbQuery {
