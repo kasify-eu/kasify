@@ -1,16 +1,26 @@
 package eu.kasify.jobs
+import eu.kasify.db.BookingAccessCodesRepository
 import eu.kasify.db.BookingsRepository
 import eu.kasify.db.GuestsRepository
+import eu.kasify.db.IntegrationsRepository
 import eu.kasify.db.PropertiesRepository
 import eu.kasify.db.PropertyChannelIntegrationsRepository
+import eu.kasify.db.SmartlocksRepository
 import eu.kasify.db.TasksRepository
 import eu.kasify.db.model.BookingChannel
 import eu.kasify.db.model.BookingStatus
+import eu.kasify.model.ChannelBookingUpdate
 import eu.kasify.model.PropertyChannelIntegration
 import eu.kasify.model.api.requests.BookingData
+import eu.kasify.plugins.PluginFactory
 import eu.kasify.plugins.airbnb.AirbnbCalendarSyncPlugin
 import eu.kasify.plugins.booking.BookingCalendarSyncPlugin
+import eu.kasify.security.EncryptionService
+import eu.kasify.services.BookingCancellationService
 import eu.kasify.services.BookingService
+import eu.kasify.services.ChannelBookingService
+import eu.kasify.services.SmartlocksService
+import eu.kasify.services.UnifiSessionManager
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.github.oshai.kotlinlogging.withLoggingContext
 import kotlinx.coroutines.runBlocking
@@ -30,19 +40,57 @@ private val logger = KotlinLogging.logger {}
  * (and stale ones cancelled) under that same channel. Adding a new iCal channel only requires a new
  * branch in [fetchEvents].
  */
-class CalendarImportJob : Job {
-    val bookingsRepository = BookingsRepository()
-    val propertyChannelIntegrationsRepository = PropertyChannelIntegrationsRepository()
-    val bookingService =
-        BookingService(
-            bookingsRepository = bookingsRepository,
-            tasksRepository = TasksRepository(),
-            propertiesRepository = PropertiesRepository(),
-            guestsRepository = GuestsRepository(),
-        )
+class CalendarImportJob(
+    private val bookingsRepository: BookingsRepository,
+    private val propertyChannelIntegrationsRepository: PropertyChannelIntegrationsRepository,
+    private val bookingService: BookingService,
+    private val channelBookingService: ChannelBookingService,
+    private val bookingCancellationService: BookingCancellationService,
+    private val airbnbPlugin: AirbnbCalendarSyncPlugin,
+    private val bookingPlugin: BookingCalendarSyncPlugin,
+) : Job {
+    // Quartz instantiates jobs via the no-arg constructor; production deps are wired here.
+    // The private secondary constructors let the whole dependency tree share these instances.
+    constructor() : this(BookingsRepository(), TasksRepository(), PropertiesRepository(), BookingAccessCodesRepository())
 
-    private val airbnbPlugin = AirbnbCalendarSyncPlugin()
-    private val bookingPlugin = BookingCalendarSyncPlugin()
+    private constructor(
+        bookingsRepository: BookingsRepository,
+        tasksRepository: TasksRepository,
+        propertiesRepository: PropertiesRepository,
+        bookingAccessCodesRepository: BookingAccessCodesRepository,
+    ) : this(
+        bookingsRepository = bookingsRepository,
+        tasksRepository = tasksRepository,
+        propertiesRepository = propertiesRepository,
+        bookingAccessCodesRepository = bookingAccessCodesRepository,
+        bookingService = BookingService(bookingsRepository, tasksRepository, propertiesRepository, GuestsRepository()),
+        smartlocksService = buildSmartlocksService(propertiesRepository, bookingAccessCodesRepository),
+    )
+
+    private constructor(
+        bookingsRepository: BookingsRepository,
+        tasksRepository: TasksRepository,
+        propertiesRepository: PropertiesRepository,
+        bookingAccessCodesRepository: BookingAccessCodesRepository,
+        bookingService: BookingService,
+        smartlocksService: SmartlocksService,
+    ) : this(
+        bookingsRepository = bookingsRepository,
+        propertyChannelIntegrationsRepository = PropertyChannelIntegrationsRepository(),
+        bookingService = bookingService,
+        channelBookingService = ChannelBookingService(bookingsRepository, tasksRepository, propertiesRepository, smartlocksService),
+        bookingCancellationService =
+            BookingCancellationService(
+                bookingsRepository,
+                tasksRepository,
+                propertiesRepository,
+                bookingAccessCodesRepository,
+                smartlocksService,
+                bookingService,
+            ),
+        airbnbPlugin = AirbnbCalendarSyncPlugin(),
+        bookingPlugin = BookingCalendarSyncPlugin(),
+    )
 
     override fun execute(p0: JobExecutionContext?) {
         val fireId = p0?.fireInstanceId ?: "unknown"
@@ -62,6 +110,9 @@ class CalendarImportJob : Job {
                     integrations.forEach { integration ->
                         if (syncIntegration(integration)) succeeded++ else failed++
                     }
+                    // After the syncs, so bookings a feed brought back are confirmed again and skipped.
+                    bookingCancellationService.revokeLeftoverAccessCodes()
+
                     val durationMs = System.currentTimeMillis() - startedAt
 
                     logger.info { "calendar.sync.done succeeded=$succeeded failed=$failed duration_ms=$durationMs" }
@@ -106,6 +157,8 @@ class CalendarImportJob : Job {
                         }
                     }
 
+                    bookingsRepository.markSeenInFeed(integration.propertyId, integration.channel, feedChannelIds)
+
                     // Empty feed almost always means upstream/parser failure rather than a property
                     // legitimately having zero future bookings. Skip the cancellation pass so a
                     // transient blip can't wipe out every confirmed booking on the property.
@@ -113,13 +166,13 @@ class CalendarImportJob : Job {
                         logger.warn { "calendar.sync.feed.empty host=$host skipping_cancellation=true" }
                     } else {
                         val futureBookings =
-                            bookingsRepository.getFutureConfirmedBookingsByPropertyAndChannel(
+                            bookingsRepository.getFutureSyncedBookings(
                                 integration.propertyId,
                                 integration.channel,
                             )
                         futureBookings.forEach { existingBooking ->
                             if (existingBooking.channelId !in feedChannelIds) {
-                                bookingsRepository.cancelBooking(existingBooking.id)
+                                bookingCancellationService.cancel(existingBooking)
                                 cancelled++
                                 logger.warn {
                                     "calendar.sync.booking.cancel booking_id=${existingBooking.id} " +
@@ -174,24 +227,33 @@ class CalendarImportJob : Job {
         channel: BookingChannel,
         event: CalendarEvent,
     ): UpsertOutcome {
-        val importedBookingData =
-            BookingData(
-                from = event.startDateTime,
-                to = event.endDateTime,
-                channel = channel,
-                channelId = event.id,
-                notes = listOfNotNull(event.summary, event.description).joinToString("; "),
-                status = BookingStatus.Confirmed,
-            )
+        val notes = listOfNotNull(event.summary, event.description).joinToString("; ")
         val existingBooking = bookingsRepository.getBookingByPropertyAndChannelId(propertyId, event.id)
 
         if (existingBooking == null) {
-            bookingService.createBookingWithCleaningTask(importedBookingData, propertyId)
+            val newBooking =
+                BookingData(
+                    from = event.startDateTime,
+                    to = event.endDateTime,
+                    channel = channel,
+                    channelId = event.id,
+                    notes = notes,
+                    status = BookingStatus.Confirmed,
+                )
+            bookingService.createBookingWithCleaningTask(newBooking, propertyId)
             logger.debug { "calendar.sync.booking.upsert action=inserted channel_id=${event.id}" }
             return UpsertOutcome.Inserted
         }
-        if (!existingBooking.isEquals(importedBookingData)) {
-            bookingsRepository.updateBooking(existingBooking.id, importedBookingData)
+
+        val channelUpdate =
+            ChannelBookingUpdate(
+                from = event.startDateTime,
+                to = event.endDateTime,
+                channel = channel,
+                notes = notes,
+            )
+        if (!existingBooking.matches(channelUpdate)) {
+            channelBookingService.applyUpdate(existingBooking, channelUpdate)
             logger.debug {
                 "calendar.sync.booking.upsert action=updated booking_id=${existingBooking.id} " +
                     "channel_id=${event.id}"
@@ -217,4 +279,19 @@ class CalendarImportJob : Job {
     )
 
     private enum class UpsertOutcome { Inserted, Updated, Unchanged }
+
+    private companion object {
+        fun buildSmartlocksService(
+            propertiesRepository: PropertiesRepository,
+            bookingAccessCodesRepository: BookingAccessCodesRepository,
+        ): SmartlocksService {
+            val encryptionService = EncryptionService()
+            val integrationsRepository = IntegrationsRepository(propertiesRepository, encryptionService)
+            return SmartlocksService(
+                bookingAccessCodesRepository,
+                SmartlocksRepository(),
+                PluginFactory(integrationsRepository, UnifiSessionManager(integrationsRepository, encryptionService)),
+            )
+        }
+    }
 }

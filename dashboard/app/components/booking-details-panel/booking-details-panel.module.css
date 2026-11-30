@@ -373,3 +373,9 @@
   border-color: color-mix(in oklab, var(--mantine-color-yellow-6) 28%, white);
   color: color-mix(in oklab, var(--mantine-color-yellow-6) 55%, black);
 }
+
+.cancelBooking {
+  display: flex;
+  justify-content: flex-end;
+  padding: 20px 0;
+}

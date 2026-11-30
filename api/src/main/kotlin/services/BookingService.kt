@@ -4,11 +4,13 @@ import eu.kasify.db.BookingsRepository
 import eu.kasify.db.CreateTaskRequest
 import eu.kasify.db.GuestsRepository
 import eu.kasify.db.PropertiesRepository
+import eu.kasify.db.PropertyChannelIntegrationsRepository
 import eu.kasify.db.SesCommunicationsRepository
 import eu.kasify.db.TasksRepository
 import eu.kasify.db.model.PropertyService
 import eu.kasify.model.Booking
 import eu.kasify.model.api.requests.BookingData
+import eu.kasify.routes.Errors
 import eu.kasify.routes.exceptions.ConflictException
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.time.LocalTime
@@ -22,6 +24,7 @@ class BookingService(
     private val propertiesRepository: PropertiesRepository,
     private val guestsRepository: GuestsRepository,
     private val communicationsRepository: SesCommunicationsRepository = SesCommunicationsRepository(),
+    private val channelIntegrationsRepository: PropertyChannelIntegrationsRepository = PropertyChannelIntegrationsRepository(),
 ) {
     /**
      * Create a booking and optionally auto-create an associated cleaning task.
@@ -96,6 +99,8 @@ class BookingService(
 
     /**
      * Update a booking with guard rails:
+     * - Reject changes to channel-owned fields while the channel syncs the booking.
+     * - Reject status changes: cancelling has side effects, see [BookingCancellationService].
      * - Reject guest-count changes once the booking has been submitted to SES.
      * - After a guest-count change, recompute checkin_completed_at to reflect
      *   the new expected vs. registered comparison (registered guests come
@@ -106,6 +111,20 @@ class BookingService(
         data: BookingData,
     ): Booking? {
         val existing = bookingsRepository.getBooking(id) ?: return null
+
+        if (changesChannelOwnedFields(existing, data) && isSyncedByChannel(existing)) {
+            throw ConflictException(
+                Errors.ERROR_BOOKING_MANAGED_BY_CHANNEL,
+                code = Errors.CODE_BOOKING_MANAGED_BY_CHANNEL,
+            )
+        }
+
+        if (data.status != null && data.status != existing.status) {
+            throw ConflictException(
+                Errors.ERROR_BOOKING_STATUS_NOT_EDITABLE,
+                code = Errors.CODE_BOOKING_STATUS_NOT_EDITABLE,
+            )
+        }
 
         val guestCountChanged =
             (data.adultsCount != null && data.adultsCount != existing.adultsCount) ||
@@ -127,6 +146,28 @@ class BookingService(
         }
         return updated
     }
+
+    /** Repeating the current value is not a change, so clients may send the whole booking back. */
+    private fun changesChannelOwnedFields(
+        existing: Booking,
+        data: BookingData,
+    ): Boolean =
+        (data.from != null && data.from != existing.from) ||
+            (data.to != null && data.to != existing.to) ||
+            (data.status != null && data.status != existing.status) ||
+            (data.channel != null && data.channel != existing.channel) ||
+            (data.channelId != null && data.channelId != existing.channelId)
+
+    /**
+     * The sync has seen the booking in its channel's feed and is still enabled for that channel on the
+     * property. Anything else has no other owner (entered by hand, or the sync was removed), so it
+     * stays editable.
+     */
+    suspend fun isSyncedByChannel(booking: Booking): Boolean =
+        booking.lastSyncAt != null &&
+            channelIntegrationsRepository
+                .getIntegrationsByPropertyId(booking.propertyId)
+                .any { it.channel == booking.channel && it.syncEnabled }
 
     private suspend fun refreshCheckinCompletion(booking: Booking) {
         val expected =

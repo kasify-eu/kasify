@@ -391,7 +391,30 @@ open class TasksRepository {
         }
 
     /**
-     * Cancel tasks linked to a booking (for when booking is cancelled).
+     * Cleaning tasks of a booking nobody has started yet. Same own-property restriction as
+     * [getCleaningTaskByBookingId].
+     */
+    open suspend fun getPendingCleaningTasksByBookingId(bookingId: Uuid): List<Task> =
+        dbQuery {
+            TasksTable
+                .innerJoin(CalendarEventsTable, { TasksTable.calendarEventId }, { CalendarEventsTable.id })
+                .innerJoin(PropertiesTable, { TasksTable.propertyId }, { PropertiesTable.id })
+                .innerJoin(UsersTable, { TasksTable.assignedTo }, { UsersTable.id })
+                .innerJoin(BookingsTable, { TasksTable.bookingId }, { BookingsTable.id })
+                .selectAll()
+                .where {
+                    (TasksTable.bookingId eq bookingId) and
+                        (TasksTable.propertyId eq BookingsTable.propertyId) and
+                        (TasksTable.taskType eq PropertyService.Cleaning) and
+                        (TasksTable.status eq TaskStatus.pending) and
+                        (TasksTable.cancelledAt.isNull()) and
+                        (PropertiesTable.deletedAt.isNull())
+                }.map { Task.from(it) }
+        }
+
+    /**
+     * Cancel the pending tasks linked to a booking (for when booking is cancelled). Work already
+     * started or completed stays on record.
      *
      * Only tasks on the booking's own property are cancelled, so a task elsewhere that links the
      * booking id is never touched.
@@ -400,6 +423,8 @@ open class TasksRepository {
         dbQuery {
             TasksTable.update({
                 (TasksTable.bookingId eq bookingId) and
+                    (TasksTable.status eq TaskStatus.pending) and
+                    (TasksTable.cancelledAt.isNull()) and
                     (
                         TasksTable.propertyId inSubQuery
                             BookingsTable
@@ -408,6 +433,30 @@ open class TasksRepository {
                     )
             }) {
                 it[cancelledAt] = now()
+            }
+        }
+
+    /**
+     * Undo [cancelTasksForBooking] for a booking that is still cancelled. Tasks cancelled before the
+     * booking was (i.e. by the owner) stay cancelled. Call it before clearing the booking's
+     * `cancelled_at`.
+     */
+    open suspend fun restoreTasksCancelledWithBooking(bookingId: Uuid): Int =
+        dbQuery {
+            val booking =
+                BookingsTable
+                    .select(BookingsTable.propertyId, BookingsTable.cancelledAt)
+                    .where { BookingsTable.id eq bookingId }
+                    .firstOrNull()
+            val bookingCancelledAt = booking?.get(BookingsTable.cancelledAt) ?: return@dbQuery 0
+
+            TasksTable.update({
+                (TasksTable.bookingId eq bookingId) and
+                    (TasksTable.propertyId eq booking[BookingsTable.propertyId]) and
+                    (TasksTable.status eq TaskStatus.pending) and
+                    (TasksTable.cancelledAt greaterEq bookingCancelledAt)
+            }) {
+                it[cancelledAt] = null
             }
         }
 

@@ -46,6 +46,7 @@ import eu.kasify.security.EncryptionService
 import eu.kasify.security.KasifyUserPrincipal
 import eu.kasify.services.ApiTokenService
 import eu.kasify.services.AuthorizationService
+import eu.kasify.services.BookingCancellationService
 import eu.kasify.services.BookingService
 import eu.kasify.services.CheckinService
 import eu.kasify.services.GuestHydrationService
@@ -182,6 +183,7 @@ fun Application.configureTestModules(pluginFactory: PluginFactory = MockPluginFa
                 single<SmartlocksRepository> { SmartlocksRepository() }
                 single<TasksRepository> { TasksRepository() }
                 single<BookingService> { BookingService(get(), get(), get(), get()) }
+                single<BookingCancellationService> { BookingCancellationService(get(), get(), get(), get(), get(), get()) }
                 single<GeoRepository> { GeoRepository() }
                 single<GuestHydrationService> { GuestHydrationService(get(), get()) }
                 single<eu.kasify.db.MarketingSuppressionsRepository> { eu.kasify.db.MarketingSuppressionsRepository() }

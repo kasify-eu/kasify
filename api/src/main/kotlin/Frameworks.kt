@@ -39,6 +39,7 @@ import eu.kasify.security.EncryptionService
 import eu.kasify.security.JWTSecurity
 import eu.kasify.services.ApiTokenService
 import eu.kasify.services.AuthorizationService
+import eu.kasify.services.BookingCancellationService
 import eu.kasify.services.BookingService
 import eu.kasify.services.CheckinService
 import eu.kasify.services.FileService
@@ -99,7 +100,8 @@ fun Application.configureFrameworks() {
                     single<PropertyAccessRepository> { PropertyAccessRepository() }
                     single<PropertyInvitationsRepository> { PropertyInvitationsRepository() }
                     single<TasksRepository> { TasksRepository() }
-                    single<BookingService> { BookingService(get(), get(), get(), get(), get()) }
+                    single<BookingService> { BookingService(get(), get(), get(), get(), get(), get()) }
+                    single<BookingCancellationService> { BookingCancellationService(get(), get(), get(), get(), get(), get()) }
                     single<AuthorizationService> { AuthorizationService(get(), get()) }
                     single<UsersRepository> { UsersRepository() }
                     single<IntegrationsRepository> { IntegrationsRepository(get(), get()) }

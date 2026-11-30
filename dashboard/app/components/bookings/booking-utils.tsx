@@ -3,7 +3,9 @@ import {
   IconBrandBooking,
   IconWorld,
 } from "@tabler/icons-react";
+import { Badge } from "@mantine/core";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type { Booking } from "~/types/bookings";
 
 export function formatDateRange(booking: Booking) {
@@ -47,6 +49,20 @@ export function getGuestName(booking: Booking) {
   return (
     `${booking.guest_first_name || ""} ${booking.guest_last_name || ""}`.trim() ||
     "Unknown Guest"
+  );
+}
+
+export function isBookingCancelled(booking: Booking) {
+  return booking.status.toLowerCase() === "cancelled";
+}
+
+/** Shown in booking lists instead of the status icons when the booking is cancelled. */
+export function CancelledBadge() {
+  const { t } = useTranslation();
+  return (
+    <Badge color="red" variant="light" radius="sm" size="sm" miw="max-content">
+      {t("bookings.cancelled")}
+    </Badge>
   );
 }
 

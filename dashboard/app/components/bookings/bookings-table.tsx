@@ -20,9 +20,11 @@ import { useTranslation } from "react-i18next";
 import { computeSesCommState } from "~/lib/ses-status";
 import type { SesCommunicationType } from "~/types/ses-monitoring";
 import {
+  CancelledBadge,
   formatDateRange,
   getChannelIcon,
   getGuestName,
+  isBookingCancelled,
 } from "./booking-utils";
 
 /**
@@ -85,7 +87,7 @@ function CheckinIcon({ booking }: { booking: Booking }) {
 
 /** Confirmed/cancelled indicator (used by the admin table). */
 function BookingConfirmationIcon({ booking }: { booking: Booking }) {
-  const isCancelled = booking.status.toLowerCase() === "cancelled";
+  const isCancelled = isBookingCancelled(booking);
   return (
     <Tooltip label={booking.status} withArrow>
       <span className="inline-flex items-center">
@@ -280,7 +282,8 @@ export function BookingsTable({
             {bookings.map((booking) => {
               const { dateRange, nights } = formatDateRange(booking);
               const today = new Date().toISOString().split("T")[0];
-              const isActive = booking.from <= today && today <= booking.to;
+              const isCancelled = isBookingCancelled(booking);
+              const isActive = !isCancelled && booking.from <= today && today <= booking.to;
               return (
                 <tr
                   key={booking.id}
@@ -334,7 +337,7 @@ export function BookingsTable({
                     </div>
                   </td>
                   <td className="px-2 py-4">
-                    <BookingStatusIcons booking={booking} />
+                    {isCancelled ? <CancelledBadge /> : <BookingStatusIcons booking={booking} />}
                   </td>
                 </tr>
               );

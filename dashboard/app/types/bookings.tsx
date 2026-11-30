@@ -148,6 +148,9 @@ export type Booking = BookingBase & {
     guest_review_notes?: string | null;
   access_code: string | null;
   checkin_completed_at: string | null;
+  // Whether its channel's sync owns the booking (dates/status can't be changed here). Only present on
+  // single-booking responses, for owners and managers.
+  synced_by_channel?: boolean | null;
   ses_communications: import("~/types/ses-monitoring").SesCommunicationDto[];
   access_codes: AccessCode[];
   guests?: Guest[];

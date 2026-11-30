@@ -2,10 +2,12 @@ import { IconCalendar, IconUserCheck, IconUsers } from "@tabler/icons-react";
 import type { Booking } from "~/types/bookings";
 import { useTranslation } from "react-i18next";
 import {
+  CancelledBadge,
   ChannelBadge,
   formatDateRange,
   formatGuestCount,
   getGuestName,
+  isBookingCancelled,
 } from "./booking-utils";
 
 interface BookingCardListProps {
@@ -33,7 +35,8 @@ export function BookingCardList({
       {bookings.map((booking) => {
         const { dateRange, nights } = formatDateRange(booking);
         const today = new Date().toISOString().split("T")[0];
-        const isActive = booking.from <= today && today <= booking.to;
+        const isCancelled = isBookingCancelled(booking);
+        const isActive = !isCancelled && booking.from <= today && today <= booking.to;
         return (
           <div
             key={booking.id}
@@ -63,13 +66,19 @@ export function BookingCardList({
                 )}
               </div>
               <div className="flex items-center gap-2">
-                <div className="inline-flex items-center px-2 py-1 rounded-lg border border-slate-200 bg-white">
-                  <IconUserCheck
-                    size={16}
-                    className={booking.checkin_completed_at ? "text-green-600" : "text-slate-200"}
-                  />
-                </div>
-                <ChannelBadge channel={booking.channel} />
+                {isCancelled ? (
+                  <CancelledBadge />
+                ) : (
+                  <>
+                    <div className="inline-flex items-center px-2 py-1 rounded-lg border border-slate-200 bg-white">
+                      <IconUserCheck
+                        size={16}
+                        className={booking.checkin_completed_at ? "text-green-600" : "text-slate-200"}
+                      />
+                    </div>
+                    <ChannelBadge channel={booking.channel} />
+                  </>
+                )}
               </div>
             </div>
             <div className="mt-3 space-y-1.5">
