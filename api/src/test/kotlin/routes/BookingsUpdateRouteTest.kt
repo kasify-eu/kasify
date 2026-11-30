@@ -2,6 +2,8 @@ package eu.kasify.routes
 import eu.kasify.TEST_ACCOUNT_1_PROPERTY_1
 import eu.kasify.TEST_ACCOUNT_1_USER_1
 import eu.kasify.TEST_SPAIN_COUNTRY_ID
+import eu.kasify.db.model.BookingChannel
+import eu.kasify.db.model.BookingStatus
 import eu.kasify.extensions.configureTestModules
 import eu.kasify.extensions.createClient
 import eu.kasify.helpers.insertBooking
@@ -22,7 +24,9 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -366,4 +370,118 @@ class BookingsUpdateRouteTest : BaseRouteDBTests() {
             assertEquals("false", body["would_host_again"]?.jsonPrimitive?.content)
             assertEquals("Broke a chair", body["guest_review_notes"]?.jsonPrimitive?.content)
         }
+
+    private fun setChannel(channel: String) = testDBConnection.executeQuery("UPDATE bookings SET channel = '$channel' WHERE id = '$testBookingId'")
+
+    private fun enableSync(
+        channel: String = "airbnb",
+        enabled: Boolean = true,
+    ) = testDBConnection.executeQuery(
+        "INSERT INTO property_channel_integrations (id, property_id, channel, url, sync_enabled) VALUES " +
+            "('${Uuid.random()}', '${TEST_ACCOUNT_1_PROPERTY_1.id}', '$channel', 'https://example.com/$channel.ics', $enabled)",
+    )
+
+    private fun assertPatch(
+        expected: HttpStatusCode,
+        vararg requests: BookingData,
+    ) = testApplication {
+        application { configureTestModules() }
+        val client = createClient()
+        requests.forEach { request ->
+            val response =
+                client.patch("/v1/bookings/$testBookingId") {
+                    header(HttpHeaders.Authorization, "Bearer ${TEST_ACCOUNT_1_USER_1.token}")
+                    contentType(ContentType.Application.Json)
+                    setBody(request)
+                }
+            assertEquals(expected, response.status, "$request")
+            if (expected == HttpStatusCode.Conflict) {
+                val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+                assertEquals("booking.managed_by_channel", body["code"]?.jsonPrimitive?.content)
+            }
+        }
+    }
+
+    private val from = LocalDate.parse("2026-01-01")
+    private val to = LocalDate.parse("2026-01-05")
+
+    @Test
+    fun `BOOK-003 channel-owned fields of a synced booking cannot be changed`() {
+        enableSync()
+
+        assertPatch(
+            HttpStatusCode.Conflict,
+            BookingData(from = from.plusDays(1), to = to),
+            BookingData(from = from, to = to.plusDays(1)),
+            BookingData(status = BookingStatus.Cancelled),
+            BookingData(channel = BookingChannel.Direct),
+            BookingData(channelId = "OTHER"),
+            BookingData(guestFirstName = "Ana", status = BookingStatus.Cancelled),
+        )
+
+        testDBConnection.createStatement().use { stmt ->
+            val rs = stmt.executeQuery("SELECT status, channel, channel_id, guest_first_name FROM bookings WHERE id = '$testBookingId'")
+            rs.next()
+            assertEquals("confirmed", rs.getString(1))
+            assertEquals("airbnb", rs.getString(2))
+            assertEquals("airbnbId123", rs.getString(3))
+            assertNull(rs.getString(4), "a rejected request must not be partially applied")
+        }
+    }
+
+    @Test
+    fun `BOOK-003 stay times and guest details of a synced booking can be changed`() {
+        enableSync()
+
+        assertPatch(
+            HttpStatusCode.OK,
+            BookingData(checkinTime = LocalTime.of(12, 0), checkoutTime = LocalTime.of(14, 0)),
+            BookingData(guestFirstName = "Ana", adultsCount = 3),
+        )
+    }
+
+    @Test
+    fun `BOOK-003 repeating the channel-owned values of a synced booking is allowed`() {
+        enableSync()
+
+        assertPatch(
+            HttpStatusCode.OK,
+            BookingData(
+                from = from,
+                to = to,
+                status = BookingStatus.Confirmed,
+                channel = BookingChannel.Airbnb,
+                channelId = "airbnbId123",
+            ),
+        )
+    }
+
+    @Test
+    fun `BOOK-003 direct bookings keep every field editable`() {
+        enableSync()
+        setChannel("direct")
+
+        assertPatch(
+            HttpStatusCode.OK,
+            BookingData(from = from.plusDays(1), to = to.plusDays(1)),
+            BookingData(status = BookingStatus.Cancelled),
+        )
+    }
+
+    @Test
+    fun `BOOK-003 a booking whose channel is not synced on the property stays editable`() {
+        // Another channel's sync doesn't own this booking, nor does a disabled one.
+        enableSync(channel = "booking")
+        enableSync(channel = "airbnb", enabled = false)
+
+        assertPatch(HttpStatusCode.OK, BookingData(from = from.plusDays(1), to = to.plusDays(1)))
+    }
+
+    @Test
+    fun `BOOK-003 a channel without calendar plugin never locks its bookings`() {
+        setChannel("vrbo")
+        enableSync(channel = "vrbo")
+
+        assertPatch(HttpStatusCode.OK, BookingData(from = from.plusDays(1), to = to.plusDays(1)))
+    }
 }

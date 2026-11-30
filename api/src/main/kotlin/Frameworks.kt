@@ -99,7 +99,7 @@ fun Application.configureFrameworks() {
                     single<PropertyAccessRepository> { PropertyAccessRepository() }
                     single<PropertyInvitationsRepository> { PropertyInvitationsRepository() }
                     single<TasksRepository> { TasksRepository() }
-                    single<BookingService> { BookingService(get(), get(), get(), get(), get()) }
+                    single<BookingService> { BookingService(get(), get(), get(), get(), get(), get()) }
                     single<AuthorizationService> { AuthorizationService(get(), get()) }
                     single<UsersRepository> { UsersRepository() }
                     single<IntegrationsRepository> { IntegrationsRepository(get(), get()) }

@@ -29,6 +29,11 @@ object Errors {
     const val ERROR_SMARTLOCK_ALREADY_ASSIGNED = "This smart lock is already assigned to a property"
     const val ERROR_BOOKING_DATES_CONFLICT = "A booking already exists for the specified dates"
 
+    // Bookings — the channel owns the dates, status and channel ids of the bookings it syncs (BOOK-003).
+    const val CODE_BOOKING_MANAGED_BY_CHANNEL = "booking.managed_by_channel"
+    const val ERROR_BOOKING_MANAGED_BY_CHANNEL =
+        "Dates, status and channel of a synced booking can only be changed in its channel"
+
     // Checkin — codes (returned to the frontend for translated error display)
     const val CODE_CHECKIN_CLOSED = "checkin.closed"
     const val CODE_CHECKIN_BOOKING_FULL = "checkin.booking_full"

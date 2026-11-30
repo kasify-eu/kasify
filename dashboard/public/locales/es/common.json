@@ -819,6 +819,7 @@
   "bookingDetails.toast.accessCodeDeleteError": "No se pudo eliminar el código de acceso.",
   "bookingDetails.toast.guestUpdateError": "No se pudieron actualizar los datos del huésped.",
   "bookingDetails.toast.timeUpdateError": "No se pudo actualizar la hora.",
+  "bookingDetails.error.booking.managed_by_channel": "Las fechas, el estado y el canal de esta reserva solo se pueden cambiar en el canal desde el que se sincroniza.",
   "bookingDetails.error.task.invalid_schedule": "La hora de inicio debe ser anterior a la de fin.",
   "bookingDetails.error.task.assignee_not_in_property": "La persona asignada debe ser propietaria o miembro del equipo de esta propiedad.",
 

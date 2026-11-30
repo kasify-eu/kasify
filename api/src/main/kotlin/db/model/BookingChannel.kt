@@ -8,9 +8,12 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 @Serializable(with = BookingChannelSerializer::class)
-enum class BookingChannel {
-    Airbnb,
-    Booking,
+enum class BookingChannel(
+    /** Whether an iCal plugin exists for the channel (see CalendarImportJob.fetchEvents). */
+    val hasCalendarSync: Boolean = false,
+) {
+    Airbnb(hasCalendarSync = true),
+    Booking(hasCalendarSync = true),
     Direct,
     Vrbo,
     Google,

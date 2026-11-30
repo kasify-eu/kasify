@@ -388,7 +388,9 @@ fun Application.configureBookingsRouting() {
                     HttpStatusCode.Conflict {
                         description =
                             "Guest counts cannot be modified after the SES report has been " +
-                            "submitted (code: booking.ses_already_submitted)"
+                            "submitted (code: booking.ses_already_submitted), or the request changes " +
+                            "the dates, status, channel or channel id of a booking synced from its " +
+                            "channel (code: booking.managed_by_channel)"
                     }
                 }
             }

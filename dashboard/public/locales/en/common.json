@@ -817,6 +817,7 @@
   "bookingDetails.toast.accessCodeDeleteError": "Failed to delete the access code",
   "bookingDetails.toast.guestUpdateError": "Failed to update guest details",
   "bookingDetails.toast.timeUpdateError": "Failed to update the time",
+  "bookingDetails.error.booking.managed_by_channel": "Dates, status and channel of this booking can only be changed in the channel it was synced from.",
   "bookingDetails.error.task.invalid_schedule": "Start time must be before end time.",
   "bookingDetails.error.task.assignee_not_in_property": "The assignee must be an owner or crew member of this property.",
 

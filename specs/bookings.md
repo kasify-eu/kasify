@@ -40,7 +40,10 @@ It is the anchor for cleaning tasks, smart-lock access codes, guest check-in and
   (`BookingChannel`).
 - **Direct booking**: created in Kasify by the host (`channel = direct`). Kasify owns it.
 - **Imported booking**: synced from an external channel's iCal feed. The channel owns it;
-  Kasify holds a mirror.
+  Kasify holds a mirror. In code: the property has an enabled sync for the booking's channel and
+  the channel has an iCal plugin (`BookingService.isSyncedByChannel`).
+- **Hand-entered channel booking**: created by the owner for a non-direct channel. If that channel
+  isn't synced on the property, nobody else owns it and it's edited like a direct booking.
 - **channel_id**: the booking's id in its channel. For imported bookings the sync uses
   it to match feed events to rows: Airbnb's reservation code (from the event description) or
   the Booking.com event UID without its host. For direct bookings Kasify generates a random
@@ -109,6 +112,9 @@ The owner changes a booking's dates, guest details, counts or notes.
 - API: `PATCH /v1/bookings/{id}` (all fields optional)
 - **Rules**
   - Only the property owner can edit; crew get 403.
+  - On an **imported** booking only the check-in/check-out *times* can change, not the days. The
+    channel also owns `status`, `channel` and `channel_id`: changing any of them returns 409
+    `booking.managed_by_channel` and applies nothing. Repeating the current value is allowed.
   - Dates go together: sending only one of `from`/`to` is rejected by validation.
   - Omitted or null fields are left unchanged, so a field can't be reset to null.
   - Guest counts (adults/children/infants) are locked once the SES PV report is filed:
@@ -119,18 +125,10 @@ The owner changes a booking's dates, guest details, counts or notes.
     Best-effort. The cleaning task isn't moved (see *Gaps*).
   - Every edit bumps `updated_at`, the SES rejected-alta retry watermark (see ses-hospedajes).
 - **Gaps**
-  - On **imported** bookings only the check-in/check-out *times* should be editable, not the
-    dates, which the channel owns. The dashboard only offers times, but `PATCH` still accepts
-    dates (planned).
   - No overlap check: moving dates can create a double booking.
   - Changing the check-out doesn't move the cleaning task (the sync does, BOOK-005).
-  - `status`, `channel` and `channel_id` are editable on any booking. Changing the
-    `channel_id` of an imported booking breaks sync matching: while its event is in the feed,
-    the next tick inserts a new row. The old row is then cancelled if it is future, confirmed
-    and still on that channel; otherwise it stays as a duplicate. Changing only `channel` is
-    reverted by the next tick. Cancelling through `status` is covered by BOOK-004.
   - `PATCH` with `status: cancelled` doesn't set `cancelled_at`.
-  - The next sync replaces dates and notes edited on an imported booking with the feed's
+  - `notes` of an imported booking can be edited, but the next sync replaces them with the feed's
     (BOOK-005).
   - `booking.ses_already_submitted` is an inline string, not a constant in `Errors.kt`.
 - **Tests:** `BookingsPropertiesAccessControlTest` › "Owner can update bookings",
@@ -154,9 +152,11 @@ The host cancels them on the channel, and the sync mirrors it (BOOK-005).
   - Sets `status = cancelled` and `cancelled_at` (`BookingsRepository.cancelBooking`).
   - An SES anulación is sent for any accepted alta, picked up by the next job tick (no hook).
 - **Gaps (today)**
-  - There is no cancel endpoint or UI. `PATCH` with `status: cancelled` works on **any**
-    booking, imported ones included, and the sync reverts it on imported ones. It doesn't cancel
-    tasks or revoke access codes either.
+  - There is no cancel endpoint or UI. `PATCH` with `status: cancelled` works on bookings that
+    aren't imported, but doesn't set `cancelled_at`, cancel tasks or revoke access codes. On
+    imported ones it's rejected (BOOK-003).
+  - "Direct" in the rules above should also cover hand-entered channel bookings nobody syncs;
+    otherwise they could never be cancelled.
 
 ### BOOK-005 · Import bookings from channels (iCal sync)
 status: partial
@@ -198,6 +198,8 @@ Kasify mirrors bookings from each property's channel calendars.
       keep their times. Only pending ones dated on or after the old check-out: started or
       completed cleanings and mid-stay ones stay put.
 - **Gaps**
+  - A hand-entered booking of a synced channel whose `channel_id` isn't in the feed counts as
+    missing: if future and confirmed, the next sync cancels it and revokes its codes.
   - A failed smart-lock move isn't retried: on the next tick the booking already matches.
   - Codes can be created on a cancelled booking (`POST /v1/bookings/{id}/accesscode` doesn't check
     the status). On an imported one, the next sync revokes them.
