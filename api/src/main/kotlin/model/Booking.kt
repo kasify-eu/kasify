@@ -6,7 +6,6 @@ import eu.kasify.db.model.CalendarEventsTable
 import eu.kasify.db.model.PaymentType
 import eu.kasify.db.model.PropertiesTable
 import eu.kasify.db.toJavaZoneId
-import eu.kasify.model.api.requests.BookingData
 import io.perracodex.exposed.pagination.MapModel
 import kotlinx.datetime.TimeZone
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -96,27 +95,11 @@ class Booking(
         }
     }
 
-    fun isEquals(data: BookingData): Boolean {
-        // The owner review fields (wouldHostAgain, guestReviewNotes) are deliberately excluded:
-        // they never come from channel imports, so comparing them would make every synced
-        // booking with a review look changed on each iCal import tick.
-        // compare dates
-        if (!this.from.isEqual(data.from) || !this.to.isEqual(data.to)) return false
-        if (this.notes != data.notes) return false
-        if (this.channel != data.channel) return false
-        if (this.channelId != data.channelId) return false
-        if (this.status != data.status) return false
-        if (this.guestFirstName != data.guestFirstName) return false
-        if (this.guestLastName != data.guestLastName) return false
-        if (this.guestEmail != data.guestEmail) return false
-        if (this.guestPhone != data.guestPhone) return false
-        if (this.adultsCount != data.adultsCount) return false
-        if (this.childrenCount != data.childrenCount) return false
-        if (this.infantsCount != data.infantsCount) return false
-        if (this.specialRequests != data.specialRequests) return false
-        if (this.arrivalTime != data.arrivalTime) return false
-        if (this.departureTime != data.departureTime) return false
-
-        return true
-    }
+    /** True when the channel-owned fields already match [update], i.e. the sync has nothing to write. */
+    fun matches(update: ChannelBookingUpdate): Boolean =
+        from == update.from &&
+            to == update.to &&
+            channel == update.channel &&
+            notes == update.notes &&
+            status == update.status
 }

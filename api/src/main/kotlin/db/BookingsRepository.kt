@@ -1,4 +1,5 @@
 package eu.kasify.db
+import eu.kasify.db.model.BookingAccessCodesTable
 import eu.kasify.db.model.BookingChannel
 import eu.kasify.db.model.BookingStatus
 import eu.kasify.db.model.BookingsTable
@@ -10,6 +11,7 @@ import eu.kasify.db.model.PropertyAccessLevel
 import eu.kasify.db.model.PropertyAccessTable
 import eu.kasify.db.model.SesCommunicationsTable
 import eu.kasify.model.Booking
+import eu.kasify.model.ChannelBookingUpdate
 import eu.kasify.model.SesCommunicationOperation
 import eu.kasify.model.SesCommunicationStatus
 import eu.kasify.model.SesCommunicationType
@@ -54,6 +56,42 @@ import java.time.ZoneOffset
 import kotlin.uuid.Uuid
 
 class BookingsRepository {
+    /**
+     * Writes the channel-owned fields of an imported booking (BOOK-005). Dates move by calendar day
+     * and keep the stored local time of day, because the feed has no times and the owner may have
+     * customized them. Only call it on a real difference ([Booking.matches]): it bumps `updated_at`,
+     * the SES rejected-alta retry watermark.
+     */
+    suspend fun applyChannelUpdate(
+        id: Uuid,
+        update: ChannelBookingUpdate,
+    ) {
+        dbQuery {
+            val row =
+                BookingsTable
+                    .innerJoin(CalendarEventsTable, { BookingsTable.calendarEventId }, { CalendarEventsTable.id })
+                    .innerJoin(PropertiesTable, { BookingsTable.propertyId }, { PropertiesTable.id })
+                    .select(CalendarEventsTable.id, CalendarEventsTable.from, CalendarEventsTable.to, PropertiesTable.tzone)
+                    .where { BookingsTable.id eq id }
+                    .firstOrNull() ?: return@dbQuery
+            val zone = ZoneId.of(row[PropertiesTable.tzone])
+
+            fun OffsetDateTime.movedTo(date: LocalDate): OffsetDateTime = date.atTime(atZoneSameInstant(zone).toLocalTime()).atZone(zone).toOffsetDateTime()
+
+            CalendarEventsTable.update({ CalendarEventsTable.id eq row[CalendarEventsTable.id] }) {
+                it[CalendarEventsTable.from] = row[CalendarEventsTable.from].movedTo(update.from)
+                it[CalendarEventsTable.to] = row[CalendarEventsTable.to].movedTo(update.to)
+            }
+            BookingsTable.update({ BookingsTable.id eq id }) {
+                it[BookingsTable.channel] = update.channel
+                it[BookingsTable.notes] = update.notes
+                it[BookingsTable.status] = update.status
+                if (update.status == BookingStatus.Confirmed) it[BookingsTable.cancelledAt] = null
+                it[BookingsTable.updatedAt] = now()
+            }
+        }
+    }
+
     suspend fun cancelBooking(bookingId: Uuid) {
         dbQuery {
             BookingsTable.update({ BookingsTable.id eq bookingId }) {
@@ -539,6 +577,30 @@ WHERE apartamento_id = $1
                 }.map { row ->
                     Booking.Companion.from(row)
                 }
+        }
+
+    /**
+     * Bookings of [channel] cancelled by the sync (`cancelled_at` set) that haven't ended and still
+     * have access codes to revoke.
+     */
+    suspend fun getCancelledBookingIdsWithAccessCodes(
+        propertyId: Uuid,
+        channel: BookingChannel,
+    ): List<Uuid> =
+        dbQuery {
+            BookingsTable
+                .innerJoin(CalendarEventsTable, { BookingsTable.calendarEventId }, { CalendarEventsTable.id })
+                .innerJoin(BookingAccessCodesTable, { BookingsTable.id }, { BookingAccessCodesTable.bookingId })
+                .select(BookingsTable.id)
+                .where {
+                    (BookingsTable.propertyId eq propertyId) and
+                        (BookingsTable.channel eq channel) and
+                        (BookingsTable.status eq BookingStatus.Cancelled) and
+                        (BookingsTable.cancelledAt.isNotNull()) and
+                        (BookingAccessCodesTable.deletedAt.isNull()) and
+                        (CalendarEventsTable.to greaterEq OffsetDateTime.now(ZoneOffset.UTC))
+                }.map { it[BookingsTable.id] }
+                .distinct()
         }
 
     suspend fun getNextBooking(
