@@ -1,0 +1,205 @@
+---
+id: bookings
+title: Bookings
+summary: >-
+  Booking features: create, view, edit, cancel and import from channels (iCal), with the
+  rules and side effects of each.
+status: draft
+owners: [api]
+last_reviewed: 2026-11-30
+paths:
+  - "api/src/main/kotlin/**/*Booking*.kt"
+  - "api/src/main/kotlin/jobs/CalendarImportJob.kt"
+  - "dashboard/app/routes/dashboard/bookings/**"
+  - "dashboard/app/components/bookings/**"
+  - "dashboard/app/components/booking-details-panel/**"
+code:
+  - api/src/main/kotlin/routes/Bookings.kt
+  - api/src/main/kotlin/services/BookingService.kt
+  - api/src/main/kotlin/db/BookingsRepository.kt
+  - api/src/main/kotlin/jobs/CalendarImportJob.kt
+  - api/src/main/kotlin/services/ChannelBookingService.kt
+  - api/src/main/kotlin/model/api/requests/BookingData.kt
+tests:
+  - api/src/test/kotlin/routes/BookingsPropertiesAccessControlTest.kt
+  - api/src/test/kotlin/routes/BookingsUpdateRouteTest.kt
+  - api/src/test/kotlin/jobs/CalendarImportJobTest.kt
+  - api/src/test/kotlin/db/BookingsRepositoryTest.kt
+  - api/src/test/kotlin/db/BookingsDateOverlapFilterTest.kt
+related: [ses-hospedajes, tasks, smart-locks, crew-access, checkin]
+---
+
+# Bookings
+
+A booking is a guest stay at a property: dates, channel, principal guest and guest counts.
+It is the anchor for cleaning tasks, smart-lock access codes, guest check-in and SES filings.
+
+## Glossary
+
+- **Channel**: where the booking came from: `direct`, `airbnb`, `booking`, `vrbo`, `google`
+  (`BookingChannel`).
+- **Direct booking**: created in Kasify by the host (`channel = direct`). Kasify owns it.
+- **Imported booking**: synced from an external channel's iCal feed. The channel owns it;
+  Kasify holds a mirror.
+- **channel_id**: the booking's id in its channel. For imported bookings the sync uses
+  it to match feed events to rows: Airbnb's reservation code (from the event description) or
+  the Booking.com event UID without its host. For direct bookings Kasify generates a random
+  10-character code.
+- **Status**: `confirmed` or `cancelled` (`BookingStatus`). There is no hard delete.
+
+## Lifecycle
+
+```
+   create (owner)  ─┐
+                    ├──►  confirmed  ──►  cancelled
+   import (sync)   ─┘        │               ▲
+                             │  direct:   owner cancels          (BOOK-004)
+                             └─ imported: sync cancels when the  (BOOK-005)
+                                          booking leaves the feed
+```
+
+## Features
+
+Each feature has a `status`: **available** (works as described), **partial** (works, but some
+rules aren't enforced yet; see *Gaps*), or **planned** (not built yet).
+
+### BOOK-001 · Create a booking
+status: available
+
+The owner creates a direct booking for a property.
+
+- API: `POST /v1/properties/{id}/bookings` · UI: `dashboard/bookings/new`
+- **Rules**
+  - Only the property owner can create bookings; crew get 403.
+  - `from` and `to` are required.
+  - The stay can't overlap another **confirmed** booking on the property:
+    409 `booking.dates_conflict`. Cancelled bookings don't block.
+  - The channel defaults to `direct`, and Kasify generates the `channel_id`.
+  - Stay times come from the property (check-in/check-out time, timezone) and are stored on
+    the booking's calendar event, not on the booking row.
+- **Side effects**
+  - A cleaning task is created at check-out and assigned to the property's default cleaner.
+    Best-effort: if it fails, the booking is still kept.
+  - A check-in code is generated for guest self-registration.
+- **Tests:** `BookingsPropertiesAccessControlTest` › "Owner can create bookings",
+  "Crew cannot create bookings"; `BookingsRepositoryTest` › "createBooking generates a checkin code".
+
+### BOOK-002 · View bookings
+status: available
+
+List and read bookings, with fields filtered by the caller's role.
+
+- API: `GET /v1/bookings`, `GET /v1/properties/{id}/bookings`,
+  `GET /v1/properties/{id}/bookings/current`, `GET /v1/bookings/{id}`
+- **Rules**
+  - **Owner:** all fields.
+  - **Manager:** `MANAGER`-level fields, PII included, but no owner-only fields such as
+    guest review notes.
+  - **Staff:** bookings without PII.
+  - **Contractor:** 403 on the property and single-booking endpoints; `GET /v1/bookings` leaves
+    out the bookings of those properties. Their only booking view is the
+    `booking_context` on a cleaning task (see crew-access).
+- **Tests:** `BookingsPropertiesAccessControlTest`.
+
+### BOOK-003 · Edit a booking
+status: partial
+
+The owner changes a booking's dates, guest details, counts or notes.
+
+- API: `PATCH /v1/bookings/{id}` (all fields optional)
+- **Rules**
+  - Only the property owner can edit; crew get 403.
+  - Dates go together: sending only one of `from`/`to` is rejected by validation.
+  - Omitted or null fields are left unchanged, so a field can't be reset to null.
+  - Guest counts (adults/children/infants) are locked once the SES PV report is filed:
+    409 `booking.ses_already_submitted`. Before that, changing counts recomputes
+    `checkin_completed_at`.
+- **Side effects**
+  - Changing dates or times moves the booking's smart-lock access codes to the new window.
+    Best-effort. The cleaning task isn't moved (see *Gaps*).
+  - Every edit bumps `updated_at`, the SES rejected-alta retry watermark (see ses-hospedajes).
+- **Gaps**
+  - On **imported** bookings only the check-in/check-out *times* should be editable, not the
+    dates, which the channel owns. The dashboard only offers times, but `PATCH` still accepts
+    dates (planned).
+  - No overlap check: moving dates can create a double booking.
+  - Changing the check-out doesn't move the cleaning task (the sync does, BOOK-005).
+  - `status`, `channel` and `channel_id` are editable on any booking. Changing the
+    `channel_id` of an imported booking breaks sync matching: while its event is in the feed,
+    the next tick inserts a new row. The old row is then cancelled if it is future, confirmed
+    and still on that channel; otherwise it stays as a duplicate. Changing only `channel` is
+    reverted by the next tick. Cancelling through `status` is covered by BOOK-004.
+  - `PATCH` with `status: cancelled` doesn't set `cancelled_at`.
+  - The next sync replaces dates and notes edited on an imported booking with the feed's
+    (BOOK-005).
+  - `booking.ses_already_submitted` is an inline string, not a constant in `Errors.kt`.
+- **Tests:** `BookingsPropertiesAccessControlTest` › "Owner can update bookings",
+  "Crew cannot update bookings"; `BookingsUpdateRouteTest`.
+
+### BOOK-004 · Cancel a booking
+status: planned
+
+The owner cancels a **direct** booking. Imported bookings can't be cancelled in Kasify.
+The host cancels them on the channel, and the sync mirrors it (BOOK-005).
+
+- **Why direct only:** a cancel made in Kasify on an imported booking doesn't stick. The next
+  sync sends the event again as `confirmed` and the booking comes back, while the channel
+  still considers the guest booked.
+- **Rules (intended)**
+  - Only the property owner can cancel.
+  - Only `channel = direct` bookings; anything else returns 409 with a dedicated code in
+    `Errors.kt`. Enforce in `BookingService`, not only in the route.
+  - The UI shows the cancel action only for direct bookings.
+- **Side effects**
+  - Sets `status = cancelled` and `cancelled_at` (`BookingsRepository.cancelBooking`).
+  - An SES anulación is sent for any accepted alta, picked up by the next job tick (no hook).
+- **Gaps (today)**
+  - There is no cancel endpoint or UI. `PATCH` with `status: cancelled` works on **any**
+    booking, imported ones included, and the sync reverts it on imported ones. It doesn't cancel
+    tasks or revoke access codes either.
+
+### BOOK-005 · Import bookings from channels (iCal sync)
+status: partial
+
+Kasify mirrors bookings from each property's channel calendars.
+
+- Code: `CalendarImportJob` (scheduled per integration's `sync_interval_minutes`)
+- **Rules**
+  - Supported channels: `airbnb` and `booking`. `vrbo` and `google` integrations are
+    skipped (no plugin yet).
+  - Feed events are upserted by `(property, channel_id)`. An imported booking must have a
+    `channel_id`, otherwise every tick would insert a duplicate.
+  - **The channel owns** the dates, notes, `channel` and `status` (`ChannelBookingUpdate`). The
+    sync compares and writes only those, and only when one differs. An owner edit to them is
+    replaced by the feed's value on the next sync.
+  - **Kasify owns everything else:** stay times, guest details, counts, special requests,
+    payment type and review. The sync neither compares nor writes them.
+  - When the channel moves a date, the booking keeps its local check-in/check-out time.
+  - A cancelled booking whose event is still in the feed is confirmed again and its
+    `cancelled_at` cleared.
+  - **Future, confirmed** bookings of that channel whose `channel_id` is missing from the
+    feed are cancelled. Past bookings are never cancelled by the sync.
+  - **An empty feed never cancels anything.** Zero events is far more likely an upstream or
+    parser failure than a property with no bookings (`calendar.sync.feed.empty`).
+  - Imports skip the overlap check: they mirror the channel even if they conflict with a
+    direct booking.
+- **Side effects**
+  - New imported bookings get a cleaning task and a check-in code, the same as BOOK-001.
+  - A cancellation by the sync triggers the same SES anulación as BOOK-004, and:
+    - cancels the booking's pending tasks (started or completed ones stay on record);
+    - revokes its access codes. A code that can't be revoked is retried on every sync until the
+      stay ends.
+  - If the booking comes back in the feed, the tasks cancelled with it are restored. Revoked
+    access codes are not: the owner has to create new ones.
+  - When the channel moves the dates, `ChannelBookingService` carries them over. Best-effort: a
+    failure is logged and the booking is kept.
+    - The smart-lock access codes move to the new window.
+    - If the check-out moved, the booking's cleaning tasks shift by the same number of days and
+      keep their times. Only pending ones dated on or after the old check-out: started or
+      completed cleanings and mid-stay ones stay put.
+- **Gaps**
+  - A failed smart-lock move isn't retried: on the next tick the booking already matches.
+  - Codes can be created on a cancelled booking (`POST /v1/bookings/{id}/accesscode` doesn't check
+    the status). On an imported one, the next sync revokes them.
+- **Tests:** `CalendarImportJobTest`; the parsers are covered by `AirbnbCalendarSyncPluginTest`
+  and `BookingCalendarSyncPluginTest`.

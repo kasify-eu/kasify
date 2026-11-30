@@ -135,6 +135,14 @@ Properties can have crew members granted access via the `property_access` table.
 npm run typecheck
 ```
 
+## Feature specs
+
+`specs/` holds the current business rules per feature (YAML header + rules with IDs such as `BOOK-001`). Read the relevant spec before changing a feature's behaviour, and update it in the same PR when behaviour changes. Each spec is symlinked into `.claude/rules/specs/` so it loads automatically for the files in its `paths`.
+
+| Spec | Covers |
+|---|---|
+| `specs/bookings.md` | Booking lifecycle, direct vs imported channels, who may create/edit/cancel, iCal sync, side effects |
+
 ## Project-Specific Documentation
 
 - `api/CLAUDE.md` - Detailed backend development guide
