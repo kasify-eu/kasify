@@ -10,7 +10,9 @@ import eu.kasify.model.NotificationPayload
 import eu.kasify.model.NotificationType
 import eu.kasify.model.Property
 import eu.kasify.model.PropertyInvitation
+import eu.kasify.model.SesCommunicationOperation
 import eu.kasify.model.SesCommunicationType
+import eu.kasify.model.SesFailureNextStep
 import eu.kasify.model.SesHospedajesIntegration
 import eu.kasify.model.User
 import eu.kasify.model.api.PropertyMember
@@ -261,6 +263,100 @@ open class NotificationService(
     }
 
     /**
+     * Notify the account owners that SES Hospedajes accepted (registered) a booking's PV or RH.
+     * The caller only enqueues on the transition into `accepted`, so it fires once per registration.
+     */
+    open suspend fun enqueueSesCommunicationAccepted(
+        booking: Booking,
+        property: Property,
+        communicationType: SesCommunicationType,
+        codigoComunicacion: String?,
+        recipients: List<User>,
+    ) {
+        val bookingUrl = "${config.dashboardBaseUrl.trimEnd('/')}/bookings?bookingId=${booking.id}"
+        val guestName =
+            "${booking.guestFirstName.orEmpty()} ${booking.guestLastName.orEmpty()}".trim().ifBlank { "—" }
+        val tags =
+            mapOf(
+                "type" to NotificationType.SesCommunicationAccepted.dbValue,
+                "account_id" to property.accountId.toString(),
+                "property_id" to property.id.toString(),
+                "booking_id" to booking.id.toString(),
+            )
+
+        recipients.distinctBy { it.id }.forEach { recipient ->
+            val placeholders =
+                mapOf(
+                    "property_name" to property.name,
+                    "guest_name" to guestName,
+                    "booking_from" to booking.from.toString(),
+                    "booking_to" to booking.to.toString(),
+                    "communication_type_label" to communicationTypeLabel(communicationType, recipient.locale),
+                    "communication_code" to (codigoComunicacion ?: "—"),
+                    "booking_url" to bookingUrl,
+                )
+            enqueueToUser(
+                recipient.id,
+                NotificationType.SesCommunicationAccepted,
+                NotificationPayload(
+                    templateKey = NotificationType.SesCommunicationAccepted.dbValue,
+                    locale = recipient.locale,
+                    placeholders = placeholders,
+                    tags = tags,
+                ),
+            )
+        }
+    }
+
+    /** Notify the account owners that a PV/RH alta or anulación failed and what happens next. */
+    open suspend fun enqueueSesCommunicationFailed(
+        booking: Booking,
+        property: Property,
+        communicationType: SesCommunicationType,
+        operation: SesCommunicationOperation,
+        errorMessage: String?,
+        nextStep: SesFailureNextStep,
+        recipients: List<User>,
+    ) {
+        val bookingUrl = "${config.dashboardBaseUrl.trimEnd('/')}/bookings?bookingId=${booking.id}"
+        val guestName =
+            "${booking.guestFirstName.orEmpty()} ${booking.guestLastName.orEmpty()}".trim().ifBlank { "—" }
+        val tags =
+            mapOf(
+                "type" to NotificationType.SesCommunicationFailed.dbValue,
+                "account_id" to property.accountId.toString(),
+                "property_id" to property.id.toString(),
+                "booking_id" to booking.id.toString(),
+            )
+
+        recipients.distinctBy { it.id }.forEach { recipient ->
+            val locale = recipient.locale
+            val placeholders =
+                mapOf(
+                    "property_name" to property.name,
+                    "guest_name" to guestName,
+                    "booking_from" to booking.from.toString(),
+                    "booking_to" to booking.to.toString(),
+                    "communication_type_label" to communicationTypeLabel(communicationType, locale),
+                    "operation_label" to operationLabel(operation, locale),
+                    "error_message" to (errorMessage ?: defaultFailureMessage(nextStep, locale)),
+                    "next_step" to nextStepLabel(nextStep, locale),
+                    "booking_url" to bookingUrl,
+                )
+            enqueueToUser(
+                recipient.id,
+                NotificationType.SesCommunicationFailed,
+                NotificationPayload(
+                    templateKey = NotificationType.SesCommunicationFailed.dbValue,
+                    locale = locale,
+                    placeholders = placeholders,
+                    tags = tags,
+                ),
+            )
+        }
+    }
+
+    /**
      * Notify the account owners that SES Hospedajes rejected the integration's web-service
      * credentials and that guest-registry submissions are paused until they are fixed. Fired once
      * per outage (the caller only enqueues on the null→error transition of the integration flag).
@@ -360,6 +456,69 @@ open class NotificationService(
                 when (type) {
                     SesCommunicationType.PV -> "Traveler report (PV)"
                     SesCommunicationType.RH -> "Booking notice (RH)"
+                }
+        }
+
+    private fun operationLabel(
+        operation: SesCommunicationOperation,
+        locale: Locale,
+    ): String =
+        when (locale) {
+            Locale.ES ->
+                when (operation) {
+                    SesCommunicationOperation.Alta -> "Alta"
+                    SesCommunicationOperation.Anulacion -> "Anulación"
+                }
+            Locale.EN ->
+                when (operation) {
+                    SesCommunicationOperation.Alta -> "Registration"
+                    SesCommunicationOperation.Anulacion -> "Cancellation"
+                }
+        }
+
+    private fun defaultFailureMessage(
+        nextStep: SesFailureNextStep,
+        locale: Locale,
+    ): String =
+        when (locale) {
+            Locale.ES ->
+                when (nextStep) {
+                    SesFailureNextStep.AutoRetry -> "No se pudo completar el envío a SES Hospedajes."
+                    SesFailureNextStep.CompleteBooking ->
+                        "Al huésped principal le falta el nombre, el apellido o un teléfono o email."
+                    SesFailureNextStep.ManualReview -> "SES Hospedajes no pudo procesar la comunicación."
+                }
+            Locale.EN ->
+                when (nextStep) {
+                    SesFailureNextStep.AutoRetry -> "The submission to SES Hospedajes could not be completed."
+                    SesFailureNextStep.CompleteBooking ->
+                        "The main guest is missing a first name, a last name, or a phone or email."
+                    SesFailureNextStep.ManualReview -> "SES Hospedajes could not process the communication."
+                }
+        }
+
+    private fun nextStepLabel(
+        nextStep: SesFailureNextStep,
+        locale: Locale,
+    ): String =
+        when (locale) {
+            Locale.ES ->
+                when (nextStep) {
+                    SesFailureNextStep.AutoRetry ->
+                        "Kasify lo reintentará automáticamente cada hora. No te avisaremos de nuevo por este mismo fallo."
+                    SesFailureNextStep.CompleteBooking ->
+                        "Completa los datos de la reserva y Kasify la enviará automáticamente."
+                    SesFailureNextStep.ManualReview ->
+                        "Kasify no lo reintentará. Revisa la comunicación en el portal de SES Hospedajes o contacta con Kasify."
+                }
+            Locale.EN ->
+                when (nextStep) {
+                    SesFailureNextStep.AutoRetry ->
+                        "Kasify will retry automatically every hour. You won't be notified again about this failure."
+                    SesFailureNextStep.CompleteBooking ->
+                        "Complete the booking details and Kasify will submit it automatically."
+                    SesFailureNextStep.ManualReview ->
+                        "Kasify won't retry. Check the communication in the SES Hospedajes portal or contact Kasify."
                 }
         }
 

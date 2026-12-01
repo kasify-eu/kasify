@@ -1,0 +1,3 @@
+✅ SES Hospedajes ha aceptado la comunicación {{communication_type_label}} de {{property_name}} ({{guest_name}}, {{booking_from}} → {{booking_to}}).
+
+Ver la reserva: {{booking_url}}

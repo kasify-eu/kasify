@@ -69,7 +69,7 @@ class SesHospedajesSubmissionJob(
 
         // (b) RH altas — gated behind a runtime flag (default off) so the rollout can be flipped
         // without a redeploy. The gate only governs *new* RH altas; anulaciones below always run.
-        if (rhAutoSubmitEnabled()) {
+        if (SesHospedajesService.rhAutoSubmitEnabled()) {
             val rhPending = bookingsRepository.getBookingsPendingRhAlta()
             logger.info { "SesHospedajesSubmissionJob: ${rhPending.size} RH alta candidate(s)" }
             rhPending.forEach { booking ->
@@ -148,8 +148,6 @@ class SesHospedajesSubmissionJob(
             Sentry.captureException(e)
         }
     }
-
-    private fun rhAutoSubmitEnabled(): Boolean = System.getenv("SES_RH_AUTO_SUBMIT_ENABLED")?.toBoolean() == true
 
     private companion object {
         const val ANULACION_BATCH_SIZE = 100

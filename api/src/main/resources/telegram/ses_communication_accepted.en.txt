@@ -1,0 +1,3 @@
+✅ SES Hospedajes accepted the {{communication_type_label}} communication for {{property_name}} ({{guest_name}}, {{booking_from}} → {{booking_to}}).
+
+View the booking: {{booking_url}}

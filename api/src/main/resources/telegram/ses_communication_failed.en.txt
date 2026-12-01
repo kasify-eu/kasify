@@ -1,0 +1,5 @@
+⚠️ SES Hospedajes communication error for {{property_name}} ({{communication_type_label}}, {{operation_label}}, {{guest_name}}, {{booking_from}} → {{booking_to}}): {{error_message}}
+
+{{next_step}}
+
+View the booking: {{booking_url}}

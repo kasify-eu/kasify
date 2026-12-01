@@ -140,6 +140,52 @@ class EmailTemplateRendererTest {
     }
 
     @Test
+    fun `renders ses_communication_accepted template in both locales`() {
+        val placeholders =
+            mapOf(
+                "property_name" to "Casa de la Playa",
+                "guest_name" to "Juan Pérez",
+                "booking_from" to "2026-07-20",
+                "booking_to" to "2026-07-25",
+                "communication_type_label" to "Reserva de hospedaje (RH)",
+                "communication_code" to "RH-CODIGO-9999",
+                "booking_url" to "https://kasify.eu/bookings?bookingId=abc",
+            )
+        Locale.entries.forEach { locale ->
+            val rendered = renderer.render("ses_communication_accepted", locale, placeholders)
+            assertContains(rendered.subject, "Reserva de hospedaje (RH)")
+            assertContains(rendered.html, "RH-CODIGO-9999")
+            assertContains(rendered.text, "https://kasify.eu/bookings?bookingId=abc")
+            assertFalse("unsubstituted placeholder in html") { rendered.html.contains("{{") }
+            assertFalse("unsubstituted placeholder in text") { rendered.text.contains("{{") }
+        }
+    }
+
+    @Test
+    fun `renders ses_communication_failed template in both locales`() {
+        val placeholders =
+            mapOf(
+                "property_name" to "Casa de la Playa",
+                "guest_name" to "Juan Pérez",
+                "booking_from" to "2026-07-20",
+                "booking_to" to "2026-07-25",
+                "communication_type_label" to "Reserva de hospedaje (RH)",
+                "operation_label" to "Anulación",
+                "error_message" to "Error inesperado",
+                "next_step" to "Contacta con Kasify",
+                "booking_url" to "https://kasify.eu/bookings?bookingId=abc",
+            )
+        Locale.entries.forEach { locale ->
+            val rendered = renderer.render("ses_communication_failed", locale, placeholders)
+            assertContains(rendered.subject, "Casa de la Playa")
+            assertContains(rendered.html, "Contacta con Kasify")
+            assertContains(rendered.text, "https://kasify.eu/bookings?bookingId=abc")
+            assertFalse("unsubstituted placeholder in html") { rendered.html.contains("{{") }
+            assertFalse("unsubstituted placeholder in text") { rendered.text.contains("{{") }
+        }
+    }
+
+    @Test
     fun `every notification type has email templates in both locales`() {
         NotificationType.entries.forEach { type ->
             Locale.entries.forEach { locale ->

@@ -1,0 +1,15 @@
+Communication registered with SES Hospedajes
+
+SES Hospedajes accepted the communication for a booking at {{property_name}}. No further action is needed.
+
+Property:       {{property_name}}
+Booking:        {{guest_name}}
+Dates:          {{booking_from}} -> {{booking_to}}
+Communication:  {{communication_type_label}}
+SES code:       {{communication_code}}
+
+View the booking: {{booking_url}}
+
+— The Kasify team
+
+You are receiving this email because you own this Kasify account.

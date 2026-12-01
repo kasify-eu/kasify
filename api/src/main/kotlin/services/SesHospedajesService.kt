@@ -22,6 +22,7 @@ import eu.kasify.model.SesCommunication
 import eu.kasify.model.SesCommunicationOperation
 import eu.kasify.model.SesCommunicationStatus
 import eu.kasify.model.SesCommunicationType
+import eu.kasify.model.SesFailureNextStep
 import eu.kasify.model.SesHospedajesIntegration
 import eu.kasify.plugins.ses.SesAddress
 import eu.kasify.plugins.ses.SesCancelRequest
@@ -66,6 +67,10 @@ class SesHospedajesService(
     // Notifies the owners when SES rejects a booking's data (comm row `rejected`) — per event,
     // no pause flag; frequency is bounded by the rejected-alta retry gate.
     private val bookingRejectedNotifier: SesBookingRejectedNotifier = SesBookingRejectedNotifier(),
+    // Notifies the owners once when a polled alta is accepted — see SesCommunicationAcceptedNotifier.
+    private val communicationAcceptedNotifier: SesCommunicationAcceptedNotifier = SesCommunicationAcceptedNotifier(),
+    // Notifies the owners of the failures no other guard/notifier covers — see SesCommunicationFailedNotifier.
+    private val communicationFailedNotifier: SesCommunicationFailedNotifier = SesCommunicationFailedNotifier(),
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -272,6 +277,9 @@ class SesHospedajesService(
                     checkRhEligibility(booking, property, integration, existingAlta)
             }
         if (eligibility is SesEligibility.Ineligible) {
+            if (honorScopedPauses && eligibility.code in MISSING_BOOKING_DATA_CODES) {
+                recordMissingBookingData(booking, property, type, eligibility.message)
+            }
             throw ConflictException(message = eligibility.message, code = eligibility.code)
         }
 
@@ -304,7 +312,7 @@ class SesHospedajesService(
                 builtRequestXml = built.requestXml
                 built to withPlugin(activeIntegration) { plugin -> built.send(plugin) }
             } catch (e: Exception) {
-                return recordAltaSoapFailure(booking, type, e, builtRequestXml)
+                return recordAltaSoapFailure(booking, property, type, e, existingAlta, builtRequestXml)
             }
 
         if (response.codigo == 0) {
@@ -404,7 +412,7 @@ class SesHospedajesService(
             try {
                 cancelSoap(type, integration, alta.codigoComunicacion)
             } catch (e: Exception) {
-                return recordCancelSoapFailure(booking, type, e)
+                return recordCancelSoapFailure(booking, property, type, e, existingAnulacion)
             }
 
         if (response.codigo == 0) {
@@ -417,7 +425,7 @@ class SesHospedajesService(
                 persistCredentialsFailure(booking, type, SesCommunicationOperation.Anulacion, response, integration)
             SesFailureCause.PropertyConfig ->
                 persistPropertyConfigFailure(booking, property, type, SesCommunicationOperation.Anulacion, response)
-            SesFailureCause.BookingData -> persistCancelRejection(booking, type, response)
+            SesFailureCause.BookingData -> persistCancelRejection(booking, property, type, response)
         }
     }
 
@@ -501,18 +509,37 @@ class SesHospedajesService(
             // self-heals any stale property flag. Same routing as the scheduled poll job.
             val isPropertyConfigError =
                 estado.isTerminal() && !estado.isSuccess() && SesFailureClassifier.isPropertyConfigError(perCommError)
-            communicationsRepository.markPolled(
-                comm.id,
-                estado,
-                batch.descEstado,
-                lastError = perCommError,
-                codigoComunicacion = polledCodigo,
-                statusOverride = if (isPropertyConfigError) SesCommunicationStatus.Failed else null,
-            )
+            val statusChanged =
+                communicationsRepository.markPolled(
+                    comm.id,
+                    estado,
+                    batch.descEstado,
+                    lastError = perCommError,
+                    codigoComunicacion = polledCodigo,
+                    statusOverride = if (isPropertyConfigError) SesCommunicationStatus.Failed else null,
+                )
             if (isPropertyConfigError) {
                 propertyConfigGuard.onConfigError(property, perCommError)
             } else if (estado.isSuccess()) {
                 propertyConfigGuard.onSesSuccess(property)
+                if (statusChanged) communicationAcceptedNotifier.notifyOwners(comm, property, polledCodigo)
+            } else if (statusChanged && estado.isTerminal()) {
+                // Same routing as the scheduled poll job.
+                val errorMessage = perCommError ?: batch.descEstado
+                if (estado == SesCodigoEstado.TramitadoConErroresParciales_6 &&
+                    comm.operation == SesCommunicationOperation.Alta
+                ) {
+                    bookingRejectedNotifier.notifyOwners(booking, property, comm.communicationType, errorMessage)
+                } else {
+                    communicationFailedNotifier.notifyOwners(
+                        comm.bookingId,
+                        property,
+                        comm.communicationType,
+                        comm.operation,
+                        errorMessage,
+                        SesFailureNextStep.ManualReview,
+                    )
+                }
             }
             mirrorEstadoToRegistry(comm, lote, estado, polledCodigo)
         }
@@ -1080,10 +1107,67 @@ class SesHospedajesService(
         )
     }
 
+    /**
+     * The auto job found an RH it can't file because booking data is missing. Recording it as
+     * `rejected` makes it visible on the booking and hands it to the rejected-alta retry gate, so
+     * the owners are notified once per data change instead of on every tick. Best-effort; without
+     * the row there is no dedupe, so nothing is sent.
+     */
+    private suspend fun recordMissingBookingData(
+        booking: Booking,
+        property: Property,
+        type: SesCommunicationType,
+        message: String,
+    ) {
+        runCatching { communicationsRepository.upsertRejected(booking.id, type, SesCommunicationOperation.Alta, message) }
+            .onFailure { logger.error(it) { "Error recording missing booking data for booking ${booking.id}" } }
+            .onSuccess {
+                communicationFailedNotifier.notifyOwners(
+                    booking.id,
+                    property,
+                    type,
+                    SesCommunicationOperation.Alta,
+                    errorMessage = null,
+                    SesFailureNextStep.CompleteBooking,
+                )
+            }
+    }
+
+    /**
+     * Notify a transport failure only on the first attempt of a streak: a `failed` row is retried
+     * every tick. Nothing is sent when the row couldn't be written, since the streak is unknown.
+     */
+    private suspend fun notifyTransportFailure(
+        booking: Booking,
+        property: Property,
+        type: SesCommunicationType,
+        operation: SesCommunicationOperation,
+        previous: SesCommunication?,
+        commId: Uuid?,
+    ) {
+        if (commId == null || previous?.status == SesCommunicationStatus.Failed) return
+        // With RH auto-submit off, the job never re-picks an RH alta that failed on a manual submit.
+        val retried =
+            type == SesCommunicationType.PV ||
+                operation == SesCommunicationOperation.Anulacion ||
+                rhAutoSubmitEnabled()
+        // No exception text: it's internal and may carry request data.
+        communicationFailedNotifier.notifyOwners(
+            booking.id,
+            property,
+            type,
+            operation,
+            errorMessage = null,
+            if (retried) SesFailureNextStep.AutoRetry else SesFailureNextStep.ManualReview,
+        )
+    }
+
     private suspend fun recordAltaSoapFailure(
         booking: Booking,
+        property: Property,
         type: SesCommunicationType,
         cause: Exception,
+        previous: SesCommunication?,
         requestXml: String? = null,
     ): ManualSesSubmitResult {
         val msg = (cause.message ?: cause::class.simpleName ?: "Unknown error").take(1000)
@@ -1106,6 +1190,7 @@ class SesHospedajesService(
                 )
             }.onFailure { logger.error(it) { "Error saving the SES submission audit row." } }
                 .getOrNull()
+        notifyTransportFailure(booking, property, type, SesCommunicationOperation.Alta, previous, commId)
         return ManualSesSubmitResult.UpstreamError(message = msg, cause = cause, submissionId = submissionId)
     }
 
@@ -1139,6 +1224,7 @@ class SesHospedajesService(
 
     private suspend fun persistCancelRejection(
         booking: Booking,
+        property: Property,
         type: SesCommunicationType,
         response: SesCommunicationResponse,
     ): ManualSesSubmitResult {
@@ -1152,6 +1238,14 @@ class SesHospedajesService(
                 retryDb("recordSubmitAttempt(anulacion rejection) booking=${booking.id}") {
                     recordAltaAudit(booking.id, response, errorText = err, commId = commId)
                 }
+            communicationFailedNotifier.notifyOwners(
+                booking.id,
+                property,
+                type,
+                SesCommunicationOperation.Anulacion,
+                response.descripcion,
+                SesFailureNextStep.ManualReview,
+            )
             ManualSesSubmitResult.RejectedBySes(
                 codigo = response.codigo,
                 descripcion = response.descripcion,
@@ -1166,8 +1260,10 @@ class SesHospedajesService(
 
     private suspend fun recordCancelSoapFailure(
         booking: Booking,
+        property: Property,
         type: SesCommunicationType,
         cause: Exception,
+        previous: SesCommunication?,
     ): ManualSesSubmitResult {
         val msg = (cause.message ?: cause::class.simpleName ?: "Unknown error").take(1000)
         logger.error(cause) { "Failed to send SES $type anulación for booking ${booking.id}" }
@@ -1188,6 +1284,7 @@ class SesHospedajesService(
                 )
             }.onFailure { logger.error(it) { "Error saving the SES anulación audit row." } }
                 .getOrNull()
+        notifyTransportFailure(booking, property, type, SesCommunicationOperation.Anulacion, previous, commId)
         return ManualSesSubmitResult.UpstreamError(message = msg, cause = cause, submissionId = submissionId)
     }
 
@@ -1236,6 +1333,16 @@ class SesHospedajesService(
                 SesCommunicationStatus.Submitted,
                 SesCommunicationStatus.Processing,
                 SesCommunicationStatus.Accepted,
+            )
+
+        /** Runtime rollout flag: whether the job files new RH altas. PV and anulaciones always run. */
+        fun rhAutoSubmitEnabled(): Boolean = System.getenv("SES_RH_AUTO_SUBMIT_ENABLED")?.toBoolean() == true
+
+        /** Ineligibility the owner fixes by editing the booking. */
+        private val MISSING_BOOKING_DATA_CODES =
+            setOf(
+                Errors.CODE_SES_HOSPEDAJES_NOT_ELIGIBLE_NO_GUEST_NAME,
+                Errors.CODE_SES_HOSPEDAJES_NOT_ELIGIBLE_NO_CONTACT,
             )
 
         private val ACTIVE_ANULACION_STATUSES =

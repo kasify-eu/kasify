@@ -21,6 +21,7 @@ import eu.kasify.model.SesCommunication
 import eu.kasify.model.SesCommunicationOperation
 import eu.kasify.model.SesCommunicationStatus
 import eu.kasify.model.SesCommunicationType
+import eu.kasify.model.SesFailureNextStep
 import eu.kasify.model.SesHospedajesIntegration
 import eu.kasify.routes.exceptions.ConflictException
 import io.ktor.client.HttpClient
@@ -199,6 +200,8 @@ class SesHospedajesServiceTest {
         guestRegistry: GuestRegistryRepository = mockk(relaxUnitFun = true),
         credentialsGuard: SesCredentialsGuard = mockk(relaxUnitFun = true),
         bookingRejectedNotifier: SesBookingRejectedNotifier = mockk(relaxUnitFun = true),
+        communicationAcceptedNotifier: SesCommunicationAcceptedNotifier = mockk(relaxUnitFun = true),
+        communicationFailedNotifier: SesCommunicationFailedNotifier = mockk(relaxUnitFun = true),
     ): Pair<SesHospedajesService, SesCommunicationsRepository> {
         val bookings: BookingsRepository = mockk(relaxUnitFun = true)
         val properties: PropertiesRepository = mockk()
@@ -242,6 +245,8 @@ class SesHospedajesServiceTest {
                 httpClient = HttpClient(mockEngine),
                 credentialsGuard = credentialsGuard,
                 bookingRejectedNotifier = bookingRejectedNotifier,
+                communicationAcceptedNotifier = communicationAcceptedNotifier,
+                communicationFailedNotifier = communicationFailedNotifier,
             )
         return service to comms
     }
@@ -472,6 +477,57 @@ class SesHospedajesServiceTest {
         }
 
     @Test
+    fun `a transport failure notifies only on the first attempt of the streak`() =
+        runTest {
+            listOf(null to 1, SesCommunicationStatus.Failed to 0).forEach { (previousStatus, expected) ->
+                val engine = MockEngine { respond(content = ByteReadChannel("down"), status = HttpStatusCode.ServiceUnavailable) }
+                val notifier: SesCommunicationFailedNotifier = mockk(relaxUnitFun = true)
+                val (service, _) =
+                    buildCommService(
+                        buildBooking(),
+                        mockEngine = engine,
+                        existingAlta = previousStatus?.let { buildAltaComm(SesCommunicationType.PV, it) },
+                        communicationFailedNotifier = notifier,
+                    )
+
+                service.submitAlta(bookingId, SesCommunicationType.PV, honorScopedPauses = true)
+
+                coVerify(exactly = expected) {
+                    notifier.notifyOwners(
+                        bookingId,
+                        match { it.id == propertyId },
+                        SesCommunicationType.PV,
+                        SesCommunicationOperation.Alta,
+                        null,
+                        SesFailureNextStep.AutoRetry,
+                    )
+                }
+            }
+        }
+
+    @Test
+    fun `the auto job records and notifies an RH with no contact, a manual submit doesn't`() =
+        runTest {
+            listOf(true to 1, false to 0).forEach { (auto, expected) ->
+                val notifier: SesCommunicationFailedNotifier = mockk(relaxUnitFun = true)
+                val booking =
+                    buildBooking(channel = BookingChannel.Direct, guestEmail = null, guestPhone = null)
+                val (service, comms) = buildCommService(booking, communicationFailedNotifier = notifier)
+
+                assertFailsWith<ConflictException> {
+                    service.submitAlta(bookingId, SesCommunicationType.RH, honorScopedPauses = auto)
+                }
+
+                coVerify(exactly = expected) {
+                    comms.upsertRejected(bookingId, SesCommunicationType.RH, SesCommunicationOperation.Alta, any())
+                }
+                coVerify(exactly = expected) {
+                    notifier.notifyOwners(any(), any(), any(), any(), null, SesFailureNextStep.CompleteBooking)
+                }
+            }
+        }
+
+    @Test
     fun `submitAlta on SES rejection records upsertRejected`() =
         runTest {
             val engine =
@@ -602,7 +658,14 @@ class SesHospedajesServiceTest {
                         headers = headersOf(HttpHeaders.ContentType, "text/xml"),
                     )
                 }
-            val (service, comms) = buildCommService(buildBooking(channel = BookingChannel.Direct), mockEngine = engine)
+            val notifier: SesCommunicationAcceptedNotifier = mockk(relaxUnitFun = true)
+            val (service, comms) =
+                buildCommService(
+                    buildBooking(channel = BookingChannel.Direct),
+                    mockEngine = engine,
+                    communicationAcceptedNotifier = notifier,
+                )
+            coEvery { comms.markPolled(any(), any(), any(), any(), any(), any()) } returns true
             val pollable =
                 SesCommunication(
                     id = Uuid.parse("00000000-0000-0000-0000-00000000a303"),
@@ -628,6 +691,7 @@ class SesHospedajesServiceTest {
             coVerify(exactly = 1) {
                 comms.markPolled(pollable.id, SesCodigoEstado.TramitadoSinErrores_1, any(), null, "RH-CODIGO-9999")
             }
+            coVerify(exactly = 1) { notifier.notifyOwners(pollable, match { it.id == propertyId }, "RH-CODIGO-9999") }
         }
 
     // =====================================================================================

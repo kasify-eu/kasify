@@ -48,6 +48,8 @@ import eu.kasify.services.KindeM2MTokenService
 import eu.kasify.services.MarketingService
 import eu.kasify.services.R2StorageService
 import eu.kasify.services.SesBookingRejectedNotifier
+import eu.kasify.services.SesCommunicationAcceptedNotifier
+import eu.kasify.services.SesCommunicationFailedNotifier
 import eu.kasify.services.SesCredentialsGuard
 import eu.kasify.services.SesHospedajesService
 import eu.kasify.services.SmartlocksService
@@ -118,6 +120,8 @@ fun Application.configureFrameworks() {
                     single<AdminOverviewRepository> { AdminOverviewRepository() }
                     single<SesCredentialsGuard> { SesCredentialsGuard(get(), get(), get()) }
                     single<SesBookingRejectedNotifier> { SesBookingRejectedNotifier(get(), get()) }
+                    single<SesCommunicationAcceptedNotifier> { SesCommunicationAcceptedNotifier(get(), get(), get()) }
+                    single<SesCommunicationFailedNotifier> { SesCommunicationFailedNotifier(get(), get(), get()) }
                     single<SesHospedajesService> {
                         SesHospedajesService(
                             integrationsRepository = get(),
@@ -128,6 +132,8 @@ fun Application.configureFrameworks() {
                             submissionsRepository = get(),
                             communicationsRepository = get(),
                             credentialsGuard = get(),
+                            communicationAcceptedNotifier = get(),
+                            communicationFailedNotifier = get(),
                             bookingRejectedNotifier = get(),
                         )
                     }
