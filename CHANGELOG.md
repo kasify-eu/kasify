@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/kasify-eu/kasify/compare/kasify-v0.11.0...kasify-v0.12.0) (2026-12-01)
+
+
+### Features
+
+* **ses:** notify owners of accepted and failed SES communications ([#5](https://github.com/kasify-eu/kasify/issues/5)) ([fb312b2](https://github.com/kasify-eu/kasify/commit/fb312b2134690bd1aa3735c64e24c976f50c188a))
+
 ## [0.11.0](https://github.com/kasify-eu/kasify/compare/kasify-v0.10.0...kasify-v0.11.0) (2026-11-30)
 
 
