@@ -1,0 +1,19 @@
+SES Hospedajes communication error
+
+A SES Hospedajes communication for a booking at {{property_name}} could not be completed.
+
+Error: {{error_message}}
+
+Property:       {{property_name}}
+Booking:        {{guest_name}}
+Dates:          {{booking_from}} -> {{booking_to}}
+Communication:  {{communication_type_label}}
+Operation:      {{operation_label}}
+
+{{next_step}}
+
+View the booking: {{booking_url}}
+
+— The Kasify team
+
+You are receiving this email because you own this Kasify account.

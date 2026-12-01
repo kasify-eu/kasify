@@ -11,6 +11,7 @@ import eu.kasify.model.Property
 import eu.kasify.model.SesCommunication
 import eu.kasify.model.SesCommunicationOperation
 import eu.kasify.model.SesCommunicationStatus
+import eu.kasify.model.SesFailureNextStep
 import eu.kasify.model.SesHospedajesIntegration
 import eu.kasify.plugins.ses.SesBatchInfo
 import eu.kasify.plugins.ses.SesHospedajesPlugin
@@ -19,6 +20,7 @@ import eu.kasify.plugins.ses.singleCommunicationCodigo
 import eu.kasify.security.EncryptionService
 import eu.kasify.services.SesBookingRejectedNotifier
 import eu.kasify.services.SesCommunicationAcceptedNotifier
+import eu.kasify.services.SesCommunicationFailedNotifier
 import eu.kasify.services.SesCredentialsGuard
 import eu.kasify.services.SesFailureClassifier
 import eu.kasify.services.SesPropertyConfigGuard
@@ -63,6 +65,8 @@ class SesHospedajesPollJob(
     private val bookingRejectedNotifier: SesBookingRejectedNotifier = SesBookingRejectedNotifier(),
     // Notifies the owners once when a polled alta is accepted — see SesCommunicationAcceptedNotifier.
     private val communicationAcceptedNotifier: SesCommunicationAcceptedNotifier = SesCommunicationAcceptedNotifier(),
+    // Notifies the owners of the failures no other guard/notifier covers — see SesCommunicationFailedNotifier.
+    private val communicationFailedNotifier: SesCommunicationFailedNotifier = SesCommunicationFailedNotifier(),
 ) : Job {
     override fun execute(context: JobExecutionContext?) {
         val fireId = context?.fireInstanceId ?: "unknown"
@@ -251,7 +255,7 @@ class SesHospedajesPollJob(
         // once. A successful estado proves the code works and self-heals any stale property flag.
         val isPropertyConfigError =
             estado.isTerminal() && !estado.isSuccess() && SesFailureClassifier.isPropertyConfigError(perCommError)
-        val newlyAccepted =
+        val statusChanged =
             communicationsRepository.markPolled(
                 comm.id,
                 estado,
@@ -264,14 +268,9 @@ class SesHospedajesPollJob(
             propertyConfigGuard.onConfigError(polled.property, perCommError)
         } else if (estado.isSuccess()) {
             propertyConfigGuard.onSesSuccess(polled.property)
-            if (newlyAccepted) communicationAcceptedNotifier.notifyOwners(comm, polled.property, polledCodigo)
-        } else if (estado == SesCodigoEstado.TramitadoConErroresParciales_6 &&
-            comm.operation == SesCommunicationOperation.Alta
-        ) {
-            // Estado 6 with a non-establishment error = the booking data itself was rejected
-            // (comm row `rejected` above) — tell the owners which booking to fix. The other
-            // terminal-error estados (2/3/99) are not owner-fixable and stay Sentry/log-only.
-            notifyBookingRejected(comm, polled.property, perCommError ?: batch.descEstado)
+            if (statusChanged) communicationAcceptedNotifier.notifyOwners(comm, polled.property, polledCodigo)
+        } else if (statusChanged && estado.isTerminal()) {
+            notifyPolledFailure(comm, polled.property, estado, perCommError ?: batch.descEstado)
         }
         // Mirror the polled estado (and late-arriving código) onto the alta's libro-registro entry.
         // Best-effort: the comm row is the source of truth for the polling state machine.
@@ -286,6 +285,30 @@ class SesHospedajesPollJob(
             "Communication ${comm.id} (booking ${comm.bookingId}) lote ${batch.lote}: " +
                 "codigoEstado=${batch.codigoEstado} ($estado / ${batch.descEstado})" +
                 (perCommError?.let { " — $it" } ?: "")
+        }
+    }
+
+    /**
+     * An alta's estado 6 means the booking data itself was rejected: tell the owners which booking
+     * to fix. Everything else (estados 2/3/99, any anulación) isn't fixable by editing the booking.
+     */
+    private suspend fun notifyPolledFailure(
+        comm: SesCommunication,
+        property: Property,
+        estado: SesCodigoEstado,
+        errorMessage: String?,
+    ) {
+        if (estado == SesCodigoEstado.TramitadoConErroresParciales_6 && comm.operation == SesCommunicationOperation.Alta) {
+            notifyBookingRejected(comm, property, errorMessage)
+        } else {
+            communicationFailedNotifier.notifyOwners(
+                comm.bookingId,
+                property,
+                comm.communicationType,
+                comm.operation,
+                errorMessage,
+                SesFailureNextStep.ManualReview,
+            )
         }
     }
 

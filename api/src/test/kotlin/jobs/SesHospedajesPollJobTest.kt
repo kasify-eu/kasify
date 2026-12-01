@@ -15,9 +15,11 @@ import eu.kasify.model.SesCommunication
 import eu.kasify.model.SesCommunicationOperation
 import eu.kasify.model.SesCommunicationStatus
 import eu.kasify.model.SesCommunicationType
+import eu.kasify.model.SesFailureNextStep
 import eu.kasify.model.SesHospedajesIntegration
 import eu.kasify.services.SesBookingRejectedNotifier
 import eu.kasify.services.SesCommunicationAcceptedNotifier
+import eu.kasify.services.SesCommunicationFailedNotifier
 import eu.kasify.services.SesPropertyConfigGuard
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -49,6 +51,8 @@ class SesHospedajesPollJobTest {
     private val bookingRejectedNotifier: SesBookingRejectedNotifier = mockk(relaxed = true)
 
     private val communicationAcceptedNotifier: SesCommunicationAcceptedNotifier = mockk(relaxed = true)
+
+    private val communicationFailedNotifier: SesCommunicationFailedNotifier = mockk(relaxed = true)
 
     private fun loadTestResource(fileName: String): String =
         this::class.java.classLoader
@@ -171,6 +175,7 @@ class SesHospedajesPollJobTest {
                     propertyConfigGuard = propertyConfigGuard,
                     bookingRejectedNotifier = bookingRejectedNotifier,
                     communicationAcceptedNotifier = communicationAcceptedNotifier,
+                    communicationFailedNotifier = communicationFailedNotifier,
                 )
 
             job.runOnce()
@@ -246,6 +251,7 @@ class SesHospedajesPollJobTest {
                     propertyConfigGuard = propertyConfigGuard,
                     bookingRejectedNotifier = bookingRejectedNotifier,
                     communicationAcceptedNotifier = communicationAcceptedNotifier,
+                    communicationFailedNotifier = communicationFailedNotifier,
                 )
 
             job.runOnce()
@@ -317,6 +323,7 @@ class SesHospedajesPollJobTest {
                     propertyConfigGuard = propertyConfigGuard,
                     bookingRejectedNotifier = bookingRejectedNotifier,
                     communicationAcceptedNotifier = communicationAcceptedNotifier,
+                    communicationFailedNotifier = communicationFailedNotifier,
                 )
 
             job.runOnce()
@@ -326,6 +333,212 @@ class SesHospedajesPollJobTest {
 
     @Test
     fun `partial-error poll stores the per-communication error in last_error`() =
+        runBlocking {
+            val rhComm = buildComm(SesCommunicationType.RH, SesCommunicationOperation.Alta, "LOTE-RH-ERR")
+
+            val comms: SesCommunicationsRepository = mockk()
+            coEvery { comms.markPolled(any(), any(), any(), any(), any(), any()) } returns true
+            coEvery { comms.listPendingPoll(any()) } returns listOf(rhComm)
+
+            val bookings: BookingsRepository = mockk()
+            coEvery { bookings.getBooking(bookingId) } returns buildBooking()
+            val properties: PropertiesRepository = mockk()
+            coEvery { properties.getProperty(propertyId) } returns buildProperty()
+            val integrations: IntegrationsRepository = mockk()
+            coEvery { integrations.getSesHospedajesIntegrationById(accountId, any()) } returns buildIntegration()
+            val submissions: SesHospedajesSubmissionsRepository = mockk()
+            coEvery {
+                submissions.recordQueryAttempt(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            } returns Uuid.random()
+            val guestRegistry: GuestRegistryRepository = mockk()
+            coEvery { guestRegistry.updateEstado(any(), any(), any(), any(), any()) } returns true
+
+            val engine =
+                MockEngine {
+                    respond(
+                        content = ByteReadChannel(loadTestResource("consult_lote_response_partial_errors.xml")),
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "text/xml"),
+                    )
+                }
+
+            val job =
+                SesHospedajesPollJob(
+                    bookingsRepository = bookings,
+                    propertiesRepository = properties,
+                    integrationsRepository = integrations,
+                    submissionsRepository = submissions,
+                    communicationsRepository = comms,
+                    guestRegistryRepository = guestRegistry,
+                    httpClient = HttpClient(engine),
+                    propertyConfigGuard = propertyConfigGuard,
+                    bookingRejectedNotifier = bookingRejectedNotifier,
+                    communicationAcceptedNotifier = communicationAcceptedNotifier,
+                    communicationFailedNotifier = communicationFailedNotifier,
+                )
+
+            job.runOnce()
+
+            val expectedError =
+                "Error validación de datos: Error de validación en la comunicación [1]: " +
+                    "[Datos de contacto obligatorios, teléfono o correo.]"
+            // The per-communication validation error reaches the comm row's last_error...
+            coVerify(exactly = 1) {
+                comms.markPolled(rhComm.id, SesCodigoEstado.TramitadoConErroresParciales_6, any(), expectedError)
+            }
+            // ...and the wire-log query row.
+            coVerify(exactly = 1) {
+                submissions.recordQueryAttempt(
+                    bookingId,
+                    "LOTE-RH-ERR",
+                    0,
+                    any(),
+                    SesCodigoEstado.TramitadoConErroresParciales_6,
+                    any(),
+                    any(),
+                    expectedError,
+                    rhComm.id,
+                )
+            }
+            // A generic data-validation error is booking-scoped: the property flag is untouched
+            // and the owners are told which booking to fix.
+            coVerify(exactly = 0) { propertyConfigGuard.onConfigError(any(), any()) }
+            coVerify(exactly = 0) { communicationFailedNotifier.notifyOwners(any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { communicationAcceptedNotifier.notifyOwners(any(), any(), any()) }
+            coVerify(exactly = 1) {
+                bookingRejectedNotifier.notifyOwners(
+                    match { it.id == bookingId },
+                    match { it.id == propertyId },
+                    SesCommunicationType.RH,
+                    expectedError,
+                )
+            }
+        }
+
+    @Test
+    fun `a rejected anulación notifies a failure, not a booking rejection`() =
+        runBlocking {
+            val rhComm = buildComm(SesCommunicationType.RH, SesCommunicationOperation.Anulacion, "LOTE-RH-ERR")
+
+            val comms: SesCommunicationsRepository = mockk()
+            coEvery { comms.markPolled(any(), any(), any(), any(), any(), any()) } returns true
+            coEvery { comms.listPendingPoll(any()) } returns listOf(rhComm)
+
+            val bookings: BookingsRepository = mockk()
+            coEvery { bookings.getBooking(bookingId) } returns buildBooking()
+            val properties: PropertiesRepository = mockk()
+            coEvery { properties.getProperty(propertyId) } returns buildProperty()
+            val integrations: IntegrationsRepository = mockk()
+            coEvery { integrations.getSesHospedajesIntegrationById(accountId, any()) } returns buildIntegration()
+            val submissions: SesHospedajesSubmissionsRepository = mockk()
+            coEvery {
+                submissions.recordQueryAttempt(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            } returns Uuid.random()
+            val guestRegistry: GuestRegistryRepository = mockk()
+            coEvery { guestRegistry.updateEstado(any(), any(), any(), any(), any()) } returns true
+
+            val engine =
+                MockEngine {
+                    respond(
+                        content = ByteReadChannel(loadTestResource("consult_lote_response_partial_errors.xml")),
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "text/xml"),
+                    )
+                }
+
+            val job =
+                SesHospedajesPollJob(
+                    bookingsRepository = bookings,
+                    propertiesRepository = properties,
+                    integrationsRepository = integrations,
+                    submissionsRepository = submissions,
+                    communicationsRepository = comms,
+                    guestRegistryRepository = guestRegistry,
+                    httpClient = HttpClient(engine),
+                    propertyConfigGuard = propertyConfigGuard,
+                    bookingRejectedNotifier = bookingRejectedNotifier,
+                    communicationAcceptedNotifier = communicationAcceptedNotifier,
+                    communicationFailedNotifier = communicationFailedNotifier,
+                )
+
+            job.runOnce()
+
+            coVerify(exactly = 1) {
+                communicationFailedNotifier.notifyOwners(
+                    bookingId,
+                    match { it.id == propertyId },
+                    SesCommunicationType.RH,
+                    SesCommunicationOperation.Anulacion,
+                    any(),
+                    SesFailureNextStep.ManualReview,
+                )
+            }
+            coVerify(exactly = 0) { bookingRejectedNotifier.notifyOwners(any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `an alta ending in estado 3 notifies a failure`() =
+        runBlocking {
+            val rhComm = buildComm(SesCommunicationType.RH, SesCommunicationOperation.Alta, "LOTE-RH-ERR")
+
+            val comms: SesCommunicationsRepository = mockk()
+            coEvery { comms.markPolled(any(), any(), any(), any(), any(), any()) } returns true
+            coEvery { comms.listPendingPoll(any()) } returns listOf(rhComm)
+
+            val bookings: BookingsRepository = mockk()
+            coEvery { bookings.getBooking(bookingId) } returns buildBooking()
+            val properties: PropertiesRepository = mockk()
+            coEvery { properties.getProperty(propertyId) } returns buildProperty()
+            val integrations: IntegrationsRepository = mockk()
+            coEvery { integrations.getSesHospedajesIntegrationById(accountId, any()) } returns buildIntegration()
+            val submissions: SesHospedajesSubmissionsRepository = mockk()
+            coEvery {
+                submissions.recordQueryAttempt(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            } returns Uuid.random()
+            val guestRegistry: GuestRegistryRepository = mockk()
+            coEvery { guestRegistry.updateEstado(any(), any(), any(), any(), any()) } returns true
+
+            val engine =
+                MockEngine {
+                    respond(
+                        content = ByteReadChannel(loadTestResource("consult_lote_response_partial_errors.xml").replace("<codigoEstado>6<", "<codigoEstado>3<")),
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "text/xml"),
+                    )
+                }
+
+            val job =
+                SesHospedajesPollJob(
+                    bookingsRepository = bookings,
+                    propertiesRepository = properties,
+                    integrationsRepository = integrations,
+                    submissionsRepository = submissions,
+                    communicationsRepository = comms,
+                    guestRegistryRepository = guestRegistry,
+                    httpClient = HttpClient(engine),
+                    propertyConfigGuard = propertyConfigGuard,
+                    bookingRejectedNotifier = bookingRejectedNotifier,
+                    communicationAcceptedNotifier = communicationAcceptedNotifier,
+                    communicationFailedNotifier = communicationFailedNotifier,
+                )
+
+            job.runOnce()
+
+            coVerify(exactly = 1) {
+                communicationFailedNotifier.notifyOwners(
+                    bookingId,
+                    match { it.id == propertyId },
+                    SesCommunicationType.RH,
+                    SesCommunicationOperation.Alta,
+                    any(),
+                    SesFailureNextStep.ManualReview,
+                )
+            }
+            coVerify(exactly = 0) { bookingRejectedNotifier.notifyOwners(any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `re-polling an already rejected alta does not notify again`() =
         runBlocking {
             val rhComm = buildComm(SesCommunicationType.RH, SesCommunicationOperation.Alta, "LOTE-RH-ERR")
 
@@ -367,43 +580,13 @@ class SesHospedajesPollJobTest {
                     propertyConfigGuard = propertyConfigGuard,
                     bookingRejectedNotifier = bookingRejectedNotifier,
                     communicationAcceptedNotifier = communicationAcceptedNotifier,
+                    communicationFailedNotifier = communicationFailedNotifier,
                 )
 
             job.runOnce()
 
-            val expectedError =
-                "Error validación de datos: Error de validación en la comunicación [1]: " +
-                    "[Datos de contacto obligatorios, teléfono o correo.]"
-            // The per-communication validation error reaches the comm row's last_error...
-            coVerify(exactly = 1) {
-                comms.markPolled(rhComm.id, SesCodigoEstado.TramitadoConErroresParciales_6, any(), expectedError)
-            }
-            // ...and the wire-log query row.
-            coVerify(exactly = 1) {
-                submissions.recordQueryAttempt(
-                    bookingId,
-                    "LOTE-RH-ERR",
-                    0,
-                    any(),
-                    SesCodigoEstado.TramitadoConErroresParciales_6,
-                    any(),
-                    any(),
-                    expectedError,
-                    rhComm.id,
-                )
-            }
-            // A generic data-validation error is booking-scoped: the property flag is untouched
-            // and the owners are told which booking to fix.
-            coVerify(exactly = 0) { propertyConfigGuard.onConfigError(any(), any()) }
-            coVerify(exactly = 0) { communicationAcceptedNotifier.notifyOwners(any(), any(), any()) }
-            coVerify(exactly = 1) {
-                bookingRejectedNotifier.notifyOwners(
-                    match { it.id == bookingId },
-                    match { it.id == propertyId },
-                    SesCommunicationType.RH,
-                    expectedError,
-                )
-            }
+            coVerify(exactly = 0) { bookingRejectedNotifier.notifyOwners(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { communicationFailedNotifier.notifyOwners(any(), any(), any(), any(), any(), any()) }
         }
 
     @Test
@@ -449,6 +632,7 @@ class SesHospedajesPollJobTest {
                     propertyConfigGuard = propertyConfigGuard,
                     bookingRejectedNotifier = bookingRejectedNotifier,
                     communicationAcceptedNotifier = communicationAcceptedNotifier,
+                    communicationFailedNotifier = communicationFailedNotifier,
                 )
 
             job.runOnce()
@@ -521,6 +705,7 @@ class SesHospedajesPollJobTest {
                     propertyConfigGuard = propertyConfigGuard,
                     bookingRejectedNotifier = bookingRejectedNotifier,
                     communicationAcceptedNotifier = communicationAcceptedNotifier,
+                    communicationFailedNotifier = communicationFailedNotifier,
                 )
 
             job.runOnce()

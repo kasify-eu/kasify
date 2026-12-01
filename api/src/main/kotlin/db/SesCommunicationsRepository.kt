@@ -279,11 +279,11 @@ class SesCommunicationsRepository {
         }
 
     /**
-     * Record a polled estado. Returns true only when **this** call moved the row into `accepted`:
-     * an accepted alta still missing its código is polled again (see [listPendingPoll]), and the
-     * scheduled and manual polls can overlap, so callers key one-time side effects (the accepted
-     * notification) on this result. The row is locked so concurrent polls can't both see the
-     * transition.
+     * Record a polled estado. Returns true only when **this** call changed the row's status: a
+     * terminal row can be polled again (an accepted alta still missing its código — see
+     * [listPendingPoll] — or a manual refresh) and the scheduled and manual polls can overlap, so
+     * callers key one-time side effects (owner notifications) on this result. The row is locked so
+     * concurrent polls can't both see the change.
      */
     suspend fun markPolled(
         id: Uuid,
@@ -328,9 +328,7 @@ class SesCommunicationsRepository {
                 it[lastAttemptAt] = now
                 it[updatedAt] = now
             }
-            previousStatus != null &&
-                previousStatus != SesCommunicationStatus.Accepted &&
-                newStatus == SesCommunicationStatus.Accepted
+            previousStatus != null && previousStatus != newStatus
         }
     }
 

@@ -229,7 +229,7 @@ class SesCommunicationsRepositoryTest : BaseRouteDBTests() {
         }
 
     @Test
-    fun `markPolled reports the transition into accepted exactly once`() =
+    fun `markPolled reports a status change exactly once`() =
         runBlocking {
             val id =
                 repository.upsertSubmitted(
@@ -239,9 +239,10 @@ class SesCommunicationsRepositoryTest : BaseRouteDBTests() {
                     lote = "LOTE-RH-T",
                     codigoComunicacion = null,
                 )
+            assertEquals(true, repository.markPolled(id, SesCodigoEstado.EnProceso_4, "En proceso"))
             assertEquals(false, repository.markPolled(id, SesCodigoEstado.EnProceso_4, "En proceso"))
             assertEquals(true, repository.markPolled(id, SesCodigoEstado.TramitadoSinErrores_1, "ok"))
-            // Re-polled to capture the missing código: already accepted, so no new transition.
+            // Re-polled to capture the missing código: already accepted, so no change.
             assertEquals(
                 false,
                 repository.markPolled(id, SesCodigoEstado.TramitadoSinErrores_1, "ok", codigoComunicacion = "RH-1"),

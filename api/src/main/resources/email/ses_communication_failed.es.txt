@@ -1,0 +1,19 @@
+Error en una comunicación con SES Hospedajes
+
+No se ha podido completar una comunicación con SES Hospedajes de una reserva de {{property_name}}.
+
+Error: {{error_message}}
+
+Propiedad:     {{property_name}}
+Reserva:       {{guest_name}}
+Fechas:        {{booking_from}} -> {{booking_to}}
+Comunicación:  {{communication_type_label}}
+Operación:     {{operation_label}}
+
+{{next_step}}
+
+Ver la reserva: {{booking_url}}
+
+— El equipo de Kasify
+
+Recibes este correo porque eres titular de esta cuenta en Kasify.
