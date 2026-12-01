@@ -261,6 +261,52 @@ open class NotificationService(
     }
 
     /**
+     * Notify the account owners that SES Hospedajes accepted (registered) a booking's PV or RH.
+     * The caller only enqueues on the transition into `accepted`, so it fires once per registration.
+     */
+    open suspend fun enqueueSesCommunicationAccepted(
+        booking: Booking,
+        property: Property,
+        communicationType: SesCommunicationType,
+        codigoComunicacion: String?,
+        recipients: List<User>,
+    ) {
+        val bookingUrl = "${config.dashboardBaseUrl.trimEnd('/')}/bookings?bookingId=${booking.id}"
+        val guestName =
+            "${booking.guestFirstName.orEmpty()} ${booking.guestLastName.orEmpty()}".trim().ifBlank { "—" }
+        val tags =
+            mapOf(
+                "type" to NotificationType.SesCommunicationAccepted.dbValue,
+                "account_id" to property.accountId.toString(),
+                "property_id" to property.id.toString(),
+                "booking_id" to booking.id.toString(),
+            )
+
+        recipients.distinctBy { it.id }.forEach { recipient ->
+            val placeholders =
+                mapOf(
+                    "property_name" to property.name,
+                    "guest_name" to guestName,
+                    "booking_from" to booking.from.toString(),
+                    "booking_to" to booking.to.toString(),
+                    "communication_type_label" to communicationTypeLabel(communicationType, recipient.locale),
+                    "communication_code" to (codigoComunicacion ?: "—"),
+                    "booking_url" to bookingUrl,
+                )
+            enqueueToUser(
+                recipient.id,
+                NotificationType.SesCommunicationAccepted,
+                NotificationPayload(
+                    templateKey = NotificationType.SesCommunicationAccepted.dbValue,
+                    locale = recipient.locale,
+                    placeholders = placeholders,
+                    tags = tags,
+                ),
+            )
+        }
+    }
+
+    /**
      * Notify the account owners that SES Hospedajes rejected the integration's web-service
      * credentials and that guest-registry submissions are paused until they are fixed. Fired once
      * per outage (the caller only enqueues on the null→error transition of the integration flag).

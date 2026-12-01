@@ -199,6 +199,7 @@ class SesHospedajesServiceTest {
         guestRegistry: GuestRegistryRepository = mockk(relaxUnitFun = true),
         credentialsGuard: SesCredentialsGuard = mockk(relaxUnitFun = true),
         bookingRejectedNotifier: SesBookingRejectedNotifier = mockk(relaxUnitFun = true),
+        communicationAcceptedNotifier: SesCommunicationAcceptedNotifier = mockk(relaxUnitFun = true),
     ): Pair<SesHospedajesService, SesCommunicationsRepository> {
         val bookings: BookingsRepository = mockk(relaxUnitFun = true)
         val properties: PropertiesRepository = mockk()
@@ -242,6 +243,7 @@ class SesHospedajesServiceTest {
                 httpClient = HttpClient(mockEngine),
                 credentialsGuard = credentialsGuard,
                 bookingRejectedNotifier = bookingRejectedNotifier,
+                communicationAcceptedNotifier = communicationAcceptedNotifier,
             )
         return service to comms
     }
@@ -602,7 +604,14 @@ class SesHospedajesServiceTest {
                         headers = headersOf(HttpHeaders.ContentType, "text/xml"),
                     )
                 }
-            val (service, comms) = buildCommService(buildBooking(channel = BookingChannel.Direct), mockEngine = engine)
+            val notifier: SesCommunicationAcceptedNotifier = mockk(relaxUnitFun = true)
+            val (service, comms) =
+                buildCommService(
+                    buildBooking(channel = BookingChannel.Direct),
+                    mockEngine = engine,
+                    communicationAcceptedNotifier = notifier,
+                )
+            coEvery { comms.markPolled(any(), any(), any(), any(), any(), any()) } returns true
             val pollable =
                 SesCommunication(
                     id = Uuid.parse("00000000-0000-0000-0000-00000000a303"),
@@ -628,6 +637,7 @@ class SesHospedajesServiceTest {
             coVerify(exactly = 1) {
                 comms.markPolled(pollable.id, SesCodigoEstado.TramitadoSinErrores_1, any(), null, "RH-CODIGO-9999")
             }
+            coVerify(exactly = 1) { notifier.notifyOwners(pollable, match { it.id == propertyId }, "RH-CODIGO-9999") }
         }
 
     // =====================================================================================

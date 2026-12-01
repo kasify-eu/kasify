@@ -1,0 +1,15 @@
+Comunicación registrada en SES Hospedajes
+
+SES Hospedajes ha aceptado la comunicación de una reserva de {{property_name}}. No tienes que hacer nada más.
+
+Propiedad:     {{property_name}}
+Reserva:       {{guest_name}}
+Fechas:        {{booking_from}} -> {{booking_to}}
+Comunicación:  {{communication_type_label}}
+Código SES:    {{communication_code}}
+
+Ver la reserva: {{booking_url}}
+
+— El equipo de Kasify
+
+Recibes este correo porque eres titular de esta cuenta en Kasify.

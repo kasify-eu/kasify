@@ -18,6 +18,7 @@ import eu.kasify.plugins.ses.perCommunicationError
 import eu.kasify.plugins.ses.singleCommunicationCodigo
 import eu.kasify.security.EncryptionService
 import eu.kasify.services.SesBookingRejectedNotifier
+import eu.kasify.services.SesCommunicationAcceptedNotifier
 import eu.kasify.services.SesCredentialsGuard
 import eu.kasify.services.SesFailureClassifier
 import eu.kasify.services.SesPropertyConfigGuard
@@ -60,6 +61,8 @@ class SesHospedajesPollJob(
     private val propertyConfigGuard: SesPropertyConfigGuard = SesPropertyConfigGuard(propertiesRepository),
     // Notifies the owners when a polled estado 6 rejects a booking's data — see SesBookingRejectedNotifier.
     private val bookingRejectedNotifier: SesBookingRejectedNotifier = SesBookingRejectedNotifier(),
+    // Notifies the owners once when a polled alta is accepted — see SesCommunicationAcceptedNotifier.
+    private val communicationAcceptedNotifier: SesCommunicationAcceptedNotifier = SesCommunicationAcceptedNotifier(),
 ) : Job {
     override fun execute(context: JobExecutionContext?) {
         val fireId = context?.fireInstanceId ?: "unknown"
@@ -248,18 +251,20 @@ class SesHospedajesPollJob(
         // once. A successful estado proves the code works and self-heals any stale property flag.
         val isPropertyConfigError =
             estado.isTerminal() && !estado.isSuccess() && SesFailureClassifier.isPropertyConfigError(perCommError)
-        communicationsRepository.markPolled(
-            comm.id,
-            estado,
-            batch.descEstado,
-            lastError = perCommError,
-            codigoComunicacion = polledCodigo,
-            statusOverride = if (isPropertyConfigError) SesCommunicationStatus.Failed else null,
-        )
+        val newlyAccepted =
+            communicationsRepository.markPolled(
+                comm.id,
+                estado,
+                batch.descEstado,
+                lastError = perCommError,
+                codigoComunicacion = polledCodigo,
+                statusOverride = if (isPropertyConfigError) SesCommunicationStatus.Failed else null,
+            )
         if (isPropertyConfigError) {
             propertyConfigGuard.onConfigError(polled.property, perCommError)
         } else if (estado.isSuccess()) {
             propertyConfigGuard.onSesSuccess(polled.property)
+            if (newlyAccepted) communicationAcceptedNotifier.notifyOwners(comm, polled.property, polledCodigo)
         } else if (estado == SesCodigoEstado.TramitadoConErroresParciales_6 &&
             comm.operation == SesCommunicationOperation.Alta
         ) {

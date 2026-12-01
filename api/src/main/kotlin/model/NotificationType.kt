@@ -14,6 +14,7 @@ enum class NotificationType(
     SesCredentialsError("ses_credentials_error"),
     SesPropertyConfigError("ses_property_config_error"),
     SesBookingRejected("ses_booking_rejected"),
+    SesCommunicationAccepted("ses_communication_accepted"),
     ;
 
     companion object {

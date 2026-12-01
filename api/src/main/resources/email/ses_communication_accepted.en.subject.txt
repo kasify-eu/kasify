@@ -1,0 +1,1 @@
+{{communication_type_label}}: registration accepted by SES Hospedajes — {{property_name}}

@@ -66,6 +66,8 @@ class SesHospedajesService(
     // Notifies the owners when SES rejects a booking's data (comm row `rejected`) — per event,
     // no pause flag; frequency is bounded by the rejected-alta retry gate.
     private val bookingRejectedNotifier: SesBookingRejectedNotifier = SesBookingRejectedNotifier(),
+    // Notifies the owners once when a polled alta is accepted — see SesCommunicationAcceptedNotifier.
+    private val communicationAcceptedNotifier: SesCommunicationAcceptedNotifier = SesCommunicationAcceptedNotifier(),
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -501,18 +503,20 @@ class SesHospedajesService(
             // self-heals any stale property flag. Same routing as the scheduled poll job.
             val isPropertyConfigError =
                 estado.isTerminal() && !estado.isSuccess() && SesFailureClassifier.isPropertyConfigError(perCommError)
-            communicationsRepository.markPolled(
-                comm.id,
-                estado,
-                batch.descEstado,
-                lastError = perCommError,
-                codigoComunicacion = polledCodigo,
-                statusOverride = if (isPropertyConfigError) SesCommunicationStatus.Failed else null,
-            )
+            val newlyAccepted =
+                communicationsRepository.markPolled(
+                    comm.id,
+                    estado,
+                    batch.descEstado,
+                    lastError = perCommError,
+                    codigoComunicacion = polledCodigo,
+                    statusOverride = if (isPropertyConfigError) SesCommunicationStatus.Failed else null,
+                )
             if (isPropertyConfigError) {
                 propertyConfigGuard.onConfigError(property, perCommError)
             } else if (estado.isSuccess()) {
                 propertyConfigGuard.onSesSuccess(property)
+                if (newlyAccepted) communicationAcceptedNotifier.notifyOwners(comm, property, polledCodigo)
             }
             mirrorEstadoToRegistry(comm, lote, estado, polledCodigo)
         }

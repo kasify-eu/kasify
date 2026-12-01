@@ -278,6 +278,13 @@ class SesCommunicationsRepository {
                 .map { SesCommunication.from(it) }
         }
 
+    /**
+     * Record a polled estado. Returns true only when **this** call moved the row into `accepted`:
+     * an accepted alta still missing its código is polled again (see [listPendingPoll]), and the
+     * scheduled and manual polls can overlap, so callers key one-time side effects (the accepted
+     * notification) on this result. The row is locked so concurrent polls can't both see the
+     * transition.
+     */
     suspend fun markPolled(
         id: Uuid,
         estado: SesCodigoEstado,
@@ -289,7 +296,7 @@ class SesCommunicationsRepository {
         // automatically once the property flag clears) instead of `rejected` (gated on a booking
         // edit that would never come — the fix is on the property).
         statusOverride: SesCommunicationStatus? = null,
-    ) {
+    ): Boolean {
         val newStatus =
             statusOverride
                 ?: when {
@@ -297,8 +304,15 @@ class SesCommunicationsRepository {
                     !estado.isTerminal() -> SesCommunicationStatus.Processing
                     else -> SesCommunicationStatus.Rejected
                 }
-        dbQuery {
+        return dbQuery {
             val now = OffsetDateTime.now()
+            val previousStatus =
+                SesCommunicationsTable
+                    .selectAll()
+                    .where { SesCommunicationsTable.id eq id }
+                    .forUpdate()
+                    .map { it[SesCommunicationsTable.status] }
+                    .firstOrNull()
             SesCommunicationsTable.update({ SesCommunicationsTable.id eq id }) {
                 it[status] = newStatus
                 it[SesCommunicationsTable.estado] = estado
@@ -314,6 +328,9 @@ class SesCommunicationsRepository {
                 it[lastAttemptAt] = now
                 it[updatedAt] = now
             }
+            previousStatus != null &&
+                previousStatus != SesCommunicationStatus.Accepted &&
+                newStatus == SesCommunicationStatus.Accepted
         }
     }
 
