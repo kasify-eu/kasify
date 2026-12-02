@@ -2,6 +2,7 @@ import type React from "react";
 import { useTranslation } from "react-i18next";
 import { Grid } from "@mantine/core";
 import { TextLabel } from "~/components/text-label";
+import { isOwnerStay } from "~/types/bookings";
 import shared from "~/components/details-drawer/details-drawer.module.css";
 import local from "./booking-details-panel.module.css";
 import {
@@ -124,7 +125,10 @@ export function BookingInfoSection({
         )}
         {channel && (
           <Grid.Col span={6}>
-            <TextLabel label={t("bookingDetails.channel") as string} text={channel} />
+            <TextLabel
+              label={t("bookingDetails.channel") as string}
+              text={isOwnerStay(channel) ? (t("bookings.ownerStay") as string) : channel}
+            />
           </Grid.Col>
         )}
         <Grid.Col span={6}>

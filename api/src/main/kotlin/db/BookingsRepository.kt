@@ -159,7 +159,7 @@ WHERE apartamento_id = $1
             bookingChannel = BookingChannel.Direct
         }
 
-        if (bookingChannel != BookingChannel.Direct) {
+        if (!bookingChannel.isKasifyNative) {
             require(bookingChannelId != null) { "CBooking channelId is required" }
         } else {
             if (bookingChannelId == null) {
@@ -496,6 +496,8 @@ WHERE apartamento_id = $1
             (CalendarEventsTable.from lessEq checkinThreshold) and
                 (CalendarEventsTable.to greaterEq earliestCheckout)
         return (BookingsTable.checkinCompletedAt.isNotNull()) and
+            // Owner stays are never reported to SES (see BookingChannel.Owner).
+            (BookingsTable.channel neq BookingChannel.Owner) and
             (withinPvWindow or failedAltaExists(SesCommunicationType.PV)) and
             (BookingsTable.cancelledAt.isNull()) and
             (BookingsTable.status eq BookingStatus.Confirmed) and
@@ -586,7 +588,7 @@ WHERE apartamento_id = $1
 
     /**
      * (booking, property) ids of cancelled bookings that haven't ended and still have access codes to
-     * revoke. Only direct bookings, which just their owner cancels, and bookings the sync has seen: the
+     * revoke. Only Kasify-native (direct and owner) bookings, which just their owner cancels, and bookings the sync has seen: the
      * sync used to cancel hand-entered channel bookings by mistake, and those may have a valid guest.
      */
     suspend fun getCancelledBookingsWithAccessCodes(): List<Pair<Uuid, Uuid>> =
@@ -598,7 +600,7 @@ WHERE apartamento_id = $1
                 .where {
                     (BookingsTable.status eq BookingStatus.Cancelled) and
                         (BookingsTable.cancelledAt.isNotNull()) and
-                        ((BookingsTable.lastSyncAt.isNotNull()) or (BookingsTable.channel eq BookingChannel.Direct)) and
+                        ((BookingsTable.lastSyncAt.isNotNull()) or (BookingsTable.channel inList BookingChannel.KASIFY_NATIVE)) and
                         (BookingAccessCodesTable.deletedAt.isNull()) and
                         (CalendarEventsTable.to greaterEq OffsetDateTime.now(ZoneOffset.UTC))
                 }.map { it[BookingsTable.id] to it[BookingsTable.propertyId] }

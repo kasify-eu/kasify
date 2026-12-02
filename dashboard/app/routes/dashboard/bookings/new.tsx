@@ -28,6 +28,8 @@ import {
     BOOKING_CHANNELS,
     DEFAULT_BOOKING_CHANNEL,
     DEFAULT_PAYMENT_TYPE,
+    isKasifyNativeChannel,
+    isOwnerStay,
     type BookingChannel,
     type PaymentType,
 } from "~/types/bookings";
@@ -104,8 +106,8 @@ export async function action({request}: Route.ActionArgs) {
             return {error: "Please fill in the property, guest name, and stay dates.", success: false};
         }
 
-        // The backend requires an external reference for non-direct bookings.
-        if (channel !== "Direct" && !channelId) {
+        // The backend requires an external reference for bookings it doesn't create itself.
+        if (!isKasifyNativeChannel(channel) && !channelId) {
             return {error: `Please provide the channel booking ID for ${channel} bookings.`, success: false};
         }
 
@@ -130,7 +132,8 @@ export async function action({request}: Route.ActionArgs) {
             adults_count: adults,
             children_count: children,
             infants_count: infants,
-            payment_type: paymentType as PaymentType,
+            // Owner stays have no cost: the backend always sets their payment type to "none".
+            payment_type: isOwnerStay(channel) ? undefined : paymentType as PaymentType,
             channel: channel as BookingChannel,
             channel_id: channelId || undefined,
             notes: notes || undefined,
@@ -162,6 +165,7 @@ export default function NewBooking() {
     const [paymentType, setPaymentType] = useState<string | null>(DEFAULT_PAYMENT_TYPE);
     const [channel, setChannel] = useState<string | null>(DEFAULT_BOOKING_CHANNEL);
     const isDirectChannel = channel === "Direct";
+    const ownerStay = isOwnerStay(channel);
     const [checkIn, setCheckIn] = useState(formatDateForInput(new Date()));
     const [checkOut, setCheckOut] = useState("");
     const [adults, setAdults] = useState<string | number>(1);
@@ -343,58 +347,73 @@ export default function NewBooking() {
                             <Select
                                 label={t("newBooking.channel")}
                                 data={BOOKING_CHANNELS.filter((c) =>
-                                    ["Direct", "Airbnb", "Booking"].includes(c.value),
-                                )}
+                                    ["Direct", "Airbnb", "Booking", "Owner"].includes(c.value),
+                                ).map((c) => (c.value === "Owner" ? {...c, label: t("bookings.ownerStay")} : c))}
                                 value={channel}
                                 onChange={setChannel}
                                 name="channel"
                                 allowDeselect={false}
                             />
-                            <TextInput
-                                label={
-                                    <span style={{display: "inline-flex", alignItems: "center", gap: 4}}>
-                                        {t("newBooking.channelId")}
-                                        <Tooltip
-                                            label={
-                                                isDirectChannel
-                                                    ? t("newBooking.channelIdOptional")
-                                                    : t("newBooking.channelIdRequired")
-                                            }
-                                            multiline
-                                            maw={280}
-                                            withArrow
-                                            events={{hover: true, focus: true, touch: true}}
-                                        >
-                                            <IconInfoCircle size={14} stroke={1.5} style={{cursor: "help"}}/>
-                                        </Tooltip>
-                                    </span>
-                                }
-                                placeholder={t("newBooking.channelIdPlaceholder")}
-                                name="channelId"
-                                maxLength={255}
-                                required={!isDirectChannel}
-                            />
+                            {!ownerStay && (
+                                <TextInput
+                                    label={
+                                        <span style={{display: "inline-flex", alignItems: "center", gap: 4}}>
+                                            {t("newBooking.channelId")}
+                                            <Tooltip
+                                                label={
+                                                    isDirectChannel
+                                                        ? t("newBooking.channelIdOptional")
+                                                        : t("newBooking.channelIdRequired")
+                                                }
+                                                multiline
+                                                maw={280}
+                                                withArrow
+                                                events={{hover: true, focus: true, touch: true}}
+                                            >
+                                                <IconInfoCircle size={14} stroke={1.5} style={{cursor: "help"}}/>
+                                            </Tooltip>
+                                        </span>
+                                    }
+                                    placeholder={t("newBooking.channelIdPlaceholder")}
+                                    name="channelId"
+                                    maxLength={255}
+                                    required={!isDirectChannel}
+                                />
+                            )}
                         </Group>
 
-                        <Select
-                            label={t("bookingDetails.paymentType")}
-                            data={paymentTypeOptions(t)}
-                            value={paymentType}
-                            onChange={setPaymentType}
-                            name="paymentType"
-                            allowDeselect={false}
-                            renderOption={({option}) => {
-                                const description = paymentTypeDescription(t, option.value);
-                                return (
-                                    <Stack gap={2}>
-                                        <Text size="sm">{option.label}</Text>
-                                        {description && (
-                                            <Text size="xs" c="dimmed">{description}</Text>
-                                        )}
-                                    </Stack>
-                                );
-                            }}
-                        />
+                        {ownerStay && (
+                            <Text size="sm" c="dimmed">{t("newBooking.ownerStayHint")}</Text>
+                        )}
+
+                        {ownerStay ? (
+                            <Select
+                                label={t("bookingDetails.paymentType")}
+                                data={paymentTypeOptions(t)}
+                                value="none"
+                                disabled
+                            />
+                        ) : (
+                            <Select
+                                label={t("bookingDetails.paymentType")}
+                                data={paymentTypeOptions(t)}
+                                value={paymentType}
+                                onChange={setPaymentType}
+                                name="paymentType"
+                                allowDeselect={false}
+                                renderOption={({option}) => {
+                                    const description = paymentTypeDescription(t, option.value);
+                                    return (
+                                        <Stack gap={2}>
+                                            <Text size="sm">{option.label}</Text>
+                                            {description && (
+                                                <Text size="xs" c="dimmed">{description}</Text>
+                                            )}
+                                        </Stack>
+                                    );
+                                }}
+                            />
+                        )}
 
                         {showNotes ? (
                             <Textarea

@@ -28,6 +28,9 @@ enum class PaymentType(
     PayAtProperty("pay_at_property"),
     GiftCard("gift_card"),
     Other("other"),
+
+    /** Nothing was paid: always the case for owner stays, and for any other free stay. */
+    None("none"),
     ;
 
     companion object {

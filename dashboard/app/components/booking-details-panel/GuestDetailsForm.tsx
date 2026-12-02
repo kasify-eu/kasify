@@ -29,6 +29,8 @@ interface GuestDetailsFormProps {
   showFirstName?: boolean;
   showLastName?: boolean;
   contactRequired?: boolean;
+  /** Owner stays have no cost: their payment type is always "none" and can't be changed. */
+  paymentTypeLocked?: boolean;
 }
 
 export function GuestDetailsForm({
@@ -40,6 +42,7 @@ export function GuestDetailsForm({
   showFirstName = true,
   showLastName = true,
   contactRequired = false,
+  paymentTypeLocked = false,
 }: GuestDetailsFormProps) {
   const { t } = useTranslation();
   const [formData, setFormData] = useState(initialData);
@@ -200,7 +203,7 @@ export function GuestDetailsForm({
             <select
               className={classes.fieldInput}
               value={formData.paymentType}
-              disabled={!canEdit}
+              disabled={!canEdit || paymentTypeLocked}
               onChange={(e) => {
                 const value = e.currentTarget.value as PaymentType;
                 setFormData((prev) => ({ ...prev, paymentType: value }));

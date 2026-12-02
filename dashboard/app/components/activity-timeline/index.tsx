@@ -465,7 +465,7 @@ function ChannelChip({
   t: ReturnType<typeof useTranslation>["t"];
 }) {
   const brand = channel.toLowerCase();
-  const knownBrands = ["airbnb", "booking", "direct", "vrbo", "google"];
+  const knownBrands = ["airbnb", "booking", "direct", "vrbo", "google", "owner"];
   const brandKey = knownBrands.includes(brand) ? brand : "other";
   const labelKey =
     brand === "airbnb"
@@ -478,7 +478,9 @@ function ChannelChip({
             ? "timeline.channelVrbo"
             : brand === "google"
               ? "timeline.channelGoogle"
-              : null;
+              : brand === "owner"
+                ? "timeline.channelOwner"
+                : null;
   return (
     <span className={classes.channel}>
       <span className={classes.channelDot} data-brand={brandKey} />

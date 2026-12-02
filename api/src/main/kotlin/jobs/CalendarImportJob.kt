@@ -219,7 +219,7 @@ class CalendarImportJob(
                     CalendarEvent(it.id, it.summary, it.description, it.startDateTime, it.endDateTime)
                 }
 
-            BookingChannel.Direct, BookingChannel.Vrbo, BookingChannel.Google -> null
+            BookingChannel.Direct, BookingChannel.Owner, BookingChannel.Vrbo, BookingChannel.Google -> null
         }
 
     private suspend fun upsertBooking(

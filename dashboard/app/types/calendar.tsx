@@ -16,7 +16,8 @@ type CalendarBookingChannel =
   | "Booking"
   | "Direct"
   | "Vrbo"
-  | "Google";
+  | "Google"
+  | "Owner";
 
 /**
  * Booking information attached to a calendar event. Field visibility is

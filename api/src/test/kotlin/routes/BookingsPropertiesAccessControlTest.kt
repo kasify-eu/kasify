@@ -4,6 +4,7 @@ import eu.kasify.TEST_ACCOUNT_1_USER_1
 import eu.kasify.TEST_ACCOUNT_2_USER_3
 import eu.kasify.db.model.BookingChannel
 import eu.kasify.db.model.BookingStatus
+import eu.kasify.db.model.PaymentType
 import eu.kasify.extensions.configureTestModules
 import eu.kasify.extensions.createClient
 import eu.kasify.helpers.grantCrewAccess
@@ -359,6 +360,56 @@ class BookingsPropertiesAccessControlTest : BaseRouteDBTests() {
                 }
 
             assertEquals(HttpStatusCode.OK, response.status)
+        }
+
+    @Test
+    fun `Owner stay is created with no payment`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+
+            val response =
+                client.post("/v1/properties/${TEST_ACCOUNT_1_PROPERTY_1.id}/bookings") {
+                    header(HttpHeaders.Authorization, "Bearer ${TEST_ACCOUNT_1_USER_1.token}")
+                    contentType(ContentType.Application.Json)
+                    setBody(
+                        BookingData(
+                            from = LocalDate.parse("2025-07-01"),
+                            to = LocalDate.parse("2025-07-05"),
+                            channel = BookingChannel.Owner,
+                        ),
+                    )
+                }
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+            assertEquals("Owner", body["channel"]?.jsonPrimitive?.content)
+            assertEquals("none", body["payment_type"]?.jsonPrimitive?.content)
+        }
+
+    @Test
+    fun `Owner stay with a payment type is rejected`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+
+            val response =
+                client.post("/v1/properties/${TEST_ACCOUNT_1_PROPERTY_1.id}/bookings") {
+                    header(HttpHeaders.Authorization, "Bearer ${TEST_ACCOUNT_1_USER_1.token}")
+                    contentType(ContentType.Application.Json)
+                    setBody(
+                        BookingData(
+                            from = LocalDate.parse("2025-08-01"),
+                            to = LocalDate.parse("2025-08-05"),
+                            channel = BookingChannel.Owner,
+                            paymentType = PaymentType.Cash,
+                        ),
+                    )
+                }
+
+            assertEquals(HttpStatusCode.Conflict, response.status)
+            val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+            assertEquals("booking.owner_stay_has_no_payment", body["code"]?.jsonPrimitive?.content)
         }
 
     @Test

@@ -15,6 +15,7 @@ export const PAYMENT_TYPES = [
   "pay_at_property",
   "gift_card",
   "other",
+  "none",
 ] as const;
 
 export type PaymentType = (typeof PAYMENT_TYPES)[number];
@@ -28,11 +29,26 @@ export const BOOKING_CHANNELS = [
   { value: "Booking", label: "Booking.com" },
   { value: "Vrbo", label: "VRBO" },
   { value: "Google", label: "Google" },
+  { value: "Owner", label: "Owner stay" },
 ] as const;
 
 export type BookingChannel = (typeof BOOKING_CHANNELS)[number]["value"];
 
 export const DEFAULT_BOOKING_CHANNEL: BookingChannel = "Direct";
+
+/**
+ * The owner staying in their own home: never reported to SES Hospedajes and has no guest
+ * check-in, but gets cleanings and access codes like any other booking.
+ */
+export function isOwnerStay(channel: string | null | undefined): boolean {
+  return (channel ?? "").toLowerCase() === "owner";
+}
+
+/** Created in Kasify (direct or owner stay): the backend generates the channel id. */
+export function isKasifyNativeChannel(channel: string | null | undefined): boolean {
+  const c = (channel ?? "").toLowerCase();
+  return c === "direct" || c === "owner";
+}
 
 export type CreateBookingRequest = {
     guest_first_name: string;

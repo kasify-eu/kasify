@@ -650,6 +650,13 @@ class SesHospedajesService(
         property: Property?,
         integration: SesHospedajesIntegration?,
     ): SesEligibility.Ineligible? {
+        // The owner staying in their own home isn't a hospitality contract: nothing to report.
+        if (booking.channel == BookingChannel.Owner) {
+            return SesEligibility.Ineligible(
+                code = Errors.CODE_SES_HOSPEDAJES_NOT_ELIGIBLE_OWNER_STAY,
+                message = Errors.ERROR_SES_HOSPEDAJES_NOT_ELIGIBLE_OWNER_STAY,
+            )
+        }
         if (integration == null) {
             // Strict assignment: distinguish "property never linked to an integration" from
             // "assigned integration is gone/disabled" so the fix is obvious to the user.
