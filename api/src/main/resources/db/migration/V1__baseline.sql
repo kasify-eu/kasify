@@ -1,7 +1,9 @@
+-- Baseline schema: what db.sql held when Kasify moved to Flyway. Never edit this file once
+-- applied; add a new V<n>__<description>.sql instead (see api/CLAUDE.md, "Database migrations").
+--
 -- ============================================================================
 -- CREATE TABLES & TYPES
 -- ============================================================================
--- 5432:5432
 CREATE TABLE accounts
 (
     id         UUID PRIMARY KEY     DEFAULT gen_random_uuid(),
