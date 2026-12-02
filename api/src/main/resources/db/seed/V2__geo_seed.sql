@@ -1,5 +1,6 @@
 -- Geographic reference data (countries, Spanish provinces and municipalities).
--- Loaded after db.sql, which already defines the tables.
+-- Runs after V1__baseline.sql, which defines the tables. Lives in db/seed, not db/migration, so
+-- the test suite can build the schema without loading ~8k rows on every test.
 
 -- Countries data (source: github.com/stefangabos/world_countries)
 INSERT INTO countries (name, name_es, alpha_2, alpha_3) VALUES

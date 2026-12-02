@@ -1,4 +1,5 @@
 package eu.kasify.routes
+import eu.kasify.DatabaseMigrations
 import eu.kasify.TEST_SPAIN_COUNTRY_ID
 import eu.kasify.TestProperty
 import eu.kasify.extensions.TEST_ENCRYPTION_KEY
@@ -11,7 +12,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.junit.Before
-import java.io.File
+import org.postgresql.ds.PGSimpleDataSource
 import java.sql.Connection
 import java.sql.DriverManager
 import kotlin.test.Test
@@ -107,8 +108,15 @@ open class BaseRouteDBTests {
                 postgresqlPassword,
             )
 
-        val dbScript = File("db.sql").readText()
-        testDBConnection.executeQuery(dbScript)
+        // Same migrations as production, minus the geo seed: tests insert the reference rows they need.
+        DatabaseMigrations.migrate(
+            PGSimpleDataSource().apply {
+                setURL("jdbc:postgresql://localhost:5432/kasify_tests")
+                user = postgresqlUser
+                password = postgresqlPassword
+            },
+            includeSeedData = false,
+        )
 
         // Extract unique account IDs from users
         val uniqueAccountIds = users.map { it.accountId }.toSet()

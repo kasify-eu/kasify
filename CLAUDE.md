@@ -34,9 +34,8 @@ npm run typecheck                # TypeScript validation
 docker run -d --name kasify-postgres -p 5432:5432 \
   -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres \
   -e POSTGRES_DB=kasify postgres:17.10-alpine
-docker exec -i kasify-postgres psql -U postgres -d kasify < api/db.sql
-docker exec -i kasify-postgres psql -U postgres -d kasify < api/db_geo_seed.sql
 ```
+The API creates and updates the schema on startup with Flyway (`api/src/main/resources/db/`); see "Database migrations" in `api/CLAUDE.md`.
 
 ## Architecture Overview
 

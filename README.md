@@ -67,10 +67,11 @@ Then open http://localhost:3000. The database is created and seeded on the first
 docker run -d --name kasify-postgres -p 5432:5432 \
   -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres \
   -e POSTGRES_DB=kasify postgres:17.10-alpine
-
-docker exec -i kasify-postgres psql -U postgres -d kasify < api/db.sql
-docker exec -i kasify-postgres psql -U postgres -d kasify < api/db_geo_seed.sql   # countries, provinces, municipalities
 ```
+
+No schema to load by hand: the API creates the tables and loads the geographic reference data
+(countries, provinces, municipalities) the first time it starts, and applies new migrations on
+every later start.
 
 #### 2. API
 

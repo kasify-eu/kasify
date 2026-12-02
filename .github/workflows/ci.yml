@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The route/repository tests connect to localhost:5432 (postgres/postgres)
-    # and create their own kasify_tests database from api/db.sql.
+    # and create their own kasify_tests database with the Flyway migrations.
     services:
       postgres:
         image: postgres:17.10-alpine

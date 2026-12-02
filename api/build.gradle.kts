@@ -12,6 +12,7 @@ val jwksRsaVersion: String by project
 val exposedPaginationVersion: String by project
 val postgresqlVersion: String by project
 val hikariCPVersion: String by project
+val flywayVersion: String by project
 val kotlinLoggingVersion: String by project
 val quartzVersion: String by project
 val awsSdkVersion: String by project
@@ -109,6 +110,8 @@ dependencies {
     implementation("io.github.perracodex:exposed-pagination:$exposedPaginationVersion")
     implementation("org.postgresql:postgresql:$postgresqlVersion")
     implementation("com.zaxxer:HikariCP:$hikariCPVersion")
+    implementation("org.flywaydb:flyway-core:$flywayVersion")
+    implementation("org.flywaydb:flyway-database-postgresql:$flywayVersion")
     implementation("io.insert-koin:koin-ktor:$koinVersion")
     implementation("io.insert-koin:koin-logger-slf4j:$koinVersion")
     implementation("io.ktor:ktor-server-netty")

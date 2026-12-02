@@ -51,13 +51,12 @@ docker run -d \
   -e POSTGRES_USER=postgres \
   -e POSTGRES_PASSWORD=postgres \
   -e POSTGRES_DB=kasify \
-  postgres:15-alpine
+  postgres:17.10-alpine
 
 # Wait for database to be ready (optional)
 docker exec kasify-postgres pg_isready -U postgres
 
-# Execute the schema
-docker exec -i kasify-postgres psql -U postgres -d kasify < db.sql
+# No schema to load: ./gradlew run migrates the database on startup (see "Database migrations")
 
 # Stop the container
 docker stop kasify-postgres
@@ -70,7 +69,23 @@ docker rm -f kasify-postgres
 ```
 
 **Connection**: PostgreSQL at `localhost:5432/kasify`
-**Schema**: Located in `db.sql` with sample data
+**Schema**: Flyway migrations in `src/main/resources/db/` (see below)
+
+### Database migrations
+
+The schema is managed by [Flyway](https://documentation.red-gate.com/flyway). `configureDatabases()` runs `DatabaseMigrations.migrate()` on startup, before anything queries the database; a failed migration stops the API from starting. Flyway takes a Postgres lock, so several instances starting at once are safe.
+
+- `src/main/resources/db/migration/` — the schema: `V1__baseline.sql` (the schema as it was when Flyway was introduced) and every change after it.
+- `src/main/resources/db/seed/` — reference data: `V2__geo_seed.sql` (countries, Spanish provinces and municipalities). Kept apart so the test suite can build the schema without it.
+
+**Adding a change:** create `db/migration/V<next>__<what_it_does>.sql`, e.g. `V3__booking_channel_owner.sql`. Versions are shared by both folders, so take the next number across both. Rules:
+
+- **Never edit a migration that has been merged.** Flyway checksums applied files and refuses to start if one changed. Fix forward with a new file.
+- Each file runs in its own transaction. A value added with `ALTER TYPE ... ADD VALUE` can't be used in the same transaction, so put anything that uses it in a later file.
+- Statements that can't run in a transaction (e.g. `CREATE INDEX CONCURRENTLY`) need their own file.
+- Tests build their database with the same migrations (`BaseRouteDBTests`), so a broken migration fails `./gradlew test`.
+
+**Pre-Flyway databases:** a database that already has Kasify's tables but no `flyway_schema_history` (created by hand from the old `db.sql` + `db_geo_seed.sql`) is baselined at version 2 on its first start: V1 and V2 are recorded without running, and only V3 onwards run. This assumes its schema matches `V1__baseline.sql`; check with `pg_dump --schema-only` before the first deploy if in doubt.
 
 ## Authentication
 
@@ -328,7 +343,7 @@ curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook?url=<PUBLIC_BA
 - **OpenAPI documentation** is generated at `../docs/apis/openapi.json` by running `./gradlew fetchOpenApiSpec` against a locally running server (port 8080). The spec is assembled at runtime from route `.describe { }` blocks in `src/main/kotlin/routes/`, so update those when the API surface changes (new/removed endpoints, changed request/response shapes, query/path parameters, error codes, auth) and re-run the task. The Zudoku portal in `/docs` reads the committed JSON.
 - All Repository classes must return a DTO modeled in /model
 - All API endpoints must return a class from /model/api
-- `db.sql` is the current schema and the baseline for fresh installs. Every time a table changes, update `db.sql` and also add a numbered SQL script under `migrations/` (create the folder on first use) so existing databases can be upgraded by hand.
+- Every schema change is a new Flyway migration in `src/main/resources/db/migration/` (see "Database migrations"); never edit one that has been merged.
 - Everytime a tupe in the model/api is updated, update the corresponding type in the dashboard/types
 - Do not use wildcard imports
 

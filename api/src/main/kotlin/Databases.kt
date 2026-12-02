@@ -54,6 +54,8 @@ fun Application.configureDatabases() {
         }
 
     val dataSource = HikariDataSource(config)
+    // Bring the schema up to date before anything queries it. A failed migration stops startup.
+    DatabaseMigrations.migrate(dataSource)
     DatabaseManager.initialize(dataSource)
     Database.connect(dataSource)
 
