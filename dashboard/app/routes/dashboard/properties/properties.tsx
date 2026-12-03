@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import {ActionIcon, Button, Container, Group, SimpleGrid} from "@mantine/core";
+import {ActionIcon, Container, Group, SimpleGrid} from "@mantine/core";
 import {redirect, useLoaderData, useNavigate, useSearchParams} from "react-router";
 import { useTranslation } from "react-i18next";
 import {ApiClient, createApiConfig, handleApiError} from "~/lib/api-client";
@@ -118,7 +118,7 @@ export default function DashboardProperties() {
             </MainButton>
             <ActionIcon
                 variant="filled"
-                color="dark"
+                color="#0F172A"
                 size="lg"
                 radius="xl"
                 onClick={() => navigate("/properties/new")}
@@ -126,18 +126,16 @@ export default function DashboardProperties() {
             >
               <IconPlus size={18}/>
             </ActionIcon>
-            <Button
-                variant="outline"
-                size="sm"
-                radius="lg"
+            <MainButton
+                variant="default"
                 leftSection={<IconTicket size={18}/>}
                 onClick={() => setJoinModalOpened(true)}
                 visibleFrom="sm"
             >
               {t("properties.join")}
-            </Button>
+            </MainButton>
             <ActionIcon
-                variant="outline"
+                variant="default"
                 size="lg"
                 radius="xl"
                 onClick={() => setJoinModalOpened(true)}

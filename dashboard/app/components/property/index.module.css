@@ -1,21 +1,42 @@
 .propertyCard {
     background: white;
-    border-radius: 24px;
+    border-radius: 16px;
     overflow: hidden;
-    border: 1px solid #f1f5f9;
+    border: 1px solid var(--kasify-line, #E2E8F0);
     cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.propertyCard:hover {
+    border-color: #CBD5E1;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    transform: translateY(-2px);
+}
+
+.propertyCard:focus-visible {
+    outline: 2px solid var(--kasify-accent, #4F46E5);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .propertyCard,
+    .propertyCard:hover {
+        transition: none;
+        transform: none;
+    }
 }
 
 .imageContainer {
     position: relative;
-    height: 180px;
+    height: 168px;
     overflow: hidden;
 }
 
 .imagePlaceholder {
     width: 100%;
     height: 100%;
-    background: linear-gradient(135deg, #e2e8f0 0%, #f1f5f9 100%);
+    background: var(--kasify-fill, #F8FAFC);
+    border-bottom: 1px solid var(--kasify-line-2, #F1F5F9);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -37,17 +58,18 @@
 }
 
 .addImageLink:hover {
-    color: #0f172a;
+    color: var(--kasify-accent, #4F46E5);
 }
 
 .cardContent {
-    padding: 20px 24px;
+    padding: 16px 20px 20px;
 }
 
 .propertyName {
     font-size: 1rem;
     font-weight: 700;
-    color: #0f172a;
+    color: var(--kasify-ink, #0F172A);
+    letter-spacing: -0.01em;
     margin-bottom: 4px;
     overflow: hidden;
     text-overflow: ellipsis;

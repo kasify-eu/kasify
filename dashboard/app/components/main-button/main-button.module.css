@@ -16,30 +16,32 @@
 }
 
 .variantPrimary {
-    background-color: #1a1a1a;
+    background-color: var(--kasify-ink, #0F172A);
     color: #ffffff;
 }
 .variantPrimary:hover:not(:disabled) {
-    background-color: #000000 !important;
+    background-color: #1E293B !important;
     color: #ffffff;
 }
 
 .variantDefault {
-    background-color: oklch(0.975 0.004 270);
-    color: oklch(0.38 0.01 270);
+    background-color: #FFFFFF;
+    border-color: var(--kasify-line, #E2E8F0);
+    color: var(--kasify-ink-2, #334155);
 }
 .variantDefault:hover:not(:disabled) {
-    background-color: oklch(0.955 0.004 270) !important;
-    color: oklch(0.18 0.01 270);
+    background-color: var(--kasify-fill, #F8FAFC) !important;
+    border-color: #CBD5E1;
+    color: var(--kasify-ink, #0F172A);
 }
 
 .variantGhost {
     background-color: transparent;
-    color: oklch(0.55 0.008 270);
+    color: var(--kasify-ink-3, #64748B);
 }
 .variantGhost:hover:not(:disabled) {
-    background-color: oklch(0.975 0.004 270) !important;
-    color: oklch(0.18 0.01 270);
+    background-color: var(--kasify-line-2, #F1F5F9) !important;
+    color: var(--kasify-ink, #0F172A);
 }
 
 .variantDanger {

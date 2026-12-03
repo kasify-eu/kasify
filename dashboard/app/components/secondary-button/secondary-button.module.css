@@ -1,8 +1,8 @@
 .mainButton {
     transition: background-color 0.2s ease;
     font-weight: 600;
-    border-color: #1A1A1A;
-    color: #1A1A1A;
+    border-color: var(--kasify-ink, #0F172A);
+    color: var(--kasify-ink, #0F172A);
 
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -12,5 +12,5 @@
 
 .mainButton:hover {
     color: #FFFFFF;
-  background-color: #323232 !important;
+  background-color: var(--kasify-ink, #0F172A) !important;
 }

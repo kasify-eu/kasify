@@ -54,13 +54,14 @@ export function ContentHeader({
                     component={Link}
                     to={item.href}
                     c="#64748B"
-                    size="lg"
-                    style={{ textDecoration: "none" }}
+                    fz={22}
+                    fw={600}
+                    style={{ textDecoration: "none", letterSpacing: "-0.02em" }}
                   >
                     {item.title}
                   </Anchor>
                 ) : (
-                  <Text key={item.title} fw={700} size="lg" c="#0F172A">
+                  <Text key={item.title} fw={700} fz={22} lh={1.25} c="#0F172A" style={{ letterSpacing: "-0.02em" }}>
                     {item.title}
                   </Text>
                 )

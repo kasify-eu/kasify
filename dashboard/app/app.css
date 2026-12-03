@@ -5,6 +5,33 @@
     --breakpoint-3xl: 120rem;
 }
 
+/* Kasify brand tokens — source of truth: design/tokens/kasify-brand-tokens.json */
+:root {
+    --kasify-ink: #0F172A;
+    --kasify-ink-2: #334155;
+    --kasify-ink-3: #64748B;
+    --kasify-ink-4: #94A3B8;
+    --kasify-line: #E2E8F0;
+    --kasify-line-2: #F1F5F9;
+    --kasify-fill: #F8FAFC;
+    --kasify-accent: #4F46E5;
+    --kasify-accent-hover: #4338CA;
+    --kasify-accent-soft: #EEF2FF;
+    --kasify-accent-tint: #E0E7FF;
+    --kasify-accent-strong: #3730A3;
+}
+
+/* Brand focus: accent ring and focused input border on every Mantine control */
+.mantine-focus-auto:focus-visible,
+.mantine-focus-always:focus {
+    outline-color: var(--kasify-accent);
+}
+
+.mantine-Input-input:focus,
+.mantine-Input-input:focus-within {
+    border-color: var(--kasify-accent);
+}
+
 body, html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

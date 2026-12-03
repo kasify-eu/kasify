@@ -31,11 +31,13 @@ export const CHANNEL_STYLE: Record<CalendarChannel, ChannelStyle> = {
     bg: "oklch(0.94 0.03 255)",
     bar: "oklch(0.72 0.09 255)",
   },
+  // Direct bookings use the neutral brand ink (as the agenda's channel dot)
+  // so they don't compete with the indigo accent used for "today".
   direct: {
     name: "Direct",
-    ink: "oklch(0.42 0.13 310)",
-    bg: "oklch(0.95 0.04 310)",
-    bar: "oklch(0.72 0.11 310)",
+    ink: "#0F172A",
+    bg: "#F1F5F9",
+    bar: "#94A3B8",
   },
   vrbo: {
     name: "Vrbo",
