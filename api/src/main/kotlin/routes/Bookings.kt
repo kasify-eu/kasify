@@ -276,7 +276,10 @@ fun Application.configureBookingsRouting() {
                         description = "Caller is not the property owner"
                     }
                     HttpStatusCode.Conflict {
-                        description = "Overlapping booking exists. Returns `booking.dates_conflict`"
+                        description =
+                            "Overlapping booking exists (code: booking.dates_conflict), or an owner " +
+                            "stay is sent with a payment type other than `none` " +
+                            "(code: booking.owner_stay_has_no_payment)"
                     }
                 }
             }
@@ -436,7 +439,10 @@ fun Application.configureBookingsRouting() {
                             "submitted (code: booking.ses_already_submitted), or the request changes " +
                             "the dates, status, channel or channel id of a booking synced from its " +
                             "channel (code: booking.managed_by_channel), or the status of any other " +
-                            "booking (code: booking.status_not_editable)"
+                            "booking (code: booking.status_not_editable), or the channel changes to or " +
+                            "from `Owner` (code: booking.owner_stay_not_convertible), or an owner stay's " +
+                            "payment type is set to anything other than `none` " +
+                            "(code: booking.owner_stay_has_no_payment)"
                     }
                 }
             }

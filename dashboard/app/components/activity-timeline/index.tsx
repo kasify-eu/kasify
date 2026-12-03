@@ -14,7 +14,7 @@ import { Box, Group, Stack, Text } from "@mantine/core";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { Activity, TimelineGroup } from "~/types/activities";
-import type { Booking } from "~/types/bookings";
+import { isOwnerStay, type Booking } from "~/types/bookings";
 import { EmptyState } from "~/components/empty-state/empty-state";
 import {
   computeSesState,
@@ -438,7 +438,10 @@ function RowMeta({
   }
 
   if (activity.type === "check_in" || activity.type === "current_guest") {
-    items.push(<CheckinStatus key="checkin-status" booking={b} t={t} />);
+    // Owner stays have no guest check-in to complete.
+    if (!isOwnerStay(b.channel)) {
+      items.push(<CheckinStatus key="checkin-status" booking={b} t={t} />);
+    }
     const sesState = computeSesState(b);
     if (sesState) {
       items.push(<SesStatus key="ses-status" state={sesState} t={t} />);
