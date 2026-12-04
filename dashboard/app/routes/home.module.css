@@ -1,0 +1,281 @@
+/* Pre-login welcome page. Brand tokens live in app.css (--kasify-*). */
+.page {
+    min-height: 100vh;
+    display: flex;
+    flex-wrap: wrap;
+    background: #FFFFFF;
+    color: var(--kasify-ink, #0F172A);
+}
+
+/* ---------- Brand panel ---------- */
+.brand {
+    flex: 1 1 560px;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 40px 56px;
+    background: var(--kasify-ink, #0F172A);
+    color: #FFFFFF;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+}
+
+.brandBody {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    max-width: 520px;
+    margin: auto 0;
+}
+
+.headline {
+    margin: 0;
+    font-family: "Space Grotesk", "Inter", system-ui, sans-serif;
+    font-size: clamp(28px, 3.4vw, 44px);
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+}
+
+.headline span {
+    display: block;
+}
+
+.headlineAccent {
+    color: #A5B4FC;
+}
+
+.benefits {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.benefit {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+}
+
+.benefitIcon {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #A5B4FC;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.benefitTitle {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0;
+}
+
+.benefitBody {
+    display: block;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: #CBD5E1;
+    letter-spacing: 0;
+}
+
+.legalNote {
+    flex-basis: 100%;
+    margin: 0;
+    text-align: center;
+    font-size: 12px;
+    color: var(--kasify-ink-3, #64748B);
+    letter-spacing: 0;
+}
+
+/* ---------- Sign-in panel ---------- */
+.panel {
+    flex: 1 1 480px;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 32px;
+}
+
+.form {
+    width: 100%;
+    max-width: 380px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.title {
+    margin: 0 0 8px;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--kasify-ink, #0F172A);
+}
+
+.subtitle {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.5;
+    color: #475569;
+    letter-spacing: 0;
+}
+
+.actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 48px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.button:focus-visible {
+    outline: 2px solid var(--kasify-accent, #4F46E5);
+    outline-offset: 2px;
+}
+
+.primary {
+    background: var(--kasify-ink, #0F172A);
+    color: #FFFFFF;
+}
+
+.primary:hover {
+    background: #1E293B;
+}
+
+.secondary {
+    border: 1px solid var(--kasify-line, #E2E8F0);
+    background: #FFFFFF;
+    color: var(--kasify-ink, #0F172A);
+}
+
+.secondary:hover {
+    border-color: #CBD5E1;
+    background: var(--kasify-fill, #F8FAFC);
+}
+
+.footer {
+    width: 100%;
+    max-width: 380px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.languages {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--kasify-line-2, #F1F5F9);
+}
+
+.language {
+    height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    font: 600 12px Inter, system-ui, sans-serif;
+    color: var(--kasify-ink-3, #64748B);
+    cursor: pointer;
+}
+
+.language[aria-checked="true"] {
+    background: #FFFFFF;
+    color: var(--kasify-ink, #0F172A);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+}
+
+.language:focus-visible {
+    outline: 2px solid var(--kasify-accent, #4F46E5);
+    outline-offset: 1px;
+}
+
+.links {
+    display: flex;
+    gap: 16px;
+    font-size: 13px;
+}
+
+.links a {
+    color: #475569;
+    text-decoration: none;
+}
+
+.links a:hover {
+    color: var(--kasify-ink, #0F172A);
+    text-decoration: underline;
+}
+
+/* ---------- Small screens: brand band on top ---------- */
+@media (max-width: 900px) {
+    .brand {
+        flex-basis: 100%;
+        padding: 28px 24px 32px;
+        gap: 20px;
+    }
+
+    .brandBody {
+        gap: 20px;
+    }
+
+    .benefitBody {
+        display: none;
+    }
+
+    .benefits {
+        gap: 10px;
+    }
+
+    .benefitIcon {
+        width: auto;
+        height: auto;
+        background: none;
+    }
+
+    .benefitTitle {
+        font-size: 14px;
+        font-weight: 500;
+        color: #CBD5E1;
+    }
+
+    .benefit {
+        align-items: center;
+    }
+
+    .panel {
+        flex-basis: 100%;
+        padding: 28px 24px 24px;
+        gap: 28px;
+    }
+
+    .title {
+        font-size: 26px;
+    }
+}
