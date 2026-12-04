@@ -355,6 +355,9 @@
 .channelDot[data-brand="google"] {
   background: oklch(0.65 0.16 145);
 }
+.channelDot[data-brand="owner"] {
+  background: oklch(0.70 0.14 70);
+}
 .channelDot[data-brand="other"] {
   background: var(--ink-4);
 }

@@ -34,6 +34,11 @@ object Errors {
     const val ERROR_BOOKING_MANAGED_BY_CHANNEL =
         "Dates, status and channel of a synced booking can only be changed in its channel"
     const val CODE_BOOKING_STATUS_NOT_EDITABLE = "booking.status_not_editable"
+    const val CODE_BOOKING_OWNER_STAY_HAS_NO_PAYMENT = "booking.owner_stay_has_no_payment"
+    const val ERROR_BOOKING_OWNER_STAY_HAS_NO_PAYMENT = "An owner stay has no cost; its payment type is always 'none'"
+    const val CODE_BOOKING_OWNER_STAY_NOT_CONVERTIBLE = "booking.owner_stay_not_convertible"
+    const val ERROR_BOOKING_OWNER_STAY_NOT_CONVERTIBLE =
+        "A booking can't be turned into an owner stay or back; cancel it and create a new one"
     const val ERROR_BOOKING_STATUS_NOT_EDITABLE = "The booking status can't be edited; use the cancel endpoint to cancel it"
 
     // Bookings — cancellation by the owner (BOOK-004).
@@ -112,6 +117,7 @@ object Errors {
     const val CODE_SES_HOSPEDAJES_NOT_ELIGIBLE_PROPERTY_NOT_LINKED = "ses_hospedajes.not_eligible.property_not_linked"
     const val CODE_SES_HOSPEDAJES_NOT_ELIGIBLE_NO_ESTABLISHMENT_CODE = "ses_hospedajes.not_eligible.no_establishment_code"
     const val CODE_SES_HOSPEDAJES_NOT_ELIGIBLE_CANCELLED = "ses_hospedajes.not_eligible.cancelled"
+    const val CODE_SES_HOSPEDAJES_NOT_ELIGIBLE_OWNER_STAY = "ses_hospedajes.not_eligible.owner_stay"
     const val CODE_SES_HOSPEDAJES_NOT_ELIGIBLE_ALREADY_SUBMITTED = "ses_hospedajes.not_eligible.already_submitted"
     const val CODE_SES_HOSPEDAJES_NOT_ELIGIBLE_TERMINAL_STATE = "ses_hospedajes.not_eligible.terminal_state"
     const val CODE_SES_HOSPEDAJES_NOT_ELIGIBLE_ALREADY_HAS_LOTE = "ses_hospedajes.not_eligible.already_has_lote"
@@ -124,6 +130,7 @@ object Errors {
         "The property is not assigned to a SES Hospedajes integration. Configure it from the integration's settings page."
     const val ERROR_SES_HOSPEDAJES_NOT_ELIGIBLE_NO_ESTABLISHMENT_CODE = "Property has no SES establishment code configured."
     const val ERROR_SES_HOSPEDAJES_NOT_ELIGIBLE_CANCELLED = "Booking is cancelled."
+    const val ERROR_SES_HOSPEDAJES_NOT_ELIGIBLE_OWNER_STAY = "Owner stays aren't reported to SES Hospedajes."
     const val ERROR_SES_HOSPEDAJES_NOT_ELIGIBLE_ALREADY_SUBMITTED = "Booking has already been submitted to SES Hospedajes successfully."
     const val ERROR_SES_HOSPEDAJES_NOT_ELIGIBLE_ALREADY_HAS_LOTE = "Booking already has an SES batch id; clear it before resubmitting."
     const val ERROR_SES_HOSPEDAJES_NOT_ELIGIBLE_NO_CHECKIN_COMPLETED = "Guest has not completed the digital check-in yet."

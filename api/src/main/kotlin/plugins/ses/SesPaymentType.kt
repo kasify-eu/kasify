@@ -17,4 +17,6 @@ fun PaymentType.toSesTipoPago(): String =
         PaymentType.PayAtProperty -> "DESTI"
         PaymentType.GiftCard -> "TREG"
         PaymentType.Other -> "OTRO"
+        // SES has no "free" code. Owner stays never reach SES; another free stay is reported as OTRO.
+        PaymentType.None -> "OTRO"
     }

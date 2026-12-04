@@ -4,6 +4,7 @@ import eu.kasify.TEST_ACCOUNT_1_USER_1
 import eu.kasify.TEST_SPAIN_COUNTRY_ID
 import eu.kasify.db.model.BookingChannel
 import eu.kasify.db.model.BookingStatus
+import eu.kasify.db.model.PaymentType
 import eu.kasify.extensions.configureTestModules
 import eu.kasify.extensions.createClient
 import eu.kasify.helpers.insertBooking
@@ -80,6 +81,54 @@ class BookingsUpdateRouteTest : BaseRouteDBTests() {
         }
         return result
     }
+
+    @Test
+    fun `Cannot turn a booking into an owner stay`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+
+            val response =
+                client.patch("/v1/bookings/$testBookingId") {
+                    header(HttpHeaders.Authorization, "Bearer ${TEST_ACCOUNT_1_USER_1.token}")
+                    contentType(ContentType.Application.Json)
+                    setBody(BookingData(channel = BookingChannel.Owner))
+                }
+
+            assertEquals(HttpStatusCode.Conflict, response.status)
+            val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+            assertEquals("booking.owner_stay_not_convertible", body["code"]?.jsonPrimitive?.content)
+        }
+
+    @Test
+    fun `Owner stay payment type can't change from none`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+
+            testDBConnection.executeQuery(
+                "UPDATE bookings SET channel = 'owner', payment_type = 'none' WHERE id = '$testBookingId'",
+            )
+
+            val rejected =
+                client.patch("/v1/bookings/$testBookingId") {
+                    header(HttpHeaders.Authorization, "Bearer ${TEST_ACCOUNT_1_USER_1.token}")
+                    contentType(ContentType.Application.Json)
+                    setBody(BookingData(paymentType = PaymentType.Cash))
+                }
+            assertEquals(HttpStatusCode.Conflict, rejected.status)
+            val body = Json.parseToJsonElement(rejected.bodyAsText()).jsonObject
+            assertEquals("booking.owner_stay_has_no_payment", body["code"]?.jsonPrimitive?.content)
+
+            // Sending the whole booking back (payment type unchanged) is fine.
+            val allowed =
+                client.patch("/v1/bookings/$testBookingId") {
+                    header(HttpHeaders.Authorization, "Bearer ${TEST_ACCOUNT_1_USER_1.token}")
+                    contentType(ContentType.Application.Json)
+                    setBody(BookingData(paymentType = PaymentType.None, notes = "Family week"))
+                }
+            assertEquals(HttpStatusCode.OK, allowed.status)
+        }
 
     @Test
     fun `Cannot change guest counts after SES submission`() =

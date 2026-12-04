@@ -14,6 +14,7 @@ const CHANNELS = [
   { value: "Vrbo", label: "VRBO" },
   { value: "Google", label: "Google" },
   { value: "Direct", label: "Direct" },
+  { value: "Owner", label: "Owner stay" },
 ];
 
 const today = dayjs();

@@ -448,6 +448,19 @@ class SesHospedajesServiceTest {
         }
 
     @Test
+    fun `submitAlta on an owner stay is ineligible for PV and RH and sends no SOAP`() =
+        runTest {
+            val engine = MockEngine { error("SOAP must not be called for an owner stay") }
+            val (service, comms) = buildCommService(buildBooking(channel = BookingChannel.Owner), mockEngine = engine)
+
+            for (type in listOf(SesCommunicationType.PV, SesCommunicationType.RH)) {
+                val e = assertFailsWith<ConflictException> { service.submitAlta(bookingId, type) }
+                assertEquals("ses_hospedajes.not_eligible.owner_stay", e.code)
+            }
+            coVerify(exactly = 0) { comms.upsertSubmitted(any(), any(), any(), any(), any(), any()) }
+        }
+
+    @Test
     fun `submitAlta RH with rhDirectBookingsEnabled false is ineligible and sends no SOAP`() =
         runTest {
             val engine = MockEngine { error("SOAP must not be called when RH is disabled") }

@@ -4,6 +4,7 @@ export type CalendarChannel =
   | "direct"
   | "vrbo"
   | "google"
+  | "owner"
   | "block"
   | "unknown";
 

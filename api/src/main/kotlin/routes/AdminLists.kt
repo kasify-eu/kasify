@@ -195,7 +195,7 @@ fun Application.configureAdminListsRouting() {
                         query("to") { description = "Filter by stay overlap range end (YYYY-MM-DD)" }
                         query("property_id") { description = "Restrict to a single property" }
                         query("query") { description = "Free-text across guest name, channel_id, ses_lote" }
-                        query("channel") { description = "Filter by booking channel (Airbnb, Booking, Vrbo, Google, Direct)" }
+                        query("channel") { description = "Filter by booking channel (Airbnb, Booking, Vrbo, Google, Direct, Owner)" }
                     }
                     responses {
                         HttpStatusCode.OK {

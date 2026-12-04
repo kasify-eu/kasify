@@ -6,7 +6,7 @@ summary: >-
   rules and side effects of each.
 status: draft
 owners: [api]
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-02
 paths:
   - "api/src/main/kotlin/**/*Booking*.kt"
   - "api/src/main/kotlin/jobs/CalendarImportJob.kt"
@@ -38,9 +38,14 @@ It is the anchor for cleaning tasks, smart-lock access codes, guest check-in and
 
 ## Glossary
 
-- **Channel**: where the booking came from: `direct`, `airbnb`, `booking`, `vrbo`, `google`
-  (`BookingChannel`).
+- **Channel**: where the booking came from: `direct`, `airbnb`, `booking`, `vrbo`, `google`,
+  `owner` (`BookingChannel`).
 - **Direct booking**: created in Kasify by the host (`channel = direct`). Kasify owns it.
+- **Owner stay**: the owner staying in their own home (`channel = owner`). Created in Kasify,
+  which owns it like a direct booking. It isn't a hospitality contract, so it's never reported to
+  SES (no PV, no RH) and has no cost, but it's a real stay: it gets a cleaning task and access
+  codes as usual. Kasify-native channels (`direct`, `owner`) are
+  `BookingChannel.isKasifyNative`.
 - **Imported booking**: synced from an external channel's iCal feed. The channel owns it;
   Kasify holds a mirror. In code: the sync has seen it in the feed (`last_sync_at` is set).
 - **Hand-entered channel booking**: created by the owner for a non-direct channel and never seen
@@ -80,7 +85,14 @@ The owner creates a direct booking for a property.
   - `from` and `to` are required.
   - The stay can't overlap another **confirmed** booking on the property:
     409 `booking.dates_conflict`. Cancelled bookings don't block.
-  - The channel defaults to `direct`, and Kasify generates the `channel_id`.
+  - The channel defaults to `direct`. For `direct` and `owner` Kasify generates the `channel_id`;
+    other channels must send one.
+  - An owner stay (`channel = owner`) is created the same way. It has no cost: its `payment_type`
+    is always `none`, and sending any other value returns 409 `booking.owner_stay_has_no_payment`.
+    The dashboard hides the channel id and check-in/SES sections for it and shows the payment type
+    read-only; the principal guest is the owner.
+  - `payment_type = none` ("no payment") can also be used for any other free stay; SES has no such
+    code, so it's reported as `OTRO`.
   - Stay times come from the property (check-in/check-out time, timezone) and are stored on
     the booking's calendar event, not on the booking row.
 - **Side effects**
@@ -88,7 +100,9 @@ The owner creates a direct booking for a property.
     Best-effort: if it fails, the booking is still kept.
   - A check-in code is generated for guest self-registration.
 - **Tests:** `BookingsPropertiesAccessControlTest` › "Owner can create bookings",
-  "Crew cannot create bookings"; `BookingsRepositoryTest` › "createBooking generates a checkin code".
+  "Crew cannot create bookings"; `BookingsRepositoryTest` › "createBooking generates a checkin code",
+  "createBooking generates a channel id for an owner stay"; `BookingsPropertiesAccessControlTest` ›
+  "Owner stay is created with no payment", "Owner stay with a payment type is rejected".
 
 ### BOOK-002 · View bookings
 status: available
@@ -121,6 +135,11 @@ The owner changes a booking's dates, guest details, counts or notes.
     channel also owns `status`, `channel` and `channel_id`: changing any of them returns 409
     `booking.managed_by_channel` and applies nothing. Repeating the current value is allowed.
   - `status` can't be edited on any booking: 409 `booking.status_not_editable`. Use BOOK-004.
+  - An owner stay's `payment_type` stays `none`: any other value returns 409
+    `booking.owner_stay_has_no_payment`.
+  - A booking can't be turned into an owner stay or back (changing `channel` to or from `owner`):
+    409 `booking.owner_stay_not_convertible`. Switching would strand SES filings already made or
+    still owed; cancel it and create a new one instead.
   - Dates go together: sending only one of `from`/`to` is rejected by validation.
   - Omitted or null fields are left unchanged, so a field can't be reset to null.
   - Guest counts (adults/children/infants) are locked once the SES PV report is filed:
@@ -137,13 +156,14 @@ The owner changes a booking's dates, guest details, counts or notes.
     (BOOK-005).
   - `booking.ses_already_submitted` is an inline string, not a constant in `Errors.kt`.
 - **Tests:** `BookingsPropertiesAccessControlTest` › "Owner can update bookings",
-  "Crew cannot update bookings"; `BookingsUpdateRouteTest`.
+  "Crew cannot update bookings"; `BookingsUpdateRouteTest` (incl. "Cannot turn a booking into an
+  owner stay").
 
 ### BOOK-004 · Cancel a booking
 status: available
 
-The owner cancels a booking Kasify owns: a direct one, or a hand-entered channel booking nobody
-syncs. Imported bookings can't be cancelled in Kasify while their sync is enabled. The host
+The owner cancels a booking Kasify owns: a direct one, an owner stay, or a hand-entered channel
+booking nobody syncs. Imported bookings can't be cancelled in Kasify while their sync is enabled. The host
 cancels them on the channel, and the sync mirrors it (BOOK-005).
 
 - API: `POST /v1/bookings/{id}/cancel`, returns the cancelled booking · UI: "Cancel booking" in
@@ -164,7 +184,7 @@ cancels them on the channel, and the sync mirrors it (BOOK-005).
   - Sets `status = cancelled` and `cancelled_at`.
   - Cancels the booking's pending tasks; started or completed ones stay on record.
   - Revokes its access codes. A code that can't be revoked doesn't block the cancellation: it stays
-    in the response's `access_codes`, the UI warns the owner, and for direct bookings
+    in the response's `access_codes`, the UI warns the owner, and for direct bookings and owner stays
     `CalendarImportJob` retries it on every run until the stay ends.
   - An SES anulación is sent for any accepted alta, picked up by the next job tick (no hook).
 - **Gaps**

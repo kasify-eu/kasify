@@ -19,6 +19,7 @@ class SesPaymentTypeTest {
                 PaymentType.PayAtProperty to "DESTI",
                 PaymentType.GiftCard to "TREG",
                 PaymentType.Other to "OTRO",
+                PaymentType.None to "OTRO",
             )
 
         // Guards against a new PaymentType being added without a SES mapping.

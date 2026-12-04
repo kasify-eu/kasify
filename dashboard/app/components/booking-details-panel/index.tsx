@@ -5,7 +5,7 @@ import { sesLockSubmittedAt } from "~/lib/ses-status";
 import { Alert } from "@mantine/core";
 import { MainButton } from "~/components/main-button/main-button";
 import { ApiClient, ApiClientError, createApiConfig } from "~/lib/api-client";
-import { type Booking, DEFAULT_PAYMENT_TYPE } from "~/types/bookings";
+import { type Booking, DEFAULT_PAYMENT_TYPE, isOwnerStay } from "~/types/bookings";
 import type { GuestRegistrationRequest } from "~/types/checkin";
 import type { SmartLockInfo } from "~/types/properties";
 import { PropertyAccessLevel } from "~/types/properties";
@@ -324,7 +324,9 @@ export function BookingDetailsPanel({
   // Admins get the registered-guest / SES section too, but strictly read-only
   // (no edit callbacks below), so they can see who checked in without the
   // owner-only write actions.
-  const showCheckin = showsCheckinSection || admin;
+  // Owner stays have no guest check-in and are never reported to SES.
+  const ownerStay = isOwnerStay(booking?.channel);
+  const showCheckin = (showsCheckinSection || admin) && !ownerStay;
   const canEditGuest = showsCheckinSection;
   const canEditTimes = showsCheckinSection;
 
@@ -466,6 +468,7 @@ export function BookingDetailsPanel({
               showFirstName={canEditGuest || booking.guest_first_name != null}
               showLastName={canEditGuest || booking.guest_last_name != null}
               contactRequired={(booking.channel ?? "").toLowerCase() === "direct"}
+              paymentTypeLocked={ownerStay}
             />
 
             {showCheckin && (

@@ -1,6 +1,7 @@
 import {
   IconBrandAirbnb,
   IconBrandBooking,
+  IconHome,
   IconWorld,
 } from "@tabler/icons-react";
 import { Badge } from "@mantine/core";
@@ -84,6 +85,9 @@ export function getChannelIcon(
   if (channelLower.includes("booking")) {
     return { icon: <IconBrandBooking size={16} className="text-[#003580]" />, label: "Booking.com" };
   }
+  if (channelLower === "owner") {
+    return { icon: <IconHome size={16} className="text-amber-600" />, label: "Owner stay" };
+  }
   return { icon: <IconWorld size={16} className="text-blue-600" />, label: "Direct" };
 }
 
@@ -106,6 +110,14 @@ export function ChannelBadge({ channel }: { channel: string | null | undefined }
     return (
       <div className="inline-flex items-center gap-2 px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700">
         <IconBrandBooking size={16} className="text-[#003580]" />
+      </div>
+    );
+  }
+
+  if (channelLower === "owner") {
+    return (
+      <div className="inline-flex items-center gap-2 px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700">
+        <IconHome size={16} className="text-amber-600" />
       </div>
     );
   }

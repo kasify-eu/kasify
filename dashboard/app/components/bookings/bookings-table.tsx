@@ -15,7 +15,7 @@ import {
   IconUserCheck,
 } from "@tabler/icons-react";
 import { Tooltip } from "@mantine/core";
-import type { Booking } from "~/types/bookings";
+import { isOwnerStay, type Booking } from "~/types/bookings";
 import { useTranslation } from "react-i18next";
 import { computeSesCommState } from "~/lib/ses-status";
 import type { SesCommunicationType } from "~/types/ses-monitoring";
@@ -159,8 +159,8 @@ export function BookingStatusIcons({
   return (
     <IconPill>
       <ChannelIcon booking={booking} />
-      <CheckinIcon booking={booking} />
-      <SesCommIcon booking={booking} type="pv" />
+      {!isOwnerStay(booking.channel) && <CheckinIcon booking={booking} />}
+      {!isOwnerStay(booking.channel) && <SesCommIcon booking={booking} type="pv" />}
       {showBookingStatus && <BookingConfirmationIcon booking={booking} />}
     </IconPill>
   );
@@ -174,7 +174,7 @@ export function BookingChannelStatusIcons({ booking }: { booking: Booking }) {
   return (
     <IconPill>
       <ChannelIcon booking={booking} />
-      <CheckinIcon booking={booking} />
+      {!isOwnerStay(booking.channel) && <CheckinIcon booking={booking} />}
       <BookingConfirmationIcon booking={booking} />
     </IconPill>
   );
@@ -192,6 +192,8 @@ export function BookingComplianceIcons({
   booking: Booking;
   onSesClick?: () => void;
 }) {
+  // Owner stays are never reported to SES: nothing to show.
+  if (isOwnerStay(booking.channel)) return null;
   return (
     <IconPill onClick={onSesClick}>
       <SesCommIcon booking={booking} type="pv" />

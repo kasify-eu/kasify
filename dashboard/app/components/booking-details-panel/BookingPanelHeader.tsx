@@ -4,6 +4,7 @@ import {
   IconBrandAirbnb,
   IconBrandBooking,
   IconClock,
+  IconHome,
   IconWorld,
   IconX,
 } from "@tabler/icons-react";
@@ -28,6 +29,12 @@ function getChannelVisual(channel: string | null): ChannelVisual {
     return {
       icon: <IconBrandBooking size={22} color="var(--brand-booking)" stroke={1.8} />,
       name: "Booking.com",
+    };
+  }
+  if (ch === "owner") {
+    return {
+      icon: <IconHome size={22} color="var(--ink-2)" stroke={1.8} />,
+      name: "Owner stay",
     };
   }
   return {

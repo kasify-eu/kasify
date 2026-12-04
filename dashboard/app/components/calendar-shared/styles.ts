@@ -51,6 +51,12 @@ export const CHANNEL_STYLE: Record<CalendarChannel, ChannelStyle> = {
     bg: "oklch(0.95 0.04 145)",
     bar: "oklch(0.70 0.12 145)",
   },
+  owner: {
+    name: "Owner stay",
+    ink: "oklch(0.42 0.11 65)",
+    bg: "oklch(0.95 0.04 75)",
+    bar: "oklch(0.74 0.12 70)",
+  },
   block: {
     name: "Owner block",
     ink: "oklch(0.40 0.01 270)",

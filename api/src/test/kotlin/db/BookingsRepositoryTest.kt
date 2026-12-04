@@ -1,6 +1,7 @@
 package eu.kasify.db
 
 import eu.kasify.TEST_ACCOUNT_1_PROPERTY_1
+import eu.kasify.db.model.BookingChannel
 import eu.kasify.extensions.TEST_ENCRYPTION_KEY
 import eu.kasify.model.SesCommunicationOperation
 import eu.kasify.model.SesCommunicationType
@@ -54,6 +55,7 @@ class BookingsRepositoryTest : BaseRouteDBTests() {
         status: String = "confirmed",
         cancelledAt: OffsetDateTime? = null,
         propertyId: Uuid = TEST_ACCOUNT_1_PROPERTY_1.id,
+        channel: String = "direct",
     ) {
         val eventId = Uuid.random()
         val checkoutAt = checkinAt.plusDays(3)
@@ -67,7 +69,7 @@ class BookingsRepositoryTest : BaseRouteDBTests() {
             "INSERT INTO public.bookings " +
                 "(id, calendar_event_id, property_id, channel, channel_id, status, " +
                 "checkin_completed_at, cancelled_at, created_at, updated_at) " +
-                "VALUES ('$bookingId', '$eventId', '$propertyId', 'direct', " +
+                "VALUES ('$bookingId', '$eventId', '$propertyId', '$channel', " +
                 "'ref-$bookingId', '$status', $checkinCompletedSql, $cancelledAtSql, now(), now())",
         )
     }
@@ -87,6 +89,50 @@ class BookingsRepositoryTest : BaseRouteDBTests() {
             // DB default: upper(replace(gen_random_uuid()::text, '-', '')) -> 32 hex chars.
             assertEquals(32, booking.checkinCode.length)
             assertTrue(booking.checkinCode.all { it.isDigit() || it in 'A'..'F' })
+        }
+
+    @Test
+    fun `createBooking generates a channel id for an owner stay`() =
+        runBlocking {
+            val booking =
+                repository.createBooking(
+                    BookingData(
+                        from = LocalDate.now().plusDays(30),
+                        to = LocalDate.now().plusDays(33),
+                        channel = BookingChannel.Owner,
+                    ),
+                    TEST_ACCOUNT_1_PROPERTY_1.id,
+                )
+
+            assertEquals(BookingChannel.Owner, booking.channel)
+            assertEquals(10, booking.channelId.length)
+        }
+
+    // --- Owner stays are never reported to SES ---
+
+    @Test
+    fun `PV alta does not pick up an owner stay`() =
+        runBlocking {
+            insertSesEligibleBooking(
+                Uuid.parse("40000000-0000-0000-0000-0000000c0a01"),
+                checkinAt = OffsetDateTime.now(ZoneOffset.UTC).minusHours(7),
+                channel = "owner",
+            )
+
+            assertTrue(repository.getBookingsPendingPvAlta().isEmpty())
+        }
+
+    @Test
+    fun `RH alta does not pick up an owner stay`() =
+        runBlocking {
+            insertSesEligibleBooking(
+                Uuid.parse("40000000-0000-0000-0000-0000000c0a02"),
+                checkinAt = OffsetDateTime.now(ZoneOffset.UTC).plusDays(2),
+                checkinCompletedAt = null,
+                channel = "owner",
+            )
+
+            assertTrue(repository.getBookingsPendingRhAlta().isEmpty())
         }
 
     // --- getBookingsPendingPvAlta window (active stay .. check-out + 1 day) ---

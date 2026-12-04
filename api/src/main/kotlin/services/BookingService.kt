@@ -7,6 +7,8 @@ import eu.kasify.db.PropertiesRepository
 import eu.kasify.db.PropertyChannelIntegrationsRepository
 import eu.kasify.db.SesCommunicationsRepository
 import eu.kasify.db.TasksRepository
+import eu.kasify.db.model.BookingChannel
+import eu.kasify.db.model.PaymentType
 import eu.kasify.db.model.PropertyService
 import eu.kasify.model.Booking
 import eu.kasify.model.api.requests.BookingData
@@ -38,8 +40,17 @@ class BookingService(
         propertyId: Uuid,
         autoCreateCleaningTask: Boolean = true,
     ): Booking {
+        // Owner stays have no cost: their payment type is always None.
+        val data =
+            if (bookingData.channel == BookingChannel.Owner) {
+                requireNoPaymentForOwnerStay(bookingData.paymentType)
+                bookingData.copy(paymentType = PaymentType.None)
+            } else {
+                bookingData
+            }
+
         // Create the booking first
-        val booking = bookingsRepository.createBooking(bookingData, propertyId)
+        val booking = bookingsRepository.createBooking(data, propertyId)
 
         // Auto-create cleaning task if enabled
         if (autoCreateCleaningTask && bookingData.to != null) {
@@ -100,6 +111,8 @@ class BookingService(
     /**
      * Update a booking with guard rails:
      * - Reject changes to channel-owned fields while the channel syncs the booking.
+     * - Reject turning a booking into an owner stay or back (owner stays skip SES).
+     * - Reject a payment type other than None on an owner stay (they have no cost).
      * - Reject status changes: cancelling has side effects, see [BookingCancellationService].
      * - Reject guest-count changes once the booking has been submitted to SES.
      * - After a guest-count change, recompute checkin_completed_at to reflect
@@ -117,6 +130,18 @@ class BookingService(
                 Errors.ERROR_BOOKING_MANAGED_BY_CHANNEL,
                 code = Errors.CODE_BOOKING_MANAGED_BY_CHANNEL,
             )
+        }
+
+        // Owner stays skip SES; switching in or out would strand filings already made (or owed).
+        if (data.channel != null && (data.channel == BookingChannel.Owner) != (existing.channel == BookingChannel.Owner)) {
+            throw ConflictException(
+                Errors.ERROR_BOOKING_OWNER_STAY_NOT_CONVERTIBLE,
+                code = Errors.CODE_BOOKING_OWNER_STAY_NOT_CONVERTIBLE,
+            )
+        }
+
+        if (existing.channel == BookingChannel.Owner) {
+            requireNoPaymentForOwnerStay(data.paymentType)
         }
 
         if (data.status != null && data.status != existing.status) {
@@ -145,6 +170,15 @@ class BookingService(
             return bookingsRepository.getBooking(id)
         }
         return updated
+    }
+
+    private fun requireNoPaymentForOwnerStay(paymentType: PaymentType?) {
+        if (paymentType != null && paymentType != PaymentType.None) {
+            throw ConflictException(
+                Errors.ERROR_BOOKING_OWNER_STAY_HAS_NO_PAYMENT,
+                code = Errors.CODE_BOOKING_OWNER_STAY_HAS_NO_PAYMENT,
+            )
+        }
     }
 
     /** Repeating the current value is not a change, so clients may send the whole booking back. */
