@@ -2,14 +2,14 @@
 
 .root {
   /* design tokens — scoped to this component so they don't leak into Mantine theme */
-  --ink: oklch(0.22 0.02 270);
-  --ink-2: oklch(0.36 0.02 270);
-  --ink-3: oklch(0.55 0.02 270);
-  --ink-4: oklch(0.72 0.02 270);
-  --line: oklch(0.88 0.01 270);
-  --line-2: oklch(0.93 0.005 270);
-  --fill: oklch(0.97 0.005 270);
-  --fill-2: oklch(0.95 0.005 270);
+  --ink: var(--kasify-ink, #0F172A);
+  --ink-2: var(--kasify-ink-2, #334155);
+  --ink-3: var(--kasify-ink-3, #64748B);
+  --ink-4: var(--kasify-ink-4, #94A3B8);
+  --line: var(--kasify-line, #E2E8F0);
+  --line-2: var(--kasify-line-2, #F1F5F9);
+  --fill: var(--kasify-fill, #F8FAFC);
+  --fill-2: var(--kasify-line-2, #F1F5F9);
 
   --ag-checkin: oklch(0.62 0.14 155);
   --ag-checkin-bg: oklch(0.96 0.05 155);
@@ -17,8 +17,8 @@
   --ag-checkout-bg: oklch(0.96 0.05 15);
   --ag-cleaning: oklch(0.70 0.14 75);
   --ag-cleaning-bg: oklch(0.96 0.05 75);
-  --ag-stay: oklch(0.58 0.14 270);
-  --ag-stay-bg: oklch(0.96 0.03 270);
+  --ag-stay: var(--kasify-accent, #4F46E5);
+  --ag-stay-bg: var(--kasify-accent-soft, #EEF2FF);
   --ag-maint: oklch(0.60 0.14 250);
   --ag-maint-bg: oklch(0.96 0.04 250);
 
@@ -31,7 +31,7 @@
   display: flex;
   align-items: baseline;
   gap: 10px;
-  padding: 8px 0;
+  padding: 12px 0 8px;
   position: sticky;
   top: 0;
   z-index: 2;
@@ -60,6 +60,22 @@
   font-weight: 500;
 }
 
+/* Today: accent label with the brand dot */
+.day[data-today] .dayRel {
+  color: var(--kasify-accent, #4F46E5);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.day[data-today] .dayRel::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .daySpacer {
   flex: 1;
   height: 1px;
@@ -81,21 +97,21 @@
   display: flex;
   align-items: baseline;
   gap: 16px;
-  padding: 4px 4px 10px;
+  padding: 2px 4px 8px;
 }
 
 .pblockHeadName {
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--ink);
-  letter-spacing: -0.018em;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+  letter-spacing: -0.005em;
 }
 
 .pblockBody {
   display: flex;
   flex-direction: column;
   background: #fff;
-  border: 1px solid var(--line-2);
+  border: 1px solid var(--line);
   border-radius: 12px;
   overflow: hidden;
 }
@@ -116,7 +132,12 @@
 }
 
 .row:hover {
-  background: oklch(0.985 0.005 270);
+  background: var(--fill);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--kasify-accent, #4F46E5);
+  outline-offset: -2px;
 }
 
 .row::before {
@@ -129,21 +150,8 @@
   background: transparent;
 }
 
-.row[data-kind="check_in"]::before {
-  background: var(--ag-checkin);
-}
-.row[data-kind="check_out"]::before {
-  background: var(--ag-checkout);
-}
-.row[data-kind="cleaning"]::before {
-  background: var(--ag-cleaning);
-}
-.row[data-kind="current_guest"]::before {
-  background: var(--ag-stay);
-}
-.row[data-kind="maintenance"]::before {
-  background: var(--ag-maint);
-}
+/* The coloured disc already carries the activity type, so the row has no
+   coloured edge (one colour signal per row). */
 
 .time {
   display: flex;

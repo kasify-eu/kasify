@@ -1,83 +1,251 @@
+/* Shared by the dashboard menu and the admin layout. Brand tokens: see design/README.md */
 .navbar {
+    --kasify-ink: #0F172A;
+    --kasify-accent: #4F46E5;
+    --kasify-accent-soft: #EEF2FF;
+    --kasify-accent-tint: #E0E7FF;
+    --kasify-accent-strong: #3730A3;
+    --kasify-muted: #64748B;
+    --kasify-text: #475569;
+    --kasify-hover: #F1F5F9;
+    --kasify-border: #E2E8F0;
+
     height: 100%;
     width: 100%;
     display: flex;
     flex-direction: column;
-    padding: 0 16px;
+    padding: 0 12px;
     overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.navbarLogo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 24px 8px 12px 12px;
+    min-height: 76px;
+    box-sizing: border-box;
+
+    &[data-collapsed] {
+        flex-direction: column;
+        justify-content: flex-start;
+        padding: 24px 0 12px;
+    }
+}
+
+.logoLink {
+    display: flex;
+    align-items: center;
+    border-radius: 8px;
+
+    &:focus-visible {
+        outline: 2px solid var(--kasify-accent);
+        outline-offset: 4px;
+    }
+}
+
+.collapseButton {
+    color: var(--kasify-muted);
 }
 
 .navbarMain {
     flex: 1;
-    padding: 8px 0 0 0;
+    padding: 0 0 12px;
     min-height: fit-content;
 }
 
-.navbarLogo {
-    height: 80px;
+.section {
     display: flex;
-    padding: 32px 16px 16px 16px;
-    justify-content: start;
-    align-items: center;
+    flex-direction: column;
+    gap: 2px;
+
+    & + & {
+        margin-top: 8px;
+    }
+}
+
+.sectionLabel {
+    margin: 16px 12px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--kasify-muted);
+}
+
+.sectionDivider {
+    height: 1px;
+    width: 24px;
+    margin: 10px auto;
+    background: var(--kasify-border);
 }
 
 .link {
     display: flex;
     align-items: center;
+    gap: 12px;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 10px;
     text-decoration: none;
-    font-size: 0.95rem;
-    color: #64748B;
-    padding: 12px 16px;
-    border-radius: 12px;
+    font-size: 14px;
     font-weight: 500;
-    margin-bottom: 4px;
-    transition: all 0.2s ease-in-out;
+    color: var(--kasify-text, #475569);
     position: relative;
+    transition: background-color 0.15s ease, color 0.15s ease;
 
     @mixin hover {
-        background-color: #F1F5F9;
-        color: #0F172A;
+        background-color: var(--kasify-hover, #F1F5F9);
+        color: var(--kasify-ink, #0F172A);
 
         .linkIcon {
-            color: #0F172A;
+            color: var(--kasify-ink, #0F172A);
         }
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--kasify-accent, #4F46E5);
+        outline-offset: 2px;
     }
 
     &[data-active] {
         &,
         &:hover {
-            background-color: #F1F5F9;
-            color: #0F172A;
+            background-color: var(--kasify-accent-soft, #EEF2FF);
+            color: var(--kasify-ink, #0F172A);
             font-weight: 600;
 
             .linkIcon {
-                color: #0F172A;
+                color: var(--kasify-accent, #4F46E5);
             }
         }
+    }
+
+    &[data-collapsed] {
+        width: 44px;
+        padding: 0;
+        margin: 0 auto;
+        justify-content: center;
     }
 }
 
 .linkIcon {
-    color: #64748B;
-    margin-right: var(--mantine-spacing-sm);
-    width: 22px;
-    height: 22px;
-    transition: all 0.2s ease-in-out;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: var(--kasify-muted, #64748B);
+    transition: color 0.15s ease;
+}
+
+.linkLabel {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.activeDot {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--kasify-accent);
+}
+
+.badge {
+    flex: none;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    box-sizing: border-box;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--kasify-hover);
+    color: #334155;
+
+    &[data-tone="accent"] {
+        background: var(--kasify-accent-tint);
+        color: var(--kasify-accent-strong);
+    }
+}
+
+/* In the collapsed rail a count becomes a dot on the icon */
+.badgeDot {
+    position: absolute;
+    top: 7px;
+    right: 9px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 2px solid #FFFFFF;
+    background: #334155;
+
+    &[data-tone="accent"] {
+        background: var(--kasify-accent);
+    }
 }
 
 .navbarBottom {
-    padding: 16px 0;
-    border-top: 1px solid #E2E8F0;
+    padding: 12px 0;
+    border-top: 1px solid var(--kasify-border, #E2E8F0);
     margin-top: auto;
 }
 
+.userButton {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px;
+    border-radius: 12px;
+    transition: background-color 0.15s ease;
+
+    @mixin hover {
+        background-color: var(--kasify-hover);
+    }
+
+    &[data-expanded] {
+        background-color: var(--kasify-hover);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--kasify-accent);
+        outline-offset: 2px;
+    }
+
+    &[data-collapsed] {
+        width: auto;
+        margin: 0 auto;
+        padding: 4px;
+    }
+}
+
+.userChevron {
+    flex: none;
+    color: var(--kasify-muted);
+}
+
+.menuFooter {
+    padding: 4px 12px 6px;
+    font-size: 11px;
+    color: var(--kasify-muted);
+}
+
+/* Used by the admin layout */
 .userProfile {
     display: flex;
     align-items: center;
-    padding: 16px;
+    padding: 12px;
     border-radius: 12px;
     margin-bottom: 12px;
-    transition: background-color 0.2s ease-in-out;
+    transition: background-color 0.15s ease;
     text-decoration: none;
     cursor: pointer;
 
@@ -87,13 +255,18 @@
 }
 
 .userInfo {
-    margin-left: 12px;
     flex: 1;
+    min-width: 0;
     overflow: hidden;
+    text-align: left;
+}
+
+.userProfile .userInfo {
+    margin-left: 12px;
 }
 
 .userName {
-    font-size: 0.875rem;
+    font-size: 13px;
     font-weight: 600;
     color: #0F172A;
     white-space: nowrap;
@@ -102,7 +275,7 @@
 }
 
 .userEmail {
-    font-size: 0.75rem;
+    font-size: 12px;
     color: #64748B;
     white-space: nowrap;
     overflow: hidden;

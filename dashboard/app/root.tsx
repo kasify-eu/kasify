@@ -30,7 +30,7 @@ const theme = createTheme({
         label: {
           fontSize: "0.75rem",
           fontWeight: 500,
-          color: "#727272",
+          color: "#64748B",
           margin: "0",
           paddingBottom: "0px",
         },
@@ -46,7 +46,7 @@ const theme = createTheme({
         label: {
           fontSize: "0.75rem",
           fontWeight: 500,
-          color: "#727272",
+          color: "#64748B",
           margin: "0",
           paddingBottom: "0px",
         },
@@ -62,7 +62,7 @@ const theme = createTheme({
         label: {
           fontSize: "0.75rem",
           fontWeight: 500,
-          color: "#727272",
+          color: "#64748B",
         },
         input: {
           height: "44px",
@@ -76,7 +76,7 @@ const theme = createTheme({
         label: {
           fontSize: "0.75rem",
           fontWeight: 500,
-          color: "#727272",
+          color: "#64748B",
           margin: "0",
           paddingBottom: "0px",
         },
@@ -92,7 +92,7 @@ const theme = createTheme({
         label: {
           fontSize: "0.75rem",
           fontWeight: 500,
-          color: "#727272",
+          color: "#64748B",
           margin: "0",
           paddingBottom: "0px",
         },
@@ -107,7 +107,7 @@ const theme = createTheme({
         label: {
           fontSize: "0.75rem",
           fontWeight: 500,
-          color: "#727272",
+          color: "#64748B",
           margin: "0",
           paddingBottom: "0px",
         },

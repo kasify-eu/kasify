@@ -1,13 +1,13 @@
 /* Kasify month-grid calendar (V2). Self-contained palette to stay decoupled
    from Mantine's tokens, like calendar-timeline. */
 .wrap {
-  --kf-line: oklch(0.92 0.004 270);
-  --kf-line-2: oklch(0.95 0.003 270);
-  --kf-fill: oklch(0.975 0.004 270);
-  --kf-ink: oklch(0.18 0.01 270);
-  --kf-ink-2: oklch(0.38 0.01 270);
-  --kf-ink-3: oklch(0.55 0.008 270);
-  --kf-ink-4: oklch(0.72 0.006 270);
+  --kf-line: var(--kasify-line, #E2E8F0);
+  --kf-line-2: var(--kasify-line-2, #F1F5F9);
+  --kf-fill: var(--kasify-fill, #F8FAFC);
+  --kf-ink: var(--kasify-ink, #0F172A);
+  --kf-ink-2: var(--kasify-ink-2, #334155);
+  --kf-ink-3: var(--kasify-ink-3, #64748B);
+  --kf-ink-4: var(--kasify-ink-4, #94A3B8);
 
   border: 1px solid var(--kf-line);
   border-radius: 12px;
@@ -75,7 +75,7 @@
 }
 .cell[data-today="true"],
 .cell[data-today="true"][data-weekend="true"] {
-  background: oklch(0.965 0.04 95);
+  background: color-mix(in srgb, var(--kasify-accent-soft, #EEF2FF) 60%, #fff);
 }
 
 .cellClickable {
@@ -121,7 +121,7 @@
   justify-content: center;
 }
 .today {
-  background: var(--kf-ink);
+  background: var(--kasify-accent, #4F46E5);
   color: #fff;
   width: 22px;
   height: 22px;

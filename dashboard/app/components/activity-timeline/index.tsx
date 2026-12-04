@@ -62,7 +62,13 @@ export function ActivityTimeline({
         const propertyGroups = groupByProperty(group.activities);
         return (
           <Box key={group.date}>
-            <Group className={classes.day} gap="md" wrap="nowrap" align="baseline">
+            <Group
+              className={classes.day}
+              gap="md"
+              wrap="nowrap"
+              align="baseline"
+              data-today={group.date_offset === 0 || undefined}
+            >
               <Group gap={6} align="baseline" wrap="nowrap">
                 <Text component="span" className={classes.dayRel}>
                   {dateOffsetLabel(group.date_offset)}

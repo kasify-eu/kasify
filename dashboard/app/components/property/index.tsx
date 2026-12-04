@@ -1,5 +1,5 @@
 import {Box, Group, Text} from "@mantine/core";
-import {IconArrowRight, IconCheck, IconHome, IconMapPin} from "@tabler/icons-react";
+import {IconArrowRight, IconCheck, IconMapPin} from "@tabler/icons-react";
 import {useNavigate} from "react-router";
 import { useTranslation } from "react-i18next";
 import {isManagerOrAbove, type Property as PropertyType} from "~/types/properties";
@@ -45,7 +45,14 @@ export function Property({ property }: PropertyProps) {
           />
         ) : (
           <Box className={classes.imagePlaceholder}>
-            <IconHome size={48} stroke={1.5} color="#94a3b8"/>
+            {/* Brand symbol in muted tones as the "no photo yet" placeholder */}
+            <svg width="56" height="56" viewBox="0 0 100 100" aria-hidden="true">
+              <path
+                d="M11.822 50.55L45.822 22.021A6.5 6.5 0 0 1 54.178 22.021L88.178 50.55L79.822 60.509L50 35.485L20.178 60.509Z"
+                fill="#CBD5E1"
+              />
+              <circle cx="50" cy="69" r="12" fill="#C7D2FE" />
+            </svg>
             <button
               type="button"
               className={classes.addImageLink}

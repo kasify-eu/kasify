@@ -21,7 +21,7 @@ const config: ZudokuConfig = {
         dark: "/logo-dark.svg",
       },
       alt: "Kasify",
-      width: 98,
+      width: 84,
     },
   },
   metadata: {
