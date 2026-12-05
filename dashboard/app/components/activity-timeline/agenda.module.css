@@ -114,7 +114,7 @@
 
 .row {
   display: grid;
-  grid-template-columns: 72px var(--node) minmax(0, 1fr) auto;
+  grid-template-columns: 84px var(--node) minmax(0, 1fr) auto;
   grid-template-areas: "time node content actions";
   column-gap: 16px;
   align-items: start;
@@ -141,12 +141,15 @@
   align-items: flex-end;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  padding-top: 7px;
+  white-space: nowrap;
+  /* Time + label, centred as a block on the row (and so on the node). */
+  align-self: center;
+  justify-content: center;
 }
 
 .timeMain {
   font-family: inherit;
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.01em;
@@ -154,17 +157,17 @@
 }
 
 .timeMainQuiet {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--ink-3);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  padding-top: 4px;
+  padding-top: 0;
 }
 
 .timeSub {
-  margin-top: 5px;
-  font-size: 11px;
+  margin-top: 4px;
+  font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -172,8 +175,8 @@
 }
 
 .timeEnd {
-  margin-top: 4px;
-  font-size: 13px;
+  margin-top: 3px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--ink-3);
 }
@@ -199,13 +202,19 @@
   background: var(--line);
 }
 
+/* In event rows the node sits at the row's vertical centre, so the rail is
+   trimmed at 50% above the first node and below the last one. */
+.row .nodeCol {
+  display: flex;
+  align-items: center;
+}
+
 .row[data-position="first"] .nodeCol::before {
-  top: calc(var(--row-pad-y) + var(--node) / 2);
+  top: 50%;
 }
 
 .row[data-position="last"] .nodeCol::before {
-  bottom: auto;
-  height: calc(var(--row-pad-y) + var(--node) / 2);
+  bottom: 50%;
 }
 
 .row[data-position="single"] .nodeCol::before {
@@ -251,6 +260,8 @@
 .content {
   grid-area: content;
   min-width: 0;
+  /* A little extra air between the node and the event text. */
+  padding-left: 8px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -431,10 +442,10 @@
 
 .actions {
   grid-area: actions;
+  align-self: center;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-top: 3px;
   opacity: 0;
   transition: opacity 150ms;
 }
@@ -478,38 +489,187 @@
   color: var(--ink-4);
 }
 
-/* ── Narrow screens: actions wrap under the content, always visible ── */
+/* Day date: long on desktop, short on phones. */
+.dayDateShort,
+.statusTop {
+  display: none;
+}
+
+/* ── Phones: stacked rows ──────────────────────────────
+   Top line: small node + time + type, status pill on the right.
+   Below, full width: title (up to 2 lines), meta, then the actions. */
 
 @media (max-width: 720px) {
+  .root {
+    gap: 22px;
+  }
+
+  .card[data-highlighted] {
+    box-shadow: 0 0 0 3px var(--indigo-50);
+  }
+
+  .cardStrip {
+    align-items: center;
+    padding: 9px 16px;
+  }
+
+  .cardStrip .dayLabel {
+    flex: 1 1 auto;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .dayDateLong {
+    display: none;
+  }
+
+  .dayDateShort {
+    display: inline;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .nextLabel {
+    flex-shrink: 0;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #FFFFFF;
+    border: 1px solid var(--indigo-100);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+
   .row {
-    grid-template-columns: 52px var(--node) minmax(0, 1fr);
+    grid-template-columns: var(--node) minmax(0, 1fr) auto;
     grid-template-areas:
-      "time node content"
-      "time node actions";
-    column-gap: 12px;
-    padding: var(--row-pad-y) 14px;
+      "node time status"
+      "content content content"
+      "actions actions actions";
+    column-gap: 10px;
+    row-gap: 10px;
+    align-items: center;
+    padding: 14px 16px;
+    --node: 32px;
+  }
+
+  /* No rail on phones: rows are separated by a hairline instead. */
+  .row + .row {
+    border-top: 1px solid var(--fill-2);
+  }
+
+  .row .nodeCol {
+    margin: 0;
+    padding: 0;
+    align-self: center;
+  }
+
+  .row .nodeCol::before {
+    display: none;
+  }
+
+  .row .node[data-next] {
+    box-shadow: 0 0 0 3px var(--indigo-100);
+  }
+
+  .row .node svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .time {
+    height: auto;
+    justify-content: flex-start;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    padding-top: 0;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
   }
 
   .timeMain {
     font-size: 17px;
   }
 
+  .timeMainQuiet {
+    padding-top: 0;
+    font-size: 12px;
+  }
+
+  .timeSub,
+  .timeEnd {
+    margin-top: 0;
+    font-size: 13px;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--ink-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .timeSub::before {
+    content: "· ";
+  }
+
+  .statusTop {
+    grid-area: status;
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .statusTop:empty {
+    display: none;
+  }
+
+  .titleRow .statusPill {
+    display: none;
+  }
+
+  .content {
+    gap: 6px;
+    padding-top: 0;
+    padding-left: 0;
+  }
+
   .title {
     font-size: 16px;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .meta {
+    gap: 6px 12px;
   }
 
   .actions {
     opacity: 1;
-    flex-wrap: wrap;
-    padding-top: 10px;
+    gap: 8px;
+    padding-top: 2px;
   }
 
   .actions:empty {
     display: none;
   }
 
-  .cardStrip {
-    padding: 10px 14px;
+  /* One row of equal-width buttons, comfortable to tap. */
+  .actions .action {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+
+  .actions .action:disabled {
+    background: var(--fill);
+    border-style: dashed;
+    color: var(--ink-4);
   }
 }
 

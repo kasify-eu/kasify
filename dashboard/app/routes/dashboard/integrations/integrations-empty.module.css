@@ -1,0 +1,192 @@
+/* Integrations page empty state: same language as the Agenda empty state. */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding: 40px 24px 32px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  text-align: center;
+}
+
+.badge {
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--kasify-accent-soft, #EEF2FF);
+  color: var(--kasify-accent, #4F46E5);
+  box-shadow: 0 0 0 6px #F5F7FF;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 480px;
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #0F172A;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #64748B;
+  text-wrap: pretty;
+}
+
+/* Available integrations, each one starts its connect flow. */
+.options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 760px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.option {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  background: #FFFFFF;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms, background 150ms, box-shadow 150ms;
+}
+
+.option:hover {
+  border-color: #C7D2FE;
+  background: #FAFBFF;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+.option:focus-visible {
+  outline: 2px solid var(--kasify-accent, #4F46E5);
+  outline-offset: 2px;
+}
+
+.logo {
+  height: 32px;
+  display: flex;
+  align-items: center;
+}
+
+.logo img {
+  height: 100%;
+  width: auto;
+  max-width: 120px;
+  object-fit: contain;
+}
+
+.optionKind {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #94A3B8;
+}
+
+.optionDescription {
+  flex: 1;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #334155;
+}
+
+.optionCta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--kasify-accent-hover, #4338CA);
+}
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  max-width: 760px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #F8FAFC;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #475569;
+  text-align: left;
+}
+
+.note svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #94A3B8;
+}
+
+.note a {
+  color: var(--kasify-accent-hover, #4338CA);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.note a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+  .empty {
+    gap: 22px;
+    padding: 28px 16px 20px;
+  }
+
+  .title {
+    font-size: 18px;
+  }
+
+  .options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Logo left, text right: a compact row per integration. */
+  .option {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-areas:
+      "logo kind"
+      "logo desc"
+      "logo cta";
+    column-gap: 14px;
+    row-gap: 4px;
+    align-items: center;
+    padding: 14px;
+  }
+
+  .logo { grid-area: logo; height: 28px; justify-content: center; }
+  .logo img { max-width: 72px; }
+  .optionKind { grid-area: kind; }
+  .optionDescription { grid-area: desc; }
+  .optionCta { grid-area: cta; }
+}

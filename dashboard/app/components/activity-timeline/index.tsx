@@ -85,12 +85,19 @@ export function ActivityTimeline({
         const label = (
           <span className={classes.dayLabel}>
             <span className={classes.dayRel}>{dateOffsetLabel(group.date_offset)}</span>
-            <span className={classes.dayDate}>
+            <span className={`${classes.dayDate} ${classes.dayDateLong}`}>
               <span className={classes.dayDateWkd}>
                 {day.toLocaleDateString(i18n.language, { weekday: "long" })}
               </span>
               {", "}
               {day.toLocaleDateString(i18n.language, { day: "numeric", month: "long" })}
+            </span>
+            {/* Phones: "sáb 5 dic", so label and date fit on one line. */}
+            <span className={`${classes.dayDate} ${classes.dayDateShort}`} aria-hidden="true">
+              <span className={classes.dayDateWkd}>
+                {day.toLocaleDateString(i18n.language, { weekday: "short" }).replace(".", "")}
+              </span>{" "}
+              {day.toLocaleDateString(i18n.language, { day: "numeric", month: "short" }).replace(".", "")}
             </span>
           </span>
         );
@@ -228,6 +235,10 @@ function ActivityRow({ activity, date, isNext, position, color, handlers }: Acti
         <span className={classes.node} data-kind={activity.type} data-next={isNext || undefined}>
           <KindIcon kind={activity.type} />
         </span>
+      </div>
+      {/* Phones show the status on the top line, next to the time. */}
+      <div className={classes.statusTop} aria-hidden="true">
+        <RowStatus activity={activity} t={t} short />
       </div>
       <div className={classes.content}>
         <div className={classes.titleRow}>
@@ -441,7 +452,7 @@ function RowTitle({ activity, t }: { activity: Activity; t: TFn }) {
   return <span className={classes.title}>{guestName || "—"}</span>;
 }
 
-function RowStatus({ activity, t }: { activity: Activity; t: TFn }) {
+function RowStatus({ activity, t, short = false }: { activity: Activity; t: TFn; short?: boolean }) {
   if (activity.type !== "check_in" && activity.type !== "current_guest") return null;
   const b = activity.booking;
   // Owner stays have no guest check-in to complete.
@@ -450,7 +461,9 @@ function RowStatus({ activity, t }: { activity: Activity; t: TFn }) {
   return (
     <span className={classes.statusPill} data-state={completed ? "completed" : "pending"}>
       {completed ? <IconCheck size={13} stroke={2.5} /> : <IconClock size={13} stroke={2} />}
-      {t(completed ? "timeline.checkinCompleted" : "timeline.checkinPending")}
+      {short
+        ? t(completed ? "timeline.checkinCompletedShort" : "timeline.checkinPendingShort")
+        : t(completed ? "timeline.checkinCompleted" : "timeline.checkinPending")}
     </span>
   );
 }

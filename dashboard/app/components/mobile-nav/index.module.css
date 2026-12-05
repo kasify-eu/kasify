@@ -1,3 +1,5 @@
+/* Phone bottom navigation + "Más" sheet. Hidden from 48em up (sidebar takes over). */
+
 .mobileNav {
   display: none;
   position: fixed;
@@ -5,12 +7,12 @@
   left: 0;
   right: 0;
   z-index: 200;
-  background-color: rgba(255, 255, 255, 0.95);
+  background-color: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(12px);
-  border-top: 1px solid #e2e8f0;
-  padding: 6px 16px;
-  padding-bottom: calc(6px + env(safe-area-inset-bottom));
-  align-items: center;
+  -webkit-backdrop-filter: blur(12px);
+  border-top: 1px solid #E2E8F0;
+  padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+  align-items: stretch;
   justify-content: space-around;
 }
 
@@ -20,53 +22,224 @@
   }
 }
 
-.navItem {
+.tab {
+  flex: 1 1 0;
+  min-height: 56px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 6px 12px;
-  color: #94a3b8;
-  text-decoration: none;
-  transition: color 150ms ease;
-  border-radius: 8px;
-}
-
-.navItem:hover {
-  color: #0f172a;
-}
-
-.navItem[data-active] {
-  color: #ec5b13;
-}
-
-.navLabel {
-  font-size: 0.625rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-button.navItem {
-  background: none;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 0;
   border: none;
-  cursor: pointer;
+  background: none;
   font: inherit;
+  color: #64748B; /* slate-500 */
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.drawerItem {
+.tabIcon {
+  width: 56px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.tabLabel {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: #64748B;
+}
+
+.tab[data-active] .tabIcon {
+  background-color: #EEF0FD;
+  color: var(--kasify-accent, #4F46E5);
+}
+
+.tab[data-active] .tabLabel {
+  font-weight: 600;
+  color: #0F172A;
+}
+
+.tab:focus-visible {
+  outline: none;
+}
+
+.tab:focus-visible .tabIcon {
+  box-shadow: 0 0 0 2px var(--kasify-accent, #4F46E5);
+}
+
+/* ── "Más" sheet ─────────────────────────────────────── */
+
+.sheet {
+  height: auto !important;
+  max-height: 88dvh;
+  border-radius: 24px 24px 0 0 !important;
+  /* Sit above the bottom bar. */
+  padding-bottom: calc(68px + env(safe-area-inset-bottom));
+}
+
+/* The title is for screen readers; the grabber is the visual header. */
+.sheetHeader {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  padding: 0 !important;
+}
+
+.sheetTitle {
+  font-size: 1px;
+}
+
+.sheetBody {
+  padding: 8px 12px 8px !important;
+}
+
+.grabber {
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 8px;
+  border-radius: 999px;
+  background: #CBD5E1;
+}
+
+.sheetSection {
+  padding: 4px 0;
+}
+
+.sheetSection + .sheetSection {
+  border-top: 1px solid #F1F5F9;
+}
+
+.sheetSectionLabel {
+  margin: 8px 12px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #94A3B8;
+}
+
+.sheetRow {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  color: #0f172a;
-  text-decoration: none;
-  font-size: 1rem;
+  gap: 14px;
+  min-height: 52px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: #0F172A;
+  font-size: 16px;
   font-weight: 500;
-  border-radius: 10px;
+  text-decoration: none;
   transition: background-color 150ms ease;
 }
 
-.drawerItem:hover {
-  background-color: #f1f5f9;
+.sheetRow:active,
+.sheetRow:hover {
+  background-color: #F8FAFC;
+}
+
+.sheetRow[data-active] {
+  background-color: #EEF0FD;
+  color: var(--kasify-accent-hover, #4338CA);
+  font-weight: 600;
+}
+
+.sheetRowIcon {
+  color: #64748B;
+  flex-shrink: 0;
+}
+
+.sheetRow[data-active] .sheetRowIcon {
+  color: var(--kasify-accent, #4F46E5);
+}
+
+/* User block */
+
+.sheetUser {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #F1F5F9;
+}
+
+.userRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: #0F172A;
+  text-decoration: none;
+}
+
+.userRow:active,
+.userRow:hover {
+  background-color: #F8FAFC;
+}
+
+.userInfo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.userName {
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.userEmail {
+  font-size: 12.5px;
+  color: #64748B;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheetRow[data-static]:hover,
+.sheetRow[data-static]:active {
+  background: none;
+}
+
+.rowGrow {
+  flex: 1;
+}
+
+.langToggle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: #F1F5F9;
+}
+
+.langToggle button {
+  height: 30px;
+  min-width: 40px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #64748B;
+  cursor: pointer;
+}
+
+.langToggle button[data-selected] {
+  background: #FFFFFF;
+  color: #0F172A;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }

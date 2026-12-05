@@ -112,7 +112,7 @@ function DashboardShell({
           {children}
         </Box>
       </AppShell.Main>
-      <MobileNav />
+      <MobileNav user={user} />
     </AppShell>
   );
 }
