@@ -1,52 +1,72 @@
 import {
   IconBabyCarriage,
+  IconBrandAirbnb,
+  IconCalendarMonth,
   IconCheck,
+  IconChevronRight,
+  IconClock,
   IconHome,
   IconLogin,
   IconLogout,
   IconMoodKid,
   IconMoon,
+  IconPlus,
   IconSparkles,
   IconTool,
   IconUser,
 } from "@tabler/icons-react";
-import { Box, Group, Stack, Text } from "@mantine/core";
-import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { Activity, TimelineGroup } from "~/types/activities";
-import { isOwnerStay, type Booking } from "~/types/bookings";
-import { EmptyState } from "~/components/empty-state/empty-state";
+import { isOwnerStay } from "~/types/bookings";
+import { Link } from "react-router";
 import {
   computeSesState,
   SES_STATE_LABEL_KEY,
   type SesState,
 } from "~/lib/ses-status";
-import classes from "./index.module.css";
+import { findNextEvent, propertyColor, sortDayActivities } from "~/lib/agenda";
+import classes from "./agenda.module.css";
 
 type ActivityKind = Activity["type"];
+type TFn = ReturnType<typeof useTranslation>["t"];
 
 interface ActivityTimelineProps {
   timeline: TimelineGroup[];
+  /** ISO instant from the loader; decides which event is "next". */
+  now: string;
+  /** Property ids in a stable order; drives the per-property colour dot. */
+  propertyIds: string[];
   onBookingClick?: (bookingId: string) => void;
   onTaskClick?: (taskId: string) => void;
+  /** "Asignar limpieza" on a check-out: open task creation for that property/day. */
+  onAssignCleaning?: (propertyId: string, date: string) => void;
+}
+
+interface RowHandlers {
+  onBookingClick?: (bookingId: string) => void;
+  onTaskClick?: (taskId: string) => void;
+  onAssignCleaning?: (propertyId: string, date: string) => void;
 }
 
 export function ActivityTimeline({
   timeline,
+  now,
+  propertyIds,
   onBookingClick,
   onTaskClick,
+  onAssignCleaning,
 }: ActivityTimelineProps) {
   const { t, i18n } = useTranslation();
 
   if (!timeline || timeline.length === 0) {
-    return (
-      <EmptyState
-        title="No upcoming activities"
-        image="/icons/calendar.svg"
-        subtitle="Scheduled jobs, check-ins, and check-outs will appear here automatically"
-      />
-    );
+    return <AgendaEmpty t={t} />;
   }
+
+  const next = findNextEvent(timeline, new Date(now));
+  // The day that holds the next event gets the highlighted card. With no
+  // upcoming event, no day is highlighted.
+  const highlightedDate = next?.groupDate ?? null;
+  const handlers: RowHandlers = { onBookingClick, onTaskClick, onAssignCleaning };
 
   function dateOffsetLabel(offset: number): string {
     if (offset === 0) return t("timeline.today");
@@ -57,201 +77,279 @@ export function ActivityTimeline({
   }
 
   return (
-    <Box className={classes.root}>
+    <div className={classes.root}>
       {timeline.map((group) => {
-        const propertyGroups = groupByProperty(group.activities);
-        return (
-          <Box key={group.date}>
-            <Group
-              className={classes.day}
-              gap="md"
-              wrap="nowrap"
-              align="baseline"
-              data-today={group.date_offset === 0 || undefined}
-            >
-              <Group gap={6} align="baseline" wrap="nowrap">
-                <Text component="span" className={classes.dayRel}>
-                  {dateOffsetLabel(group.date_offset)}
-                </Text>
-                <Text component="span" className={classes.dayDate}>
-                  <span className={classes.dayDateWkd}>
-                    {new Date(group.date + "T00:00:00").toLocaleDateString(
-                      i18n.language,
-                      { weekday: "long" },
-                    )}
-                  </span>
-                  {", "}
-                  {new Date(group.date + "T00:00:00").toLocaleDateString(
-                    i18n.language,
-                    { day: "numeric", month: "long" },
-                  )}
-                </Text>
-              </Group>
-              <Box className={classes.daySpacer} />
-            </Group>
+        const activities = sortDayActivities(group.activities);
+        const highlighted = group.date === highlightedDate;
+        const day = new Date(group.date + "T00:00:00");
+        const label = (
+          <span className={classes.dayLabel}>
+            <span className={classes.dayRel}>{dateOffsetLabel(group.date_offset)}</span>
+            <span className={classes.dayDate}>
+              <span className={classes.dayDateWkd}>
+                {day.toLocaleDateString(i18n.language, { weekday: "long" })}
+              </span>
+              {", "}
+              {day.toLocaleDateString(i18n.language, { day: "numeric", month: "long" })}
+            </span>
+          </span>
+        );
 
-            <Stack gap={10} className={classes.sectionBody}>
-              {propertyGroups.map((pg) => (
-                <PropertyBlock
-                  key={pg.propertyId}
-                  propertyName={pg.propertyName}
-                  activities={pg.activities}
-                  onBookingClick={onBookingClick}
-                  onTaskClick={onTaskClick}
-                />
-              ))}
-            </Stack>
-          </Box>
+        return (
+          <section key={group.date} className={classes.day}>
+            {!highlighted && <div className={classes.dayHead}>{label}</div>}
+            <div className={classes.card} data-highlighted={highlighted || undefined}>
+              {highlighted && (
+                <div className={classes.cardStrip}>
+                  {label}
+                  <span className={classes.nextLabel}>{t("timeline.nextEvent")}</span>
+                </div>
+              )}
+              <ol className={classes.events}>
+                {activities.map((activity, index) => (
+                  <ActivityRow
+                    key={activity.id}
+                    activity={activity}
+                    date={group.date}
+                    isNext={activity.id === next?.activityId}
+                    position={
+                      activities.length === 1
+                        ? "single"
+                        : index === 0
+                          ? "first"
+                          : index === activities.length - 1
+                            ? "last"
+                            : "middle"
+                    }
+                    color={propertyColor(activity.property_id, propertyIds)}
+                    handlers={handlers}
+                  />
+                ))}
+              </ol>
+            </div>
+          </section>
         );
       })}
-    </Box>
+    </div>
   );
 }
 
-function groupByProperty(activities: Activity[]): {
-  propertyId: string;
-  propertyName: string;
-  activities: Activity[];
-}[] {
-  // Tiebreaker order when two activities share the same time.
-  const order: ActivityKind[] = [
-    "current_guest",
-    "check_out",
-    "cleaning",
-    "maintenance",
-    "check_in",
-    "booking",
+/** Calm empty day: a faded preview of what the timeline will look like. */
+function AgendaEmpty({ t }: { t: TFn }) {
+  const ghosts: { kind: ActivityKind; time: string; title: string; meta: string }[] = [
+    { kind: "check_out", time: "11:00", title: "w-44", meta: "w-28" },
+    { kind: "cleaning", time: "12:00", title: "w-32", meta: "w-36" },
+    { kind: "check_in", time: "16:00", title: "w-40", meta: "w-24" },
   ];
-  const sorted = [...activities].sort((a, b) => {
-    // current_guest has no real time (renders as "now"); keep it pinned on top.
-    const aOngoing = a.type === "current_guest";
-    const bOngoing = b.type === "current_guest";
-    if (aOngoing !== bOngoing) return aOngoing ? -1 : 1;
-
-    const byTime = (a.time ?? "").localeCompare(b.time ?? "");
-    if (byTime !== 0) return byTime;
-    return order.indexOf(a.type) - order.indexOf(b.type);
-  });
-
-  const byProp = new Map<
-    string,
-    { propertyId: string; propertyName: string; activities: Activity[] }
-  >();
-  for (const a of sorted) {
-    const name =
-      a.booking?.property?.name ??
-      a.task?.property_name ??
-      "";
-    const existing = byProp.get(a.property_id);
-    if (existing) {
-      existing.activities.push(a);
-    } else {
-      byProp.set(a.property_id, {
-        propertyId: a.property_id,
-        propertyName: name,
-        activities: [a],
-      });
-    }
-  }
-  return [...byProp.values()];
-}
-
-interface PropertyBlockProps {
-  propertyName: string;
-  activities: Activity[];
-  onBookingClick?: (bookingId: string) => void;
-  onTaskClick?: (taskId: string) => void;
-}
-
-function PropertyBlock({
-  propertyName,
-  activities,
-  onBookingClick,
-  onTaskClick,
-}: PropertyBlockProps) {
   return (
-    <Box className={classes.pblock}>
-      <Box className={classes.pblockHead}>
-        <Text component="span" className={classes.pblockHeadName}>
-          {propertyName}
-        </Text>
-      </Box>
-      <Box className={classes.pblockBody}>
-        {activities.map((activity) => (
-          <ActivityRow
-            key={activity.id}
-            activity={activity}
-            onBookingClick={onBookingClick}
-            onTaskClick={onTaskClick}
-          />
-        ))}
-      </Box>
-    </Box>
+    <div className={classes.root}>
+      <section className={classes.empty} aria-labelledby="agenda-empty-title">
+        <ol className={classes.emptyPreview} aria-hidden="true">
+          {ghosts.map((g, index) => (
+            <li
+              key={g.kind}
+              className={classes.emptyRow}
+              data-position={index === 0 ? "first" : index === ghosts.length - 1 ? "last" : "middle"}
+            >
+              <span className={classes.emptyTime}>{g.time}</span>
+              <span className={classes.nodeCol}>
+                <span className={classes.node} data-kind={g.kind}>
+                  <KindIcon kind={g.kind} />
+                </span>
+              </span>
+              <span className={classes.emptyLines}>
+                <span className={classes.emptyLine} data-size={g.title} />
+                <span className={classes.emptyLine} data-size={g.meta} data-tone="soft" />
+              </span>
+            </li>
+          ))}
+        </ol>
+        <div className={classes.emptyText}>
+          <h2 id="agenda-empty-title" className={classes.emptyTitle}>
+            {t("timeline.empty.title")}
+          </h2>
+          <p className={classes.emptySubtitle}>{t("timeline.empty.subtitle")}</p>
+          <div className={classes.emptyActions}>
+            <Link to="/bookings/new" className={classes.action} data-variant="primary">
+              <IconPlus size={16} stroke={2} />
+              {t("timeline.empty.createBooking")}
+            </Link>
+            <Link to="/calendar" className={classes.action}>
+              <IconCalendarMonth size={16} stroke={2} />
+              {t("timeline.empty.openCalendar")}
+            </Link>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }
 
 interface ActivityRowProps {
   activity: Activity;
-  onBookingClick?: (bookingId: string) => void;
-  onTaskClick?: (taskId: string) => void;
+  date: string;
+  isNext: boolean;
+  position: "single" | "first" | "middle" | "last";
+  color: string;
+  handlers: RowHandlers;
 }
 
-function ActivityRow({
-  activity,
-  onBookingClick,
-  onTaskClick,
-}: ActivityRowProps) {
-  const { t, i18n } = useTranslation();
-  const navigate = useNavigate();
-  const isTask =
-    activity.type === "cleaning" || activity.type === "maintenance";
+function isTaskKind(kind: ActivityKind): boolean {
+  return kind === "cleaning" || kind === "maintenance";
+}
 
-  const handleClick = () => {
-    if (isTask && activity.task) {
-      if (onTaskClick) onTaskClick(activity.task.id);
-      else navigate(`/tasks/${activity.task.id}`);
-    } else if (onBookingClick && activity.booking) {
-      onBookingClick(activity.booking.id);
-    }
+function ActivityRow({ activity, date, isNext, position, color, handlers }: ActivityRowProps) {
+  const { t, i18n } = useTranslation();
+  const isTask = isTaskKind(activity.type);
+
+  const openDetail = () => {
+    if (isTask && activity.task) handlers.onTaskClick?.(activity.task.id);
+    else if (activity.booking) handlers.onBookingClick?.(activity.booking.id);
   };
 
   return (
-    <Box
+    <li
       className={classes.row}
       data-kind={activity.type}
-      onClick={handleClick}
+      data-position={position}
+      onClick={openDetail}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          handleClick();
+          openDetail();
         }
       }}
     >
-      <TimeColumn activity={activity} lang={i18n.language} t={t} />
-      <Box className={classes.disc} data-kind={activity.type}>
-        <KindIcon kind={activity.type} />
-      </Box>
-      <Box className={classes.body}>
-        <RowTitle activity={activity} t={t} />
-        <RowMeta activity={activity} t={t} lang={i18n.language} />
+      <TimeColumn activity={activity} t={t} />
+      <div className={classes.nodeCol}>
+        <span className={classes.node} data-kind={activity.type} data-next={isNext || undefined}>
+          <KindIcon kind={activity.type} />
+        </span>
+      </div>
+      <div className={classes.content}>
+        <div className={classes.titleRow}>
+          <RowTitle activity={activity} t={t} />
+          <RowStatus activity={activity} t={t} />
+        </div>
+        <RowMeta activity={activity} t={t} lang={i18n.language} color={color} />
         {activity.type === "check_in" && activity.booking?.special_requests && (
-          <Box className={classes.special}>
-            {activity.booking.special_requests}
-          </Box>
+          <div className={classes.special}>{activity.booking.special_requests}</div>
         )}
         {isTask && activity.task?.notes && (
-          <Box className={classes.notes}>{activity.task.notes}</Box>
+          <div className={classes.notes}>{activity.task.notes}</div>
         )}
-      </Box>
-    </Box>
+      </div>
+      <RowActions activity={activity} date={date} handlers={handlers} t={t} />
+    </li>
+  );
+}
+
+function RowActions({
+  activity,
+  date,
+  handlers,
+  t,
+}: {
+  activity: Activity;
+  date: string;
+  handlers: RowHandlers;
+  t: TFn;
+}) {
+  const booking = activity.booking;
+  const task = activity.task;
+  const stop = (fn: () => void) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    fn();
+  };
+
+  const viewBooking = booking && handlers.onBookingClick && (
+    <button
+      type="button"
+      className={classes.action}
+      onClick={stop(() => handlers.onBookingClick?.(booking.id))}
+    >
+      {t("timeline.actions.viewBooking")}
+      <IconChevronRight size={14} stroke={2} />
+    </button>
+  );
+
+  const viewTask = task && handlers.onTaskClick && (
+    <button
+      type="button"
+      className={classes.action}
+      onClick={stop(() => handlers.onTaskClick?.(task.id))}
+    >
+      {t("timeline.actions.viewTask")}
+      <IconChevronRight size={14} stroke={2} />
+    </button>
+  );
+
+  let primary: React.ReactNode = null;
+  switch (activity.type) {
+    case "check_in":
+      if (booking && !isOwnerStay(booking.channel)) {
+        // TODO(agenda): wire "Enviar instrucciones" once the API exposes an
+        // endpoint to (re)send the check-in instructions to the guest.
+        primary = (
+          <button
+            type="button"
+            className={classes.action}
+            disabled
+            title={t("timeline.actions.comingSoon")}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {t("timeline.actions.sendInstructions")}
+          </button>
+        );
+      }
+      break;
+    case "check_out":
+      if (handlers.onAssignCleaning) {
+        primary = (
+          <button
+            type="button"
+            className={classes.action}
+            onClick={stop(() => handlers.onAssignCleaning?.(activity.property_id, date))}
+          >
+            {t("timeline.actions.assignCleaning")}
+          </button>
+        );
+      }
+      break;
+    case "cleaning":
+    case "maintenance":
+      // Reassignment lives in the task details panel (crew assignment section).
+      if (task && handlers.onTaskClick) {
+        primary = (
+          <button
+            type="button"
+            className={classes.action}
+            onClick={stop(() => handlers.onTaskClick?.(task.id))}
+          >
+            {t("timeline.actions.reassign")}
+          </button>
+        );
+      }
+      break;
+  }
+
+  const secondary = isTaskKind(activity.type) ? viewTask : viewBooking;
+  if (!primary && !secondary) return <div className={classes.actions} />;
+
+  return (
+    <div className={classes.actions}>
+      {primary}
+      {secondary}
+    </div>
   );
 }
 
 function KindIcon({ kind }: { kind: ActivityKind }) {
   const size = 18;
-  const stroke = 2.25;
+  const stroke = 2;
   switch (kind) {
     case "check_in":
       return <IconLogin size={size} stroke={stroke} />;
@@ -268,39 +366,30 @@ function KindIcon({ kind }: { kind: ActivityKind }) {
   }
 }
 
-function TimeColumn({
-  activity,
-  lang,
-  t,
-}: {
-  activity: Activity;
-  lang: string;
-  t: ReturnType<typeof useTranslation>["t"];
-}) {
+function TimeColumn({ activity, t }: { activity: Activity; t: TFn }) {
   if (activity.type === "current_guest") {
     const sub = computeDayOfStay(activity, t);
     return (
-      <Box className={classes.time}>
+      <div className={classes.time}>
         <span className={`${classes.timeMain} ${classes.timeMainQuiet}`}>
           {t("timeline.now")}
         </span>
         {sub && <span className={classes.timeSub}>{sub}</span>}
-      </Box>
+      </div>
     );
   }
 
-  if (activity.type === "cleaning" || activity.type === "maintenance") {
+  if (isTaskKind(activity.type)) {
     return (
-      <Box className={classes.time}>
+      <div className={classes.time}>
         <span className={classes.timeMain}>{activity.time ?? "—"}</span>
         {activity.end_time && (
-          <span className={classes.timeSub}>– {activity.end_time}</span>
+          <span className={classes.timeEnd}>– {activity.end_time}</span>
         )}
-      </Box>
+      </div>
     );
   }
 
-  // check_in / check_out / booking
   const subKey =
     activity.type === "check_in"
       ? "timeline.checkIn"
@@ -308,17 +397,14 @@ function TimeColumn({
         ? "timeline.checkOut"
         : null;
   return (
-    <Box className={classes.time}>
+    <div className={classes.time}>
       <span className={classes.timeMain}>{activity.time ?? "—"}</span>
       {subKey && <span className={classes.timeSub}>{t(subKey)}</span>}
-    </Box>
+    </div>
   );
 }
 
-function computeDayOfStay(
-  activity: Activity,
-  t: ReturnType<typeof useTranslation>["t"],
-): string | null {
+function computeDayOfStay(activity: Activity, t: TFn): string | null {
   const b = activity.booking;
   if (!b) return null;
   const fromDate = parseIsoDate(b.from);
@@ -342,65 +428,82 @@ function parseIsoDate(iso: string | null | undefined): Date | null {
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
 }
 
-function RowTitle({
-  activity,
-  t,
-}: {
-  activity: Activity;
-  t: ReturnType<typeof useTranslation>["t"];
-}) {
-  if (activity.type === "cleaning" || activity.type === "maintenance") {
+function RowTitle({ activity, t }: { activity: Activity; t: TFn }) {
+  if (isTaskKind(activity.type)) {
     return (
       <span className={classes.title}>
-        {t(
-          activity.type === "cleaning"
-            ? "timeline.cleaning"
-            : "timeline.maintenance",
-        )}
+        {t(activity.type === "cleaning" ? "timeline.cleaning" : "timeline.maintenance")}
       </span>
     );
   }
-
   const b = activity.booking;
   const guestName = `${b?.guest_first_name ?? ""} ${b?.guest_last_name ?? ""}`.trim();
   return <span className={classes.title}>{guestName || "—"}</span>;
+}
+
+function RowStatus({ activity, t }: { activity: Activity; t: TFn }) {
+  if (activity.type !== "check_in" && activity.type !== "current_guest") return null;
+  const b = activity.booking;
+  // Owner stays have no guest check-in to complete.
+  if (!b || isOwnerStay(b.channel)) return null;
+  const completed = !!b.checkin_completed_at;
+  return (
+    <span className={classes.statusPill} data-state={completed ? "completed" : "pending"}>
+      {completed ? <IconCheck size={13} stroke={2.5} /> : <IconClock size={13} stroke={2} />}
+      {t(completed ? "timeline.checkinCompleted" : "timeline.checkinPending")}
+    </span>
+  );
+}
+
+function propertyNameOf(activity: Activity): string {
+  return activity.booking?.property?.name ?? activity.task?.property_name ?? "";
 }
 
 function RowMeta({
   activity,
   t,
   lang,
+  color,
 }: {
   activity: Activity;
-  t: ReturnType<typeof useTranslation>["t"];
+  t: TFn;
   lang: string;
+  color: string;
 }) {
-  if (activity.type === "cleaning" || activity.type === "maintenance") {
-    const assignee = activity.task?.assigned_to_name;
-    return (
-      <Box className={classes.meta}>
-        <span className={classes.mk}>
-          <IconUser size={12} />
-          <span className={classes.mkVal}>
-            {assignee ?? t("timeline.unassigned")}
-          </span>
-        </span>
-      </Box>
+  const items: React.ReactNode[] = [];
+  const propertyName = propertyNameOf(activity);
+  if (propertyName) {
+    items.push(
+      <span key="property" className={classes.propertyChip}>
+        <span className={classes.propertyDot} style={{ background: color }} />
+        {propertyName}
+      </span>,
     );
   }
 
+  if (isTaskKind(activity.type)) {
+    items.push(
+      <span key="assignee" className={classes.mk}>
+        <IconUser size={14} />
+        <span className={classes.mkVal}>
+          {activity.task?.assigned_to_name ?? t("timeline.unassigned")}
+        </span>
+      </span>,
+    );
+    return <div className={classes.meta}>{items}</div>;
+  }
+
   const b = activity.booking;
-  if (!b) return null;
+  if (!b) return items.length ? <div className={classes.meta}>{items}</div> : null;
+
+  const guestParts: React.ReactNode[] = [];
   const adults = b.adults_count ?? 0;
   const children = b.children_count ?? 0;
   const infants = b.infants_count ?? 0;
-  const items: React.ReactNode[] = [];
-
-  const guestParts: React.ReactNode[] = [];
   if (adults > 0) {
     guestParts.push(
       <span key="a" className={classes.guestCount} title={t("timeline.adults", { count: adults })}>
-        <IconUser size={12} />
+        <IconUser size={14} />
         {adults}
       </span>,
     );
@@ -408,7 +511,7 @@ function RowMeta({
   if (children > 0) {
     guestParts.push(
       <span key="c" className={classes.guestCount} title={t("timeline.children", { count: children })}>
-        <IconMoodKid size={12} />
+        <IconMoodKid size={14} />
         {children}
       </span>,
     );
@@ -416,7 +519,7 @@ function RowMeta({
   if (infants > 0) {
     guestParts.push(
       <span key="i" className={classes.guestCount} title={t("timeline.babies", { count: infants })}>
-        <IconBabyCarriage size={12} />
+        <IconBabyCarriage size={14} />
         {infants}
       </span>,
     );
@@ -444,95 +547,43 @@ function RowMeta({
   }
 
   if (activity.type === "check_in" || activity.type === "current_guest") {
-    // Owner stays have no guest check-in to complete.
-    if (!isOwnerStay(b.channel)) {
-      items.push(<CheckinStatus key="checkin-status" booking={b} t={t} />);
-    }
     const sesState = computeSesState(b);
-    if (sesState) {
-      items.push(<SesStatus key="ses-status" state={sesState} t={t} />);
-    }
+    if (sesState) items.push(<SesStatus key="ses-status" state={sesState} t={t} />);
   }
 
-  return <Box className={classes.meta}>{withSeparators(items)}</Box>;
+  return <div className={classes.meta}>{items}</div>;
 }
 
-function withSeparators(nodes: React.ReactNode[]): React.ReactNode[] {
-  const out: React.ReactNode[] = [];
-  nodes.forEach((n, i) => {
-    if (i > 0) out.push(<span key={`sep-${i}`} className={classes.mkSep} />);
-    out.push(n);
-  });
-  return out;
-}
+const CHANNEL_LABEL_KEYS: Record<string, string> = {
+  airbnb: "timeline.channelAirbnb",
+  booking: "timeline.channelBooking",
+  direct: "timeline.channelDirect",
+  vrbo: "timeline.channelVrbo",
+  google: "timeline.channelGoogle",
+  owner: "timeline.channelOwner",
+};
 
-function ChannelChip({
-  channel,
-  t,
-}: {
-  channel: string;
-  t: ReturnType<typeof useTranslation>["t"];
-}) {
+function ChannelChip({ channel, t }: { channel: string; t: TFn }) {
   const brand = channel.toLowerCase();
-  const knownBrands = ["airbnb", "booking", "direct", "vrbo", "google", "owner"];
-  const brandKey = knownBrands.includes(brand) ? brand : "other";
-  const labelKey =
-    brand === "airbnb"
-      ? "timeline.channelAirbnb"
-      : brand === "booking"
-        ? "timeline.channelBooking"
-        : brand === "direct"
-          ? "timeline.channelDirect"
-          : brand === "vrbo"
-            ? "timeline.channelVrbo"
-            : brand === "google"
-              ? "timeline.channelGoogle"
-              : brand === "owner"
-                ? "timeline.channelOwner"
-                : null;
+  const labelKey = CHANNEL_LABEL_KEYS[brand];
+  const brandKey = labelKey ? brand : "other";
   return (
     <span className={classes.channel}>
-      <span className={classes.channelDot} data-brand={brandKey} />
+      {brand === "airbnb" ? (
+        <IconBrandAirbnb size={18} stroke={2} className={classes.channelLogo} aria-hidden="true" />
+      ) : (
+        <span className={classes.channelDot} data-brand={brandKey} />
+      )}
       {labelKey ? t(labelKey) : channel}
     </span>
   );
 }
 
-function CheckinStatus({
-  booking,
-  t,
-}: {
-  booking: Booking;
-  t: ReturnType<typeof useTranslation>["t"];
-}) {
-  const completed = !!booking.checkin_completed_at;
-  return (
-    <span className={classes.mk}>
-      <span
-        className={classes.statusDot}
-        data-state={completed ? "completed" : "pending"}
-      />
-      <span className={classes.mkVal}>
-        {t(
-          completed ? "timeline.checkinCompleted" : "timeline.checkinPending",
-        )}
-      </span>
-    </span>
-  );
-}
-
-function SesStatus({
-  state,
-  t,
-}: {
-  state: SesState;
-  t: ReturnType<typeof useTranslation>["t"];
-}) {
-  const labelKey = SES_STATE_LABEL_KEY[state];
+function SesStatus({ state, t }: { state: SesState; t: TFn }) {
   return (
     <span className={classes.mk}>
       <span className={classes.statusDot} data-state={state} />
-      <span className={classes.mkVal}>{t(labelKey)}</span>
+      <span className={classes.mkVal}>{t(SES_STATE_LABEL_KEY[state])}</span>
     </span>
   );
 }
@@ -542,3 +593,4 @@ function formatShortDate(iso: string | null | undefined, lang: string): string {
   if (!d) return "—";
   return d.toLocaleDateString(lang, { day: "numeric", month: "short" });
 }
+

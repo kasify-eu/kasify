@@ -1,37 +1,90 @@
-import { ApiClient, createApiConfig, handleApiError } from "~/lib/api-client";
+import { ApiClient, ApiClientError, createApiConfig, handleApiError } from "~/lib/api-client";
 import { useLoaderData, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import {
-  ActionIcon,
-  Box,
-  CloseButton,
-  Container,
-  FileButton,
-  Group,
-  Image,
-  Input,
-  Loader,
-  NumberInput,
-  Overlay,
-  SegmentedControl,
-  Stack,
-  Text,
-  TextInput,
-} from "@mantine/core";
+import { Box, CloseButton, Container, FileButton, Loader, Switch, TextInput } from "@mantine/core";
 import { TimePicker } from "@mantine/dates";
 import { useForm } from "@mantine/form";
-import { IconCheck, IconPhoto, IconTrash, IconUpload } from "@tabler/icons-react";
+import {
+  IconBrandAirbnb,
+  IconBrandBooking,
+  IconCalendarShare,
+  IconCheck,
+  IconClock,
+  IconHome,
+  IconId,
+  IconMapPin,
+  IconPhoto,
+  IconSparkles,
+  IconTrash,
+  IconUpload,
+} from "@tabler/icons-react";
 import type { Route } from "./+types/property-settings";
 import { ContentHeader } from "~/components/content-header";
 import { ErrorMessage } from "~/components/error-message";
 import { useRef, useState } from "react";
-import { MainButton } from "~/components/main-button/main-button";
-import { SecondaryButton } from "~/components/secondary-button/secondary-button";
 import { showErrorToast, showSuccessToast } from "~/lib/toast";
 import { isValidSpanishTaxId } from "~/lib/spanish-tax-id";
 import { CleanerSelect } from "~/components/cleaner-select";
 import { GeoLocationSelect } from "~/components/geo-location-select";
 import { SPAIN_ALPHA3 } from "~/types/geo";
+import {
+  ChannelConnectCard,
+  FieldRow,
+  FormCard,
+  FormSection,
+  StepperField,
+  StickyFormActions,
+} from "~/components/form-kit";
+import classes from "./property-settings.module.css";
+
+const isValidUrl = (value: string) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+};
+
+/** API error codes that belong to a specific field, shown inline under it. */
+const FIELD_FOR_ERROR_CODE: Record<string, "provinceId" | "cityId" | "defaultCleanerId"> = {
+  "property.province_required": "provinceId",
+  "property.city_required": "cityId",
+  "property.city_province_mismatch": "cityId",
+  "property.unknown_city": "cityId",
+  "property.default_cleaner_not_in_property": "defaultCleanerId",
+};
+
+const FIELD_IDS = {
+  name: "property-settings-name",
+  roomsCount: "property-settings-rooms",
+  address: "property-settings-address",
+  zipCode: "property-settings-zip",
+  provinceId: "property-settings-province",
+  cityId: "property-settings-city",
+  cityText: "property-settings-city",
+  arrendadorNif: "property-settings-nif",
+  defaultCleanerId: "property-settings-cleaner",
+  airbnbIcalUrl: "property-settings-airbnb",
+  bookingIcalUrl: "property-settings-booking",
+} as const;
+
+type FieldKey = keyof typeof FIELD_IDS;
+
+// Visual order of the fields; the first one with an error gets focus.
+const FIELD_ORDER: FieldKey[] = [
+  "name",
+  "roomsCount",
+  "address",
+  "zipCode",
+  "provinceId",
+  "cityId",
+  "cityText",
+  "arrendadorNif",
+  "defaultCleanerId",
+  "airbnbIcalUrl",
+  "bookingIcalUrl",
+];
 
 function toTimeInputValue(value: string | undefined | null): string {
   if (!value) return "";
@@ -139,28 +192,20 @@ export default function PropertySettings() {
         Number.isInteger(value) && value >= 1
           ? null
           : t("propertySettings.validateRooms"),
-      airbnbIcalUrl: (value) => {
-        if (!value) return null;
-        try {
-          new URL(value);
-          return null;
-        } catch {
-          return t("propertySettings.validateUrl");
-        }
-      },
-      bookingIcalUrl: (value) => {
-        if (!value) return null;
-        try {
-          new URL(value);
-          return null;
-        } catch {
-          return t("propertySettings.validateUrl");
-        }
-      },
+      airbnbIcalUrl: (value) =>
+        !value || isValidUrl(value) ? null : t("propertySettings.validateUrl"),
+      bookingIcalUrl: (value) =>
+        !value || isValidUrl(value) ? null : t("propertySettings.validateUrl"),
     },
   });
 
-  const isSpain = form.values.countryCode === SPAIN_ALPHA3;
+  const focusField = (field: FieldKey) => {
+    const el = document.getElementById(FIELD_IDS[field]);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    // Focus on the next paint so the smooth scroll has a chance to start.
+    requestAnimationFrame(() => el.focus({ preventScroll: true }));
+  };
 
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -267,17 +312,54 @@ export default function PropertySettings() {
       await apiClient.updateProperty(property.id, payload);
       showSuccessToast(t("propertySettings.saveSuccess"), "✓");
       navigate(`/properties/${property.id}`);
-    } catch (err: any) {
-      console.error("Error saving property:", err);
-      setError(t("propertySettings.saveError"));
+    } catch (err) {
+      // Translate the stable error code; never show the backend's English message.
+      const code = err instanceof ApiClientError ? err.code : null;
+      const key = code ? `propertySettings.error.${code}` : null;
+      const translated = key && t(key) !== key ? t(key) : null;
+      const field = code ? FIELD_FOR_ERROR_CODE[code] : undefined;
+      if (field && translated) {
+        form.setFieldError(field, translated);
+        focusField(field);
+      } else {
+        setError(translated ?? t("propertySettings.saveError"));
+      }
     } finally {
       setIsSaving(false);
     }
   };
 
+  const handleSubmitError = (errs: Record<string, unknown>) => {
+    const first = FIELD_ORDER.find((f) => Boolean(errs[f]));
+    if (first) focusField(first);
+  };
+
   const handleCancel = () => {
     navigate(`/properties/${property.id}`);
   };
+
+  const savedAirbnb = airbnbCalendar?.url ?? "";
+  const savedBooking = bookingCalendar?.url ?? "";
+  const linkState = (value: string, saved: string) => {
+    if (!value || !isValidUrl(value)) return { valid: false, label: undefined };
+    return {
+      valid: true,
+      label: saved && value === saved ? t("propertySettings.linkConnected") : t("propertySettings.linkReady"),
+    };
+  };
+  const airbnbState = linkState(form.values.airbnbIcalUrl, savedAirbnb);
+  const bookingState = linkState(form.values.bookingIcalUrl, savedBooking);
+
+  const clearableUrl = (field: "airbnbIcalUrl" | "bookingIcalUrl") =>
+    form.values[field] ? (
+      <CloseButton
+        size="sm"
+        onClick={() => form.setFieldValue(field, "")}
+        aria-label={t("propertySettings.clearUrl")}
+      />
+    ) : null;
+
+  const coverBusy = isUploadingCover || isDeletingCover;
 
   return (
     <Container fluid={true}>
@@ -288,343 +370,328 @@ export default function PropertySettings() {
 
       {error && <ErrorMessage message={error} />}
 
-      <Box
-        component="form"
-        onSubmit={form.onSubmit(handleSave)}
-        style={{
-          backgroundColor: "white",
-          borderRadius: 16,
-          padding: 32,
-          maxWidth: 600,
-        }}
-      >
-        <Stack gap="lg">
-          <Box>
-            <Text fw={600} size="lg" mb={4}>
-              {t("propertySettings.sectionCoverImage")}
-            </Text>
-            <Text size="sm" c="dimmed" mb="md">
-              {t("propertySettings.coverImageDescription")}
-            </Text>
-
-            {coverImageUrl ? (
-              <Box
-                pos="relative"
-                style={{ borderRadius: 12, overflow: "hidden", maxWidth: 400 }}
-              >
-                <Image
-                  src={coverImageUrl}
-                  alt={property.name}
-                  h={200}
-                  fit="cover"
-                  radius="md"
-                />
-                <Group
-                  pos="absolute"
-                  bottom={8}
-                  right={8}
-                  gap={4}
+      <FormCard onSubmit={form.onSubmit(handleSave, handleSubmitError)}>
+        <FormSection
+          icon={IconPhoto}
+          title={t("propertySettings.sectionCoverImage")}
+          description={t("propertySettings.coverImageDescription")}
+        >
+          {coverImageUrl ? (
+            <div className={classes.cover}>
+              <img src={coverImageUrl} alt={property.name} className={classes.coverImage} />
+              <div className={classes.coverActions}>
+                <FileButton
+                  resetRef={resetFileRef}
+                  onChange={handleCoverUpload}
+                  accept={ACCEPTED_IMAGE_TYPES.join(",")}
                 >
-                  <FileButton
-                    resetRef={resetFileRef}
-                    onChange={handleCoverUpload}
-                    accept={ACCEPTED_IMAGE_TYPES.join(",")}
-                  >
-                    {(props) => (
-                      <ActionIcon
-                        {...props}
-                        variant="filled"
-                        color="dark"
-                        size="lg"
-                        radius="xl"
-                        loading={isUploadingCover}
-                        disabled={isDeletingCover}
-                      >
-                        <IconUpload size={16} />
-                      </ActionIcon>
-                    )}
-                  </FileButton>
-                  <ActionIcon
-                    variant="filled"
-                    color="red"
-                    size="lg"
-                    radius="xl"
-                    loading={isDeletingCover}
-                    disabled={isUploadingCover}
-                    onClick={handleCoverRemove}
-                  >
-                    <IconTrash size={16} />
-                  </ActionIcon>
-                </Group>
-                {isUploadingCover && (
-                  <Overlay color="#000" backgroundOpacity={0.4} radius="md">
-                    <Group justify="center" align="center" h="100%">
-                      <Loader color="white" size="sm" />
-                      <Text c="white" size="sm" fw={500}>
-                        {t("propertySettings.coverImageUploading")}
-                      </Text>
-                    </Group>
-                  </Overlay>
-                )}
-              </Box>
-            ) : (
-              <FileButton
-                resetRef={resetFileRef}
-                onChange={handleCoverUpload}
-                accept={ACCEPTED_IMAGE_TYPES.join(",")}
-              >
-                {(props) => (
-                  <Box
-                    {...props}
-                    component="button"
-                    type="button"
-                    style={{
-                      border: "2px dashed var(--mantine-color-gray-3)",
-                      borderRadius: 12,
-                      padding: 32,
-                      maxWidth: 400,
-                      cursor: "pointer",
-                      background: "transparent",
-                      width: "100%",
-                    }}
-                  >
-                    <Stack align="center" gap="xs">
-                      {isUploadingCover ? (
-                        <Loader size="sm" />
-                      ) : (
-                        <IconPhoto
-                          size={32}
-                          color="var(--mantine-color-gray-5)"
-                        />
-                      )}
-                      <Text size="sm" fw={500} c="dimmed">
-                        {isUploadingCover
-                          ? t("propertySettings.coverImageUploading")
-                          : t("propertySettings.coverImageUpload")}
-                      </Text>
-                      <Text size="xs" c="dimmed">
-                        {t("propertySettings.coverImageHint")}
-                      </Text>
-                    </Stack>
-                  </Box>
-                )}
-              </FileButton>
-            )}
-          </Box>
+                  {(props) => (
+                    <button {...props} type="button" className={classes.coverButton} disabled={coverBusy}>
+                      <IconUpload size={15} stroke={2} />
+                      {t("propertySettings.coverImageChange")}
+                    </button>
+                  )}
+                </FileButton>
+                <button
+                  type="button"
+                  className={classes.coverButton}
+                  data-tone="danger"
+                  onClick={handleCoverRemove}
+                  disabled={coverBusy}
+                >
+                  {isDeletingCover ? <Loader size={14} /> : <IconTrash size={15} stroke={2} />}
+                  {t("propertySettings.coverImageRemove")}
+                </button>
+              </div>
+              {isUploadingCover && (
+                <div className={classes.coverOverlay}>
+                  <Loader color="white" size="sm" />
+                  {t("propertySettings.coverImageUploading")}
+                </div>
+              )}
+            </div>
+          ) : (
+            <FileButton
+              resetRef={resetFileRef}
+              onChange={handleCoverUpload}
+              accept={ACCEPTED_IMAGE_TYPES.join(",")}
+            >
+              {(props) => (
+                <button {...props} type="button" className={classes.dropzone} disabled={coverBusy}>
+                  <span className={classes.dropzoneIcon}>
+                    {isUploadingCover ? <Loader size="sm" /> : <IconUpload size={20} stroke={1.75} />}
+                  </span>
+                  <span className={classes.dropzoneTitle}>
+                    {isUploadingCover
+                      ? t("propertySettings.coverImageUploading")
+                      : t("propertySettings.coverImageUpload")}
+                  </span>
+                  <span className={classes.dropzoneHint}>{t("propertySettings.coverImageHint")}</span>
+                </button>
+              )}
+            </FileButton>
+          )}
+        </FormSection>
 
-          <Text fw={600} size="lg">
-            {t("propertySettings.sectionDetails")}
-          </Text>
-
+        <FormSection
+          icon={IconHome}
+          title={t("propertySettings.sectionDetails")}
+          description={t("propertySettings.sectionDetailsDescription")}
+        >
           <TextInput
+            id={FIELD_IDS.name}
             label={t("propertySettings.fieldName")}
             placeholder={t("propertySettings.fieldNamePlaceholder")}
             required
+            autoComplete="off"
             {...form.getInputProps("name")}
           />
 
+          <FieldRow>
+            <StepperField
+              id={FIELD_IDS.roomsCount}
+              label={t("propertySettings.fieldRooms")}
+              min={1}
+              max={50}
+              value={form.values.roomsCount}
+              onChange={(value) => form.setFieldValue("roomsCount", value)}
+              error={form.errors.roomsCount}
+              decreaseLabel={t("propertiesNew.roomsDecrease")}
+              increaseLabel={t("propertiesNew.roomsIncrease")}
+            />
+            <Switch
+              label={t("propertySettings.fieldHasInternet")}
+              description={t("propertiesNew.fieldHasInternetDescription")}
+              checked={form.values.hasInternet}
+              onChange={(e) => form.setFieldValue("hasInternet", e.currentTarget.checked)}
+              size="md"
+              color="var(--kasify-accent, #4F46E5)"
+              styles={{
+                label: { fontSize: 13, fontWeight: 500, color: "var(--kasify-ink-2, #334155)", paddingBottom: 0 },
+                description: { fontSize: 12.5, marginBottom: 0 },
+              }}
+            />
+          </FieldRow>
+        </FormSection>
+
+        <FormSection
+          icon={IconMapPin}
+          title={t("propertySettings.sectionLocation")}
+          description={t("propertySettings.sectionLocationDescription")}
+        >
           <TextInput
+            id={FIELD_IDS.address}
             label={t("propertySettings.fieldAddress")}
             placeholder={t("propertySettings.fieldAddressPlaceholder")}
+            autoComplete="street-address"
             {...form.getInputProps("address")}
           />
 
-          <GeoLocationSelect
-            countryCode={form.values.countryCode}
-            provinceId={form.values.provinceId || null}
-            cityId={form.values.cityId || null}
-            cityText={form.values.cityText}
-            onChangeCountry={(code) => {
-              form.setFieldValue("countryCode", code);
-              form.setFieldValue("provinceId", "");
-              form.setFieldValue("cityId", "");
-              form.setFieldValue("cityText", "");
-            }}
-            onChangeProvince={(id) => {
-              form.setFieldValue("provinceId", id ?? "");
-              form.setFieldValue("cityId", "");
-            }}
-            onChangeCity={(id) => form.setFieldValue("cityId", id ?? "")}
-            onChangeCityText={(text) => form.setFieldValue("cityText", text)}
-            disableCountry
-            errors={{
-              province: form.errors.provinceId as string | undefined,
-              city:
-                (form.errors.cityId as string | undefined) ??
-                (form.errors.cityText as string | undefined),
-            }}
-            labels={{
-              country: t("propertySettings.fieldCountry"),
-              countryPlaceholder: t("propertySettings.fieldCountryPlaceholder"),
-              province: t("propertySettings.fieldProvince"),
-              provincePlaceholder: t("propertySettings.fieldProvincePlaceholder"),
-              city: t("propertySettings.fieldCity"),
-              cityPlaceholder: t("propertySettings.fieldCityPlaceholder"),
-            }}
-          />
-
-          <TextInput
-            label={t("propertySettings.fieldPostalCode")}
-            placeholder={t("propertySettings.fieldPostalCodePlaceholder")}
-            {...form.getInputProps("zipCode")}
-          />
-
-          <TextInput
-            label={t("propertySettings.fieldArrendadorNif")}
-            description={t("propertySettings.fieldArrendadorNifDescription")}
-            placeholder={t("propertySettings.fieldArrendadorNifPlaceholder")}
-            maxLength={12}
-            {...form.getInputProps("arrendadorNif")}
-          />
-
-          <Group grow align="flex-start">
-            <NumberInput
-              label={t("propertySettings.fieldRooms")}
-              min={1}
-              allowDecimal={false}
-              {...form.getInputProps("roomsCount")}
+          <FieldRow columns="zip">
+            <TextInput
+              id={FIELD_IDS.zipCode}
+              label={t("propertySettings.fieldPostalCode")}
+              placeholder={t("propertySettings.fieldPostalCodePlaceholder")}
+              inputMode="numeric"
+              autoComplete="postal-code"
+              maxLength={10}
+              {...form.getInputProps("zipCode")}
             />
-
-            <Input.Wrapper
-              label={t("propertySettings.fieldHasInternet")}
-              styles={{
-                label: {
-                  fontSize: "0.75rem",
-                  fontWeight: 500,
-                  color: "#727272",
-                  margin: 0,
-                  paddingBottom: 0,
-                },
+            <GeoLocationSelect
+              countryCode={form.values.countryCode}
+              provinceId={form.values.provinceId || null}
+              cityId={form.values.cityId || null}
+              cityText={form.values.cityText}
+              onChangeCountry={(code) => {
+                form.setFieldValue("countryCode", code);
+                form.setFieldValue("provinceId", "");
+                form.setFieldValue("cityId", "");
+                form.setFieldValue("cityText", "");
               }}
-            >
-              <SegmentedControl
-                fullWidth
-                styles={{
-                  root: { height: 46 }, // match the 44px input height from the theme in root.tsx
-                  label: {
-                    height: "100%",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  },
-                }}
-                value={form.values.hasInternet ? "yes" : "no"}
-                onChange={(value) =>
-                  form.setFieldValue("hasInternet", value === "yes")
-                }
-                data={[
-                  { value: "yes", label: t("propertySettings.hasInternetYes") },
-                  { value: "no", label: t("propertySettings.hasInternetNo") },
-                ]}
-              />
-            </Input.Wrapper>
-          </Group>
-
-          <Box mt="md">
-            <Text fw={600} size="lg" mb="md">
-              {t("propertySettings.sectionAirbnb")}
-            </Text>
-
-            <TextInput
-              label={t("propertySettings.fieldAirbnbLabel")}
-              description={t("propertySettings.fieldAirbnbDescription")}
-              placeholder={t("propertySettings.fieldAirbnbPlaceholder")}
-              {...form.getInputProps("airbnbIcalUrl")}
-              styles={{ input: { paddingRight: 36 } }}
-              rightSectionPointerEvents="auto"
-              rightSection={
-                form.values.airbnbIcalUrl && (
-                  <CloseButton
-                    size="sm"
-                    onClick={() => form.setFieldValue("airbnbIcalUrl", "")}
-                    aria-label={t("propertySettings.clearUrl")}
-                  />
-                )
-              }
+              onChangeProvince={(id) => {
+                form.setFieldValue("provinceId", id ?? "");
+                form.setFieldValue("cityId", "");
+                form.clearFieldError("provinceId");
+              }}
+              onChangeCity={(id) => {
+                form.setFieldValue("cityId", id ?? "");
+                form.clearFieldError("cityId");
+              }}
+              onChangeCityText={(text) => form.setFieldValue("cityText", text)}
+              hideCountry
+              ids={{ province: FIELD_IDS.provinceId, city: FIELD_IDS.cityId }}
+              errors={{
+                province: form.errors.provinceId as string | undefined,
+                city:
+                  (form.errors.cityId as string | undefined) ??
+                  (form.errors.cityText as string | undefined),
+              }}
+              labels={{
+                country: t("propertySettings.fieldCountry"),
+                countryPlaceholder: t("propertySettings.fieldCountryPlaceholder"),
+                province: t("propertySettings.fieldProvince"),
+                provincePlaceholder: t("propertySettings.fieldProvincePlaceholder"),
+                city: t("propertySettings.fieldCity"),
+                cityPlaceholder: t("propertySettings.fieldCityPlaceholder"),
+              }}
             />
-            <Text size="xs" c="dimmed" mt="xs">
-              {t("propertySettings.fieldAirbnbSyncNotice")}
-            </Text>
-          </Box>
+          </FieldRow>
+        </FormSection>
 
-          <Box mt="md">
-            <Text fw={600} size="lg" mb="md">
-              {t("propertySettings.sectionBooking")}
-            </Text>
-
+        <FormSection
+          icon={IconId}
+          title={t("propertySettings.sectionRegistry")}
+          description={t("propertySettings.sectionRegistryDescription")}
+        >
+          <FieldRow>
             <TextInput
-              label={t("propertySettings.fieldBookingLabel")}
-              description={t("propertySettings.fieldBookingDescription")}
-              placeholder={t("propertySettings.fieldBookingPlaceholder")}
-              {...form.getInputProps("bookingIcalUrl")}
-              styles={{ input: { paddingRight: 36 } }}
-              rightSectionPointerEvents="auto"
-              rightSection={
-                form.values.bookingIcalUrl && (
-                  <CloseButton
-                    size="sm"
-                    onClick={() => form.setFieldValue("bookingIcalUrl", "")}
-                    aria-label={t("propertySettings.clearUrl")}
-                  />
-                )
-              }
+              id={FIELD_IDS.arrendadorNif}
+              label={t("propertySettings.fieldArrendadorNif")}
+              placeholder={t("propertySettings.fieldArrendadorNifPlaceholder")}
+              maxLength={12}
+              autoComplete="off"
+              styles={{ input: { textTransform: "uppercase" } }}
+              {...form.getInputProps("arrendadorNif")}
             />
-            <Text size="xs" c="dimmed" mt="xs">
-              {t("propertySettings.fieldBookingSyncNotice")}
-            </Text>
-          </Box>
+          </FieldRow>
+        </FormSection>
 
-          <Box mt="md">
-            <Text fw={600} size="lg" mb={4}>
-              {t("propertySettings.sectionStayTimes")}
-            </Text>
-            <Text size="sm" c="dimmed" mb="md">
-              {t("propertySettings.stayTimesDescription")}
-            </Text>
+        <FormSection
+          icon={IconClock}
+          title={t("propertySettings.sectionStayTimes")}
+          description={t("propertySettings.stayTimesDescription")}
+        >
+          <FieldRow>
+            <TimePicker
+              label={t("propertySettings.fieldCheckinTime")}
+              value={form.values.checkinTime}
+              onChange={(value) => form.setFieldValue("checkinTime", value)}
+              styles={{ input: { height: 44 } }}
+            />
+            <TimePicker
+              label={t("propertySettings.fieldCheckoutTime")}
+              value={form.values.checkoutTime}
+              onChange={(value) => form.setFieldValue("checkoutTime", value)}
+              styles={{ input: { height: 44 } }}
+            />
+          </FieldRow>
+        </FormSection>
 
-            <Group grow align="flex-start">
-              <TimePicker
-                label={t("propertySettings.fieldCheckinTime")}
-                value={form.values.checkinTime}
-                onChange={(value) => form.setFieldValue("checkinTime", value)}
-              />
-              <TimePicker
-                label={t("propertySettings.fieldCheckoutTime")}
-                value={form.values.checkoutTime}
-                onChange={(value) => form.setFieldValue("checkoutTime", value)}
-              />
-            </Group>
-          </Box>
-
-          <Box mt="md">
-            <Text fw={600} size="lg" mb="md">
-              {t("propertySettings.sectionCleaning")}
-            </Text>
-
+        <FormSection
+          icon={IconSparkles}
+          title={t("propertySettings.sectionCleaning")}
+          description={t("propertySettings.defaultCleanerDescription")}
+        >
+          <Box id={FIELD_IDS.defaultCleanerId} tabIndex={-1}>
             <CleanerSelect
               team={property.team ?? []}
               label={t("propertySettings.defaultCleaner")}
-              description={t("propertySettings.defaultCleanerDescription")}
               value={form.values.defaultCleanerId || null}
-              onChange={(value) =>
-                form.setFieldValue("defaultCleanerId", value ?? "")
-              }
+              onChange={(value) => {
+                form.setFieldValue("defaultCleanerId", value ?? "");
+                form.clearFieldError("defaultCleanerId");
+              }}
             />
+            {form.errors.defaultCleanerId && (
+              <p className="mt-1.5 text-[12.5px] text-red-600">{form.errors.defaultCleanerId}</p>
+            )}
           </Box>
+        </FormSection>
 
-          <Group justify="flex-end" mt="xl">
-            <SecondaryButton onClick={handleCancel}>{t("propertySettings.cancel")}</SecondaryButton>
-            <MainButton
-              type="submit"
-              loading={isSaving}
-              disabled={!form.isValid()}
-              leftSection={<IconCheck size={16} />}
-            >
-              {t("propertySettings.saveChanges")}
-            </MainButton>
-          </Group>
-        </Stack>
-      </Box>
+        <FormSection
+          icon={IconCalendarShare}
+          title={t("propertiesNew.sectionChannels")}
+          description={t("propertySettings.sectionChannelsDescription")}
+        >
+          <ChannelConnectCard
+            logo={<IconBrandAirbnb size={24} stroke={1.75} color="#FF385C" />}
+            name="Airbnb"
+            description={
+              savedAirbnb
+                ? t("propertySettings.channelConnectedDescription")
+                : t("propertiesNew.channelAirbnbDescription")
+            }
+            connectLabel={t("propertiesNew.connect")}
+            laterLabel={savedAirbnb ? undefined : t("propertySettings.notNow")}
+            helpLabel={t("propertiesNew.whereIsIcal")}
+            helpContent={
+              <ol>
+                <li>{t("propertiesNew.airbnbHelpStep1")}</li>
+                <li>{t("propertiesNew.airbnbHelpStep2")}</li>
+                <li>{t("propertiesNew.airbnbHelpStep3")}</li>
+              </ol>
+            }
+            valid={airbnbState.valid}
+            validLabel={airbnbState.label}
+            defaultOpened={!!savedAirbnb}
+            onLater={() => {
+              form.setFieldValue("airbnbIcalUrl", "");
+              form.clearFieldError("airbnbIcalUrl");
+            }}
+          >
+            <TextInput
+              id={FIELD_IDS.airbnbIcalUrl}
+              label={t("propertiesNew.fieldAirbnbLabel")}
+              placeholder={t("propertySettings.fieldAirbnbPlaceholder")}
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              {...form.getInputProps("airbnbIcalUrl")}
+              rightSectionPointerEvents="auto"
+              rightSection={clearableUrl("airbnbIcalUrl")}
+            />
+          </ChannelConnectCard>
+
+          <ChannelConnectCard
+            logo={<IconBrandBooking size={24} stroke={1.75} color="#003B95" />}
+            name="Booking.com"
+            description={
+              savedBooking
+                ? t("propertySettings.channelConnectedDescription")
+                : t("propertiesNew.channelBookingDescription")
+            }
+            connectLabel={t("propertiesNew.connect")}
+            laterLabel={savedBooking ? undefined : t("propertySettings.notNow")}
+            helpLabel={t("propertiesNew.whereIsIcal")}
+            helpContent={
+              <ol>
+                <li>{t("propertiesNew.bookingHelpStep1")}</li>
+                <li>{t("propertiesNew.bookingHelpStep2")}</li>
+                <li>{t("propertiesNew.bookingHelpStep3")}</li>
+              </ol>
+            }
+            valid={bookingState.valid}
+            validLabel={bookingState.label}
+            defaultOpened={!!savedBooking}
+            onLater={() => {
+              form.setFieldValue("bookingIcalUrl", "");
+              form.clearFieldError("bookingIcalUrl");
+            }}
+          >
+            <TextInput
+              id={FIELD_IDS.bookingIcalUrl}
+              label={t("propertiesNew.fieldBookingLabel")}
+              placeholder={t("propertySettings.fieldBookingPlaceholder")}
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              {...form.getInputProps("bookingIcalUrl")}
+              rightSectionPointerEvents="auto"
+              rightSection={clearableUrl("bookingIcalUrl")}
+            />
+          </ChannelConnectCard>
+        </FormSection>
+
+        <StickyFormActions
+          hint={form.isDirty() ? t("propertySettings.unsavedChanges") : undefined}
+          cancelLabel={t("propertySettings.cancel")}
+          onCancel={handleCancel}
+          submitLabel={t("propertySettings.saveChanges")}
+          submittingLabel={t("propertySettings.saving")}
+          submitting={isSaving}
+          submitIcon={<IconCheck size={18} stroke={2.25} />}
+        />
+      </FormCard>
     </Container>
   );
 }

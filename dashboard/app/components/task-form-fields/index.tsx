@@ -1,7 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { Box, Select, SimpleGrid, Textarea } from "@mantine/core";
+import { Box, Select, SimpleGrid, Stack, Textarea } from "@mantine/core";
 import { DateTimePicker } from "@mantine/dates";
 import { useTranslation } from "react-i18next";
+import dayjs from "dayjs";
+import "dayjs/locale/es";
+import {
+  IconBucketDroplet,
+  IconChecklist,
+  IconClock,
+  IconPlant,
+  IconSparkles,
+  IconTool,
+  IconUserCheck,
+} from "@tabler/icons-react";
+import { ChoiceGroup, FieldNote, FieldRow, FormSection } from "~/components/form-kit";
 import { ApiClient, createApiConfig } from "~/lib/api-client";
 import type { CrewMember } from "~/types/crew";
 
@@ -55,10 +67,40 @@ export function pickerToIso(value: string): string {
   return `${trimmed.replace(" ", "T")}.000Z`;
 }
 
+export type TaskFormField = "propertyId" | "taskType" | "assignedTo" | "from" | "to";
+
+/** DOM ids of the fields in the "sections" layout, for scroll-to-error. */
+export const TASK_FIELD_IDS: Record<TaskFormField, string> = {
+  propertyId: "task-form-property",
+  taskType: "task-form-type",
+  assignedTo: "task-form-assignee",
+  from: "task-form-from",
+  to: "task-form-to",
+};
+
+const PICKER_FORMAT = "YYYY-MM-DD HH:mm:ss";
+const QUICK_DURATIONS_HOURS = [1, 2, 3, 4];
+
+/** Minutes between two picker strings, or null when either is missing or invalid. */
+export function taskDurationMinutes(from: string | null, to: string | null): number | null {
+  if (!from || !to) return null;
+  const a = dayjs(from, PICKER_FORMAT);
+  const b = dayjs(to, PICKER_FORMAT);
+  if (!a.isValid() || !b.isValid()) return null;
+  return b.diff(a, "minute");
+}
+
 interface TaskFormFieldsProps {
   properties: PropertyOption[];
   values: TaskFormValues;
   onChange: (patch: Partial<TaskFormValues>) => void;
+  /**
+   * "plain" (default): a flat list of fields, used by the calendar's quick-create drawer.
+   * "sections": form-kit cards with pill choices and quick durations, used by /tasks/new.
+   */
+  variant?: "plain" | "sections";
+  /** Inline errors per field ("sections" layout). */
+  errors?: Partial<Record<TaskFormField, string>>;
 }
 
 /**
@@ -74,8 +116,10 @@ export function TaskFormFields({
   properties,
   values,
   onChange,
+  variant = "plain",
+  errors = {},
 }: TaskFormFieldsProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [crew, setCrew] = useState<CrewMember[]>([]);
   const [defaultCleanerId, setDefaultCleanerId] = useState<string | null>(null);
   const [crewLoading, setCrewLoading] = useState(false);
@@ -143,6 +187,168 @@ export function TaskFormFields({
     : crewLoading
       ? t("tasksNew.fieldAssigneeLoading")
       : t("tasksNew.fieldAssigneePlaceholder");
+
+  if (variant === "sections") {
+    const lang = i18n.language?.startsWith("es") ? "es" : "en";
+    const duration = taskDurationMinutes(values.from, values.to);
+    const typeOptions = [
+      { value: "cleaning", label: t("tasks.type.cleaning"), icon: <IconSparkles size={18} stroke={1.75} /> },
+      { value: "maintenance", label: t("tasks.type.maintenance"), icon: <IconTool size={18} stroke={1.75} /> },
+      { value: "pool", label: t("tasks.type.pool"), icon: <IconBucketDroplet size={18} stroke={1.75} /> },
+      { value: "gardening", label: t("tasks.type.gardening"), icon: <IconPlant size={18} stroke={1.75} /> },
+    ];
+    const durationValue =
+      duration !== null && duration % 60 === 0 && QUICK_DURATIONS_HOURS.includes(duration / 60)
+        ? String(duration / 60)
+        : "";
+    const pickerStyles = { input: { height: 44, minHeight: 44 } } as const;
+
+    return (
+      <>
+        <FormSection
+          icon={IconChecklist}
+          title={t("tasksNew.sectionWhat")}
+          description={t("tasksNew.sectionWhatDescription")}
+        >
+          <div id={TASK_FIELD_IDS.taskType} tabIndex={-1}>
+            <ChoiceGroup
+              label={t("tasksNew.fieldType")}
+              name="taskType"
+              value={taskType ?? ""}
+              onChange={(value) => onChange({ taskType: value })}
+              options={typeOptions}
+            />
+            {errors.taskType && <p className="mt-1.5 text-[12.5px] text-red-600">{errors.taskType}</p>}
+          </div>
+
+          <Select
+            id={TASK_FIELD_IDS.propertyId}
+            label={t("tasksNew.fieldProperty")}
+            placeholder={t("tasksNew.fieldPropertyPlaceholder")}
+            data={propertyOptions}
+            value={propertyId}
+            onChange={(value) => onChange({ propertyId: value, assignedTo: null })}
+            required
+            searchable
+            allowDeselect={false}
+            name="propertyId"
+            error={errors.propertyId}
+          />
+        </FormSection>
+
+        <FormSection
+          icon={IconClock}
+          title={t("tasksNew.sectionWhen")}
+          description={t("tasksNew.sectionWhenDescription")}
+        >
+          <Stack gap={10}>
+            <FieldRow>
+              <Box>
+                <DateTimePicker
+                  id={TASK_FIELD_IDS.from}
+                  label={t("tasksNew.fieldStartTime")}
+                  value={values.from}
+                  onChange={(value) => {
+                    // Keep the same duration when the start moves.
+                    if (value && duration !== null && duration > 0) {
+                      const end = dayjs(value, PICKER_FORMAT).add(duration, "minute").format(PICKER_FORMAT);
+                      onChange({ from: value, to: end });
+                    } else {
+                      onChange({ from: value });
+                    }
+                  }}
+                  valueFormat="D MMM YYYY · HH:mm"
+                  locale={lang}
+                  leftSection={<IconClock size={18} stroke={1.5} />}
+                  styles={pickerStyles}
+                  required
+                  error={errors.from}
+                />
+                <input type="hidden" name="from" value={values.from ?? ""} />
+              </Box>
+              <Box>
+                <DateTimePicker
+                  id={TASK_FIELD_IDS.to}
+                  label={t("tasksNew.fieldEndTime")}
+                  value={values.to}
+                  onChange={(value) => onChange({ to: value })}
+                  valueFormat="D MMM YYYY · HH:mm"
+                  locale={lang}
+                  leftSection={<IconClock size={18} stroke={1.5} />}
+                  styles={pickerStyles}
+                  minDate={values.from ? dayjs(values.from, PICKER_FORMAT).format("YYYY-MM-DD") : undefined}
+                  required
+                  error={errors.to}
+                />
+                <input type="hidden" name="to" value={values.to ?? ""} />
+              </Box>
+            </FieldRow>
+            {duration !== null && duration > 0 && (
+              <FieldNote>
+                <IconClock size={14} stroke={2} />
+                {duration % 60 === 0
+                  ? t("tasksNew.durationHours", { count: duration / 60 })
+                  : t("tasksNew.duration", {
+                      hours: Math.floor(duration / 60),
+                      minutes: duration % 60,
+                    })}
+              </FieldNote>
+            )}
+          </Stack>
+
+          <ChoiceGroup
+            label={t("tasksNew.fieldQuickDuration")}
+            value={durationValue}
+            onChange={(hours) => {
+              if (!values.from) return;
+              const end = dayjs(values.from, PICKER_FORMAT).add(Number(hours), "hour").format(PICKER_FORMAT);
+              onChange({ to: end });
+            }}
+            options={QUICK_DURATIONS_HOURS.map((h) => ({
+              value: String(h),
+              label: t("tasksNew.hours", { count: h }),
+            }))}
+            disabled={!values.from}
+          />
+        </FormSection>
+
+        <FormSection
+          icon={IconUserCheck}
+          title={t("tasksNew.sectionWho")}
+          description={
+            taskType === "cleaning"
+              ? t("tasksNew.sectionWhoCleaningDescription")
+              : t("tasksNew.sectionWhoDescription")
+          }
+        >
+          <Select
+            id={TASK_FIELD_IDS.assignedTo}
+            label={t("tasksNew.fieldAssignee")}
+            placeholder={assigneePlaceholder}
+            data={crewOptions}
+            value={assignedTo}
+            onChange={(value) => onChange({ assignedTo: value })}
+            required
+            searchable
+            name="assignedTo"
+            disabled={!propertyId || crewLoading}
+            nothingFoundMessage={t("tasksNew.fieldAssigneeEmpty")}
+            error={errors.assignedTo}
+          />
+
+          <Textarea
+            label={t("tasksNew.fieldNotes")}
+            placeholder={t("tasksNew.fieldNotesPlaceholder")}
+            name="notes"
+            value={values.notes}
+            onChange={(e) => onChange({ notes: e.currentTarget.value })}
+            minRows={3}
+            autosize
+          />
+        </FormSection>
+      </>
+    );
+  }
 
   return (
     <>

@@ -1,0 +1,121 @@
+/* Cover image field on the property settings page. */
+
+.cover {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--kasify-line-2, #F1F5F9);
+}
+
+.coverImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.coverActions {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 8px;
+}
+
+.coverButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  color: var(--kasify-ink-2, #334155);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 150ms, background 150ms;
+}
+
+.coverButton:hover:not(:disabled) {
+  background: #FFFFFF;
+  color: var(--kasify-accent-hover, #4338CA);
+}
+
+.coverButton[data-tone="danger"]:hover:not(:disabled) {
+  color: #DC2626;
+}
+
+.coverButton:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.coverOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(15, 23, 42, 0.45);
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dropzone {
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 16 / 7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1.5px dashed #CBD5E1;
+  border-radius: 14px;
+  background: var(--kasify-fill, #F8FAFC);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 150ms, background 150ms;
+}
+
+.dropzone:hover:not(:disabled) {
+  border-color: var(--kasify-accent, #4F46E5);
+  background: var(--kasify-accent-soft, #EEF2FF);
+}
+
+.dropzone:focus-visible {
+  outline: 2px solid var(--kasify-accent, #4F46E5);
+  outline-offset: 2px;
+}
+
+.dropzoneIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #FFFFFF;
+  color: var(--kasify-accent, #4F46E5);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  margin-bottom: 4px;
+}
+
+.dropzoneTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--kasify-accent-hover, #4338CA);
+}
+
+.dropzoneHint {
+  font-size: 12.5px;
+  color: var(--kasify-ink-3, #64748B);
+}
