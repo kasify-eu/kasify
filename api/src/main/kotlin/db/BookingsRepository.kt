@@ -293,7 +293,7 @@ WHERE apartamento_id = $1
                 .innerJoin(PropertiesTable, { BookingsTable.propertyId }, { PropertiesTable.id })
                 .selectAll()
                 .where(where)
-                .orderBy(CalendarEventsTable.from to SortOrder.ASC)
+                .orderBy(CalendarEventsTable.from to bookingsOrder(filters))
                 .paginate(
                     pageable = pageable,
                     map = Booking.Companion,
@@ -327,7 +327,7 @@ WHERE apartamento_id = $1
 
             query
                 .where(whereCondition)
-                .orderBy(CalendarEventsTable.from to SortOrder.ASC)
+                .orderBy(CalendarEventsTable.from to bookingsOrder(filters))
                 .paginate(
                     pageable = pageable,
                     map = Booking.Companion,
@@ -384,7 +384,7 @@ WHERE apartamento_id = $1
 
             query
                 .where(whereCondition)
-                .orderBy(CalendarEventsTable.from to SortOrder.ASC)
+                .orderBy(CalendarEventsTable.from to bookingsOrder(filters))
                 .paginate(
                     pageable = pageable,
                     map = Booking.Companion,
@@ -840,10 +840,21 @@ WHERE apartamento_id = $1
             filter.channel?.let { channel ->
                 condition = condition and (BookingsTable.channel eq channel)
             }
+
+            filter.status?.let { status ->
+                condition = condition and (BookingsTable.status eq status)
+            }
+
+            filter.checkoutBefore?.let { day ->
+                condition = condition and (CalendarEventsTable.to.date() less day)
+            }
         }
 
         return condition
     }
+
+    /** Check-in order of a bookings list: oldest first unless the filters ask for newest first. */
+    private fun bookingsOrder(filters: BookingsFilters?): SortOrder = if (filters?.sortDescending == true) SortOrder.DESC else SortOrder.ASC
 
     private suspend fun channelIdExists(channelId: String): Boolean =
         dbQuery {

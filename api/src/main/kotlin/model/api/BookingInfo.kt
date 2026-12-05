@@ -1,6 +1,7 @@
 package eu.kasify.model.api
 
 import eu.kasify.db.model.BookingChannel
+import eu.kasify.db.model.BookingStatus
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
@@ -23,4 +24,6 @@ class BookingInfo(
     val infantsCount: Int? = null,
     @VisibleTo(Visibility.MANAGER)
     val channel: BookingChannel,
+    /** Cancelled bookings stay on the calendar, shown as cancelled. */
+    val status: BookingStatus? = null,
 )

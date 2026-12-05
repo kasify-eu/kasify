@@ -163,13 +163,14 @@ fun Application.configureBookingsRouting() {
                 parameters {
                     query("page") { description = "Zero-based page index (default 0)" }
                     query("size") { description = "Page size (max 100)" }
-                    query("from") { description = "Filter bookings starting on or after this date (ISO-8601)" }
-                    query("to") { description = "Filter bookings ending on or before this date (ISO-8601)" }
-                    query("propertyId") { description = "Restrict to a single property" }
+                    query("from") { description = "Only stays that end on or after this date (ISO-8601): stays overlapping [from, to]" }
+                    query("to") { description = "Only stays that start on or before this date (ISO-8601): stays overlapping [from, to]" }
+                    query("status") { description = "Only bookings with this status: `confirmed` or `cancelled`" }
+                    query("checkout_before") { description = "Only stays whose check-out date is before this date (ISO-8601, exclusive)" }
+                    query("property_id") { description = "Restrict to a single property" }
                     query("channel") { description = "Filter by booking channel" }
                     query("query") { description = "Free-text search across guest fields and notes" }
-                    query("sortBy") { description = "Sort field: `CHECKIN` or `CHECKOUT`" }
-                    query("sortDescending") { description = "Sort descending when true" }
+                    query("sort_descending") { description = "Newest check-in first when true (default: oldest first)" }
                 }
                 responses {
                     HttpStatusCode.OK {
@@ -215,12 +216,13 @@ fun Application.configureBookingsRouting() {
                     path("id") { description = "Property id" }
                     query("page") { description = "Zero-based page index (default 0)" }
                     query("size") { description = "Page size (max 100)" }
-                    query("from") { description = "Filter bookings starting on or after this date (ISO-8601)" }
-                    query("to") { description = "Filter bookings ending on or before this date (ISO-8601)" }
+                    query("from") { description = "Only stays that end on or after this date (ISO-8601): stays overlapping [from, to]" }
+                    query("to") { description = "Only stays that start on or before this date (ISO-8601): stays overlapping [from, to]" }
+                    query("status") { description = "Only bookings with this status: `confirmed` or `cancelled`" }
+                    query("checkout_before") { description = "Only stays whose check-out date is before this date (ISO-8601, exclusive)" }
                     query("channel") { description = "Filter by booking channel" }
                     query("query") { description = "Free-text search across guest fields and notes" }
-                    query("sortBy") { description = "Sort field: `CHECKIN` or `CHECKOUT`" }
-                    query("sortDescending") { description = "Sort descending when true" }
+                    query("sort_descending") { description = "Newest check-in first when true (default: oldest first)" }
                 }
                 responses {
                     HttpStatusCode.OK {
