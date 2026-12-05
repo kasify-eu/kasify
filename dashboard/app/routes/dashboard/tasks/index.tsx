@@ -222,8 +222,6 @@ function TaskRow({
         )}
       </div>
       <div className={classes.actions}>
-        {/* Reassignment lives in the task details panel (crew assignment section), as in the Agenda. */}
-        <RowAction onClick={onOpen}>{t("timeline.actions.reassign")}</RowAction>
         <RowAction onClick={onOpen}>
           {t("timeline.actions.viewTask")}
           <IconChevronRight size={14} stroke={2} />

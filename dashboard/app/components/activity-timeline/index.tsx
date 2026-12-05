@@ -38,14 +38,11 @@ interface ActivityTimelineProps {
   propertyIds: string[];
   onBookingClick?: (bookingId: string) => void;
   onTaskClick?: (taskId: string) => void;
-  /** "Asignar limpieza" on a check-out: open task creation for that property/day. */
-  onAssignCleaning?: (propertyId: string, date: string) => void;
 }
 
 interface RowHandlers {
   onBookingClick?: (bookingId: string) => void;
   onTaskClick?: (taskId: string) => void;
-  onAssignCleaning?: (propertyId: string, date: string) => void;
 }
 
 export function ActivityTimeline({
@@ -54,7 +51,6 @@ export function ActivityTimeline({
   propertyIds,
   onBookingClick,
   onTaskClick,
-  onAssignCleaning,
 }: ActivityTimelineProps) {
   const { t, i18n } = useTranslation();
 
@@ -66,7 +62,7 @@ export function ActivityTimeline({
   // The day that holds the next event gets the highlighted card. With no
   // upcoming event, no day is highlighted.
   const highlightedDate = next?.groupDate ?? null;
-  const handlers: RowHandlers = { onBookingClick, onTaskClick, onAssignCleaning };
+  const handlers: RowHandlers = { onBookingClick, onTaskClick };
 
   function dateOffsetLabel(offset: number): string {
     if (offset === 0) return t("timeline.today");
@@ -253,19 +249,17 @@ function ActivityRow({ activity, date, isNext, position, color, handlers }: Acti
           <div className={classes.notes}>{activity.task.notes}</div>
         )}
       </div>
-      <RowActions activity={activity} date={date} handlers={handlers} t={t} />
+      <RowActions activity={activity} handlers={handlers} t={t} />
     </li>
   );
 }
 
 function RowActions({
   activity,
-  date,
   handlers,
   t,
 }: {
   activity: Activity;
-  date: string;
   handlers: RowHandlers;
   t: TFn;
 }) {
@@ -298,47 +292,7 @@ function RowActions({
     </button>
   );
 
-  let primary: React.ReactNode = null;
-  switch (activity.type) {
-    case "check_out":
-      if (handlers.onAssignCleaning) {
-        primary = (
-          <button
-            type="button"
-            className={classes.action}
-            onClick={stop(() => handlers.onAssignCleaning?.(activity.property_id, date))}
-          >
-            {t("timeline.actions.assignCleaning")}
-          </button>
-        );
-      }
-      break;
-    case "cleaning":
-    case "maintenance":
-      // Reassignment lives in the task details panel (crew assignment section).
-      if (task && handlers.onTaskClick) {
-        primary = (
-          <button
-            type="button"
-            className={classes.action}
-            onClick={stop(() => handlers.onTaskClick?.(task.id))}
-          >
-            {t("timeline.actions.reassign")}
-          </button>
-        );
-      }
-      break;
-  }
-
-  const secondary = isTaskKind(activity.type) ? viewTask : viewBooking;
-  if (!primary && !secondary) return <div className={classes.actions} />;
-
-  return (
-    <div className={classes.actions}>
-      {primary}
-      {secondary}
-    </div>
-  );
+  return <div className={classes.actions}>{isTaskKind(activity.type) ? viewTask : viewBooking}</div>;
 }
 
 function KindIcon({ kind }: { kind: ActivityKind }) {
