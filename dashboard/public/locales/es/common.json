@@ -324,8 +324,6 @@
   "timeline.empty.createBooking": "Crear reserva",
   "timeline.empty.openCalendar": "Ver calendario",
   "timeline.actions.viewBooking": "Ver reserva",
-  "timeline.actions.assignCleaning": "Asignar limpieza",
-  "timeline.actions.reassign": "Reasignar",
   "timeline.actions.viewTask": "Ver tarea",
 
   "properties.title": "Alojamientos",

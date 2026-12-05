@@ -324,8 +324,6 @@
   "timeline.empty.createBooking": "Create booking",
   "timeline.empty.openCalendar": "Open calendar",
   "timeline.actions.viewBooking": "View booking",
-  "timeline.actions.assignCleaning": "Assign cleaning",
-  "timeline.actions.reassign": "Reassign",
   "timeline.actions.viewTask": "View task",
 
   "properties.title": "Properties",

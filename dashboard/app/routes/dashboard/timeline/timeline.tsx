@@ -14,7 +14,6 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Route } from "./+types/timeline";
 import { AgendaHeader } from "~/components/agenda-header";
-import { TaskCreateDrawer } from "~/components/task-create-drawer";
 import { computeAgendaCounts } from "~/lib/agenda";
 import type { loader as dashboardLoader } from "~/layouts/dashboard";
 
@@ -68,10 +67,6 @@ export default function DashboardHome() {
   const [panelOpened, setPanelOpened] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [taskPanelOpened, setTaskPanelOpened] = useState(false);
-  const [cleaningDraft, setCleaningDraft] = useState<{
-    propertyId: string;
-    date: Date;
-  } | null>(null);
   const counts = useMemo(
     () => computeAgendaCounts(timeline, new Date(now)),
     [timeline, now],
@@ -103,9 +98,6 @@ export default function DashboardHome() {
           setSelectedTaskId(taskId);
           setTaskPanelOpened(true);
         }}
-        onAssignCleaning={(propertyId, date) => {
-          setCleaningDraft({ propertyId, date: new Date(date + "T12:00:00") });
-        }}
       />
 
       {/* Details Panel - drawer overlay */}
@@ -127,15 +119,6 @@ export default function DashboardHome() {
           setSelectedTaskId(null);
         }}
         onUpdate={() => revalidator.revalidate()}
-      />
-
-      <TaskCreateDrawer
-        opened={cleaningDraft !== null}
-        onClose={() => setCleaningDraft(null)}
-        properties={properties}
-        initialPropertyId={cleaningDraft?.propertyId ?? null}
-        initialDate={cleaningDraft?.date ?? null}
-        onCreated={() => revalidator.revalidate()}
       />
     </Container>
   );
