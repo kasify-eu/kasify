@@ -3,12 +3,14 @@ package eu.kasify.db
 import eu.kasify.TEST_ACCOUNT_1_PROPERTY_1
 import eu.kasify.TEST_ACCOUNT_1_USER_1
 import eu.kasify.db.model.BookingChannel
+import eu.kasify.db.model.BookingStatus
 import eu.kasify.model.api.requests.GuestsFilters
 import eu.kasify.routes.BaseRouteDBTests
 import io.perracodex.exposed.pagination.Pageable
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.sql.Timestamp
+import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -200,6 +202,40 @@ class GuestsRepositoryTest : BaseRouteDBTests() {
             assertEquals("ref1", entry.channelId)
             assertEquals(null, entry.wouldHostAgain)
             assertEquals(TEST_ACCOUNT_1_USER_1.accountId, entry.propertyAccountId)
+            assertEquals(LocalDate.of(2026, 5, 20), entry.checkIn)
+            assertEquals(LocalDate.of(2026, 5, 25), entry.checkOut)
+            assertEquals(BookingStatus.Confirmed, entry.status)
+        }
+
+    @Test
+    fun `getGuestsByAccount lists the most recent check-in first, then by last name`() =
+        runBlocking {
+            val laterEventId = Uuid.parse("E2000000-0000-0000-0000-0000000000a2")
+            val laterBookingId = Uuid.parse("42000000-0000-0000-0000-0000000000a2")
+            testDBConnection.executeQuery(
+                "INSERT INTO public.calendar_events (id, property_id, from_datetime, to_datetime, type, created_at, updated_at) " +
+                    "VALUES('$laterEventId', '$propertyId', '2026-07-01 15:00:00+00', '2026-07-04 11:00:00+00', 'booking', now(), now())",
+            )
+            testDBConnection.executeQuery(
+                "INSERT INTO public.bookings (id, calendar_event_id, property_id, channel, channel_id, status, created_at, updated_at) " +
+                    "VALUES('$laterBookingId', '$laterEventId', '$propertyId', 'airbnb', 'ref2', 'confirmed', now(), now())",
+            )
+            val earlier = createGuest() // Juan Garcia, May stay.
+            val zapata = repository.createGuest(bookingId = laterBookingId, propertyId = propertyId, firstName = "Ana", lastName = "Zapata")
+            val alonso = repository.createGuest(bookingId = laterBookingId, propertyId = propertyId, firstName = "Luis", lastName = "Alonso")
+            assertNotNull(zapata)
+            assertNotNull(alonso)
+
+            val ids =
+                repository
+                    .getGuestsByAccount(
+                        accountId = TEST_ACCOUNT_1_USER_1.accountId,
+                        userId = TEST_ACCOUNT_1_USER_1.id,
+                        pageable = Pageable(page = 0, position = null, size = 100),
+                    ).content
+                    .map { it.id }
+                    .filter { it in setOf(earlier, zapata.id, alonso.id) }
+            assertEquals(listOf(alonso.id, zapata.id, earlier), ids)
         }
 
     @Test

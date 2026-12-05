@@ -1,6 +1,7 @@
 package eu.kasify.model.api
 
 import eu.kasify.db.model.BookingChannel
+import eu.kasify.db.model.BookingStatus
 import eu.kasify.db.model.DocumentType
 import eu.kasify.db.model.Gender
 import kotlinx.serialization.SerialName
@@ -53,6 +54,13 @@ class Guest(
     val channel: BookingChannel? = null,
     @SerialName("channel_id")
     val channelId: String? = null,
+    // The stay's check-in and check-out dates (ISO-8601, property time zone) and its status.
+    @SerialName("check_in")
+    val checkIn: String? = null,
+    @SerialName("check_out")
+    val checkOut: String? = null,
+    @SerialName("booking_status")
+    val bookingStatus: BookingStatus? = null,
     // Owner-private per-stay review; withheld (null) from managers of shared properties.
     @SerialName("would_host_again")
     val wouldHostAgain: Boolean? = null,
@@ -75,6 +83,9 @@ class Guest(
             residenceCity: City? = null,
             channel: BookingChannel? = null,
             channelId: String? = null,
+            checkIn: String? = null,
+            checkOut: String? = null,
+            bookingStatus: BookingStatus? = null,
             wouldHostAgain: Boolean? = null,
             marketingConsent: Boolean = false,
         ): Guest =
@@ -103,6 +114,9 @@ class Guest(
                 relationshipCode = domainGuest.relationshipCode,
                 channel = channel,
                 channelId = channelId,
+                checkIn = checkIn,
+                checkOut = checkOut,
+                bookingStatus = bookingStatus,
                 wouldHostAgain = wouldHostAgain,
                 marketingConsent = marketingConsent,
                 marketingConsentAt = domainGuest.marketingConsentAt?.toString(),

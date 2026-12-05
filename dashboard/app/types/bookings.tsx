@@ -124,6 +124,10 @@ export type Guest = {
   // Booking-level context, populated only on the guests list endpoint.
   channel?: string | null;
   channel_id?: string | null;
+  // The stay's dates ("YYYY-MM-DD", property time zone) and booking status ("Confirmed" / "Cancelled").
+  check_in?: string | null;
+  check_out?: string | null;
+  booking_status?: string | null;
   // Owner-private per-stay review; absent for managers of shared properties.
   would_host_again?: boolean | null;
   // Effective email-marketing permission: opted in at check-in and not unsubscribed since.
