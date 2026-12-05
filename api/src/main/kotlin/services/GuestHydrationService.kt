@@ -19,7 +19,7 @@ class GuestHydrationService(
 ) {
     /**
      * Hydrate guests with geo names and, when [bookingContext] is supplied, their booking's
-     * channel reference. `would_host_again` is owner-private: it is only carried through when
+     * channel reference, stay dates and status. `would_host_again` is owner-private: it is only carried through when
      * [viewerAccountId] owns the booking's property; managers of shared properties get null.
      */
     suspend fun hydrate(
@@ -64,6 +64,9 @@ class GuestHydrationService(
                     residenceCity = guest.residenceCityId?.let { cities[it]?.let(ApiCity::from) },
                     channel = context?.channel,
                     channelId = context?.channelId,
+                    checkIn = context?.checkIn?.toString(),
+                    checkOut = context?.checkOut?.toString(),
+                    bookingStatus = context?.status,
                     wouldHostAgain = if (ownsProperty) context?.wouldHostAgain else null,
                     marketingConsent = hasEffectiveMarketingConsent(guest, suppressedAt),
                 )

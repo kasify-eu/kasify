@@ -77,7 +77,9 @@ fun Application.configureGuestsRouting() {
                 summary = "List guests"
                 description =
                     "Returns guests registered across bookings, optionally filtered by property, " +
-                    "channel reference, or free-text query."
+                    "channel reference, or free-text query. Each guest carries its booking's " +
+                    "channel, reference, check-in/check-out dates and status. Ordered by most " +
+                    "recent check-in first, then last name."
                 parameters {
                     query("property_id") { description = "Restrict results to guests of this property" }
                     query("channel_id") { description = "Substring match on the booking's external channel reference" }

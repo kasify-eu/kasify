@@ -1,5 +1,6 @@
 package eu.kasify.db
 import eu.kasify.db.model.BookingsTable
+import eu.kasify.db.model.CalendarEventsTable
 import eu.kasify.db.model.CountriesTable
 import eu.kasify.db.model.DocumentType
 import eu.kasify.db.model.Gender
@@ -34,6 +35,7 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import kotlin.uuid.Uuid
 
 class GuestsRepository {
@@ -122,25 +124,27 @@ class GuestsRepository {
                     )
             }
 
-            val source = GuestsTable.innerJoin(PropertiesTable)
-
-            // The bookings join only exists to serve the channelId predicate; skip it otherwise.
-            val sourceWithBooking =
-                if (!filters.channelId.isNullOrBlank()) {
-                    source.join(
-                        BookingsTable,
-                        JoinType.INNER,
-                        onColumn = GuestsTable.bookingId,
-                        otherColumn = BookingsTable.id,
-                    )
-                } else {
-                    source
-                }
-
-            sourceWithBooking
-                .select(GuestsTable.columns)
+            // The booking and its calendar event serve the channelId filter and the order.
+            GuestsTable
+                .innerJoin(PropertiesTable)
+                .join(
+                    BookingsTable,
+                    JoinType.INNER,
+                    onColumn = GuestsTable.bookingId,
+                    otherColumn = BookingsTable.id,
+                ).join(
+                    CalendarEventsTable,
+                    JoinType.INNER,
+                    onColumn = BookingsTable.calendarEventId,
+                    otherColumn = CalendarEventsTable.id,
+                ).select(GuestsTable.columns)
                 .where { whereCondition }
-                .paginate(
+                // Most recent check-in first; last name and id keep the order stable across pages.
+                .orderBy(
+                    CalendarEventsTable.from to SortOrder.DESC,
+                    GuestsTable.lastName to SortOrder.ASC,
+                    GuestsTable.id to SortOrder.ASC,
+                ).paginate(
                     pageable = pageable,
                     map = Guest.Companion,
                 )
@@ -149,22 +153,33 @@ class GuestsRepository {
     /**
      * Booking-level context for a page of guests, keyed by booking id. Joins bookings to
      * their property so the caller can gate the owner-private `would_host_again` by comparing
-     * [GuestBookingContext.propertyAccountId] to the viewer's account. Returns an empty map for
-     * an empty input.
+     * [GuestBookingContext.propertyAccountId] to the viewer's account, and to its calendar
+     * event for the stay dates (in the property's time zone). Returns an empty map for an
+     * empty input.
      */
     suspend fun getGuestBookingContext(bookingIds: Collection<Uuid>): Map<Uuid, GuestBookingContext> {
         if (bookingIds.isEmpty()) return emptyMap()
         return dbQuery {
             BookingsTable
                 .innerJoin(PropertiesTable)
-                .select(
+                .join(
+                    CalendarEventsTable,
+                    JoinType.INNER,
+                    onColumn = BookingsTable.calendarEventId,
+                    otherColumn = CalendarEventsTable.id,
+                ).select(
                     BookingsTable.id,
                     BookingsTable.channel,
                     BookingsTable.channelId,
                     BookingsTable.wouldHostAgain,
+                    BookingsTable.status,
                     PropertiesTable.accountId,
+                    PropertiesTable.tzone,
+                    CalendarEventsTable.from,
+                    CalendarEventsTable.to,
                 ).where { BookingsTable.id inList bookingIds }
                 .associate { row ->
+                    val zone = ZoneId.of(row[PropertiesTable.tzone])
                     row[BookingsTable.id] to
                         GuestBookingContext(
                             bookingId = row[BookingsTable.id],
@@ -172,6 +187,9 @@ class GuestsRepository {
                             channelId = row[BookingsTable.channelId],
                             wouldHostAgain = row[BookingsTable.wouldHostAgain],
                             propertyAccountId = row[PropertiesTable.accountId],
+                            checkIn = row[CalendarEventsTable.from].atZoneSameInstant(zone).toLocalDate(),
+                            checkOut = row[CalendarEventsTable.to].atZoneSameInstant(zone).toLocalDate(),
+                            status = row[BookingsTable.status],
                         )
                 }
         }

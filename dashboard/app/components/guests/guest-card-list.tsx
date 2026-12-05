@@ -1,107 +1,84 @@
-import { IconCheck, IconMail, IconPhone, IconWorld, IconX } from "@tabler/icons-react";
-import type { Guest } from "~/types/bookings";
+import { IconChevronRight } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
-import { ChannelBadge } from "~/components/bookings/booking-utils";
+import { StatusPill } from "~/components/list-kit";
+import { ChannelMark } from "~/components/list-kit/channel";
+import type { Guest } from "~/types/bookings";
+import { GuestAvatar, GuestsPager, StayHint, type PagerProps } from "./guest-parts";
+import { guestName, hostAgain, nationalityOf, stayLabel, stayState } from "./guest-row";
+import classes from "./guests.module.css";
 
 interface GuestCardListProps {
   guests: Guest[];
-  onGuestClick?: (guest: Guest) => void;
-  onBookingClick?: (bookingId: string) => void;
+  propertyName: (propertyId: string) => string;
+  isOwnProperty: (propertyId: string) => boolean;
+  today: string;
+  selectedId: string | null;
+  onGuestClick: (guest: Guest) => void;
+  pager: PagerProps;
 }
 
-export function GuestCardList({ guests, onGuestClick, onBookingClick }: GuestCardListProps) {
+/** Phone guests list: one card per guest and stay; a tap opens the guest. */
+export function GuestCardList({
+  guests,
+  propertyName,
+  isOwnProperty,
+  today,
+  selectedId,
+  onGuestClick,
+  pager,
+}: GuestCardListProps) {
   const { t, i18n } = useTranslation();
-  const isEs = i18n.language.startsWith("es");
-  if (guests.length === 0) {
-    return (
-      <p className="py-12 text-center text-sm text-slate-400">
-        {t("guests.noResultsFiltered")}
-      </p>
-    );
-  }
+  const lang = i18n.language?.startsWith("es") ? "es" : "en";
 
   return (
-    <div className="space-y-3">
-      {guests.map((guest) => (
-        <div
-          key={guest.id}
-          role={onGuestClick ? "button" : undefined}
-          tabIndex={onGuestClick ? 0 : undefined}
-          onClick={onGuestClick ? () => onGuestClick(guest) : undefined}
-          onKeyDown={
-            onGuestClick
-              ? (e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onGuestClick(guest);
-                  }
-                }
-              : undefined
-          }
-          className={`bg-white rounded-xl p-4 shadow-sm border border-slate-100 ${
-            onGuestClick ? "cursor-pointer hover:border-slate-300 transition-colors" : ""
-          }`}
-        >
-          <p className="text-base font-bold text-slate-900">
-            {guest.first_name} {guest.last_name}
-          </p>
-          <div className="flex items-center gap-2 mt-1">
-            {guest.channel ? <ChannelBadge channel={guest.channel} /> : null}
-            {onBookingClick ? (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onBookingClick(guest.booking_id);
-                }}
-                onKeyDown={(e) => e.stopPropagation()}
-                style={{ fontSize: 10 }}
-                className="font-medium font-mono text-slate-500 hover:text-slate-800 hover:underline cursor-pointer"
-              >
-                {guest.channel_id || `#${guest.booking_id.slice(0, 8)}`}
-              </button>
-            ) : (
-              <span className="text-xs font-medium font-mono text-slate-500">
-                {guest.channel_id || `#${guest.booking_id.slice(0, 8)}`}
-              </span>
-            )}
-          </div>
-          <div className="mt-3 space-y-1.5">
-            {guest.would_host_again === true && (
-              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700">
-                <IconCheck size={16} />
-                <span>{t("guests.wouldHostAgainYes")}</span>
-              </div>
-            )}
-            {guest.would_host_again === false && (
-              <div className="flex items-center gap-2 text-sm font-semibold text-rose-600">
-                <IconX size={16} />
-                <span>{t("guests.wouldHostAgainNo")}</span>
-              </div>
-            )}
-            {guest.nationality && (
-              <div className="flex items-center gap-2 text-sm text-slate-600">
-                <IconWorld size={16} className="text-slate-400" />
-                <span>{isEs ? guest.nationality.name_es : guest.nationality.name}</span>
-              </div>
-            )}
-            {guest.email && (
-              <div className="flex items-center gap-2 text-sm text-slate-600">
-                <IconMail size={16} className="text-slate-400" />
-                <span>{guest.email}</span>
-              </div>
-            )}
-            {guest.phone && (
-              <div className="flex items-center gap-2 text-sm text-slate-600">
-                <IconPhone size={16} className="text-slate-400" />
-                <span>
-                  {guest.phone_prefix ? `${guest.phone_prefix} ` : ""}{guest.phone}
+    <div className={classes.cards}>
+      {guests.map((guest) => {
+        const nationality = nationalityOf(guest, lang);
+        const host = hostAgain(guest, t);
+        const stay = stayLabel(guest, today, lang);
+        return (
+          <button
+            key={guest.id}
+            type="button"
+            className={classes.card}
+            data-selected={guest.id === selectedId || undefined}
+            onClick={() => onGuestClick(guest)}
+          >
+            <span className={classes.cardTop}>
+              <GuestAvatar guest={guest} />
+              <span className={classes.guestText}>
+                <span className={classes.cardName}>
+                  <span className={classes.ellipsis}>{guestName(guest) || "—"}</span>
+                  {nationality.flag && (
+                    <span className={classes.flag} title={nationality.name ?? undefined}>
+                      {nationality.flag}
+                    </span>
+                  )}
                 </span>
-              </div>
-            )}
-          </div>
-        </div>
-      ))}
+                <span className={classes.cardMeta}>
+                  <ChannelMark channel={guest.channel} />
+                  <span className={classes.ellipsis}>· {propertyName(guest.property_id)}</span>
+                </span>
+              </span>
+              <IconChevronRight size={18} className={classes.chevron} aria-hidden="true" />
+            </span>
+            <span className={classes.cardBottom}>
+              <span className={classes.cardStay}>
+                {stay && <span className={classes.stay}>{stay}</span>}
+                <StayHint state={stayState(guest, today)} inline />
+              </span>
+              {isOwnProperty(guest.property_id) && (
+                <StatusPill tone={host.tone} size="sm">
+                  {host.label}
+                </StatusPill>
+              )}
+            </span>
+          </button>
+        );
+      })}
+      <div className={classes.cardsPager}>
+        <GuestsPager {...pager} />
+      </div>
     </div>
   );
 }

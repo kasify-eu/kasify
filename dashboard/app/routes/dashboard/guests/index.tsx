@@ -1,7 +1,8 @@
 import { ApiClient, createApiConfig, handleApiError } from "~/lib/api-client";
 import { useLoaderData, useNavigate, useRevalidator, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Container, Pagination } from "@mantine/core";
+import { Container } from "@mantine/core";
+import dayjs from "dayjs";
 import type { Route } from "./+types/index";
 import { LoaderError } from "~/components/loader-error";
 import { useEffect, useRef, useState } from "react";
@@ -9,6 +10,7 @@ import { EmptyState } from "~/components/empty-state/empty-state";
 import { GuestCardList } from "~/components/guests/guest-card-list";
 import { GuestsEmpty, GuestsNoResults } from "~/components/guests/guests-empty";
 import { GuestsTable } from "~/components/guests/guests-table";
+import guestListClasses from "~/components/guests/guests.module.css";
 import { ListHeader, ListPage, PillMenu, SearchPill, listClasses as classes } from "~/components/list-kit";
 import { propertyColor } from "~/lib/agenda";
 import { usePropertyMemory } from "~/lib/preferences";
@@ -35,6 +37,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     ]);
     const properties = propertiesResponse.data.properties;
     return {
+      today: dayjs().format("YYYY-MM-DD"),
       guests: guests.data.guests,
       total: guests.data.total,
       hasProperties: properties.length > 0,
@@ -44,7 +47,15 @@ export async function loader({ request }: Route.LoaderArgs) {
     };
   } catch (error) {
     const apiError = handleApiError(error);
-    return { guests: [], total: 0, hasProperties: true, properties: [], page: 0, error: apiError.message };
+    return {
+      today: dayjs().format("YYYY-MM-DD"),
+      guests: [],
+      total: 0,
+      hasProperties: true,
+      properties: [],
+      page: 0,
+      error: apiError.message,
+    };
   }
 }
 
@@ -53,7 +64,7 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function DashboardGuests() {
-  const { guests, total, page, hasProperties, properties, error } = useLoaderData<typeof loader>();
+  const { guests, total, page, hasProperties, properties, error, today } = useLoaderData<typeof loader>();
   const { t } = useTranslation();
   const [selectedGuest, setSelectedGuest] = useState<Guest | null>(null);
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
@@ -94,7 +105,6 @@ export default function DashboardGuests() {
     setSelectedBookingId(null);
   };
 
-  const totalPages = Math.ceil(total / PAGE_SIZE);
   const hasActiveFilters = ["property_id", "query"].some((key) => searchParams.has(key));
 
   if (error) {
@@ -103,9 +113,16 @@ export default function DashboardGuests() {
 
   const handlePageChange = (newPage: number) => {
     const params = new URLSearchParams(searchParams);
-    params.set("page", String(newPage - 1));
-    navigate(`/guests?${params.toString()}`);
+    if (newPage > 0) params.set("page", String(newPage));
+    else params.delete("page");
+    navigate(`/guests${params.size ? `?${params}` : ""}`);
   };
+  const pager = { page, pageSize: PAGE_SIZE, total, onPage: handlePageChange };
+  const propertyNames = new Map(properties.map((p) => [p.id, p.name]));
+  const propertyName = (id: string) => propertyNames.get(id) ?? "—";
+  // Owners see "would host again"; a property shared with them (a role) does not show it.
+  const ownProperties = new Set(properties.filter((p) => !p.role).map((p) => p.id));
+  const isOwnProperty = (id: string) => ownProperties.has(id);
 
   const selectedProperty = searchParams.get("property_id") ?? "";
   const propertyIds = properties.map((p) => p.id);
@@ -181,30 +198,34 @@ export default function DashboardGuests() {
             {guests.length === 0 ? (
               <GuestsNoResults />
             ) : (
-              <>
-                <div className="block md:hidden">
+              // Cards or table by the width the list has (sidebar open or not), see guests.module.css.
+              <div className={guestListClasses.list}>
+                <div className={guestListClasses.cardsOnly}>
                   <GuestCardList
                     guests={guests}
+                    propertyName={propertyName}
+                    isOwnProperty={isOwnProperty}
+                    today={today}
+                    selectedId={selectedGuest?.id ?? null}
                     onGuestClick={setSelectedGuest}
-                    onBookingClick={handleBookingClick}
+                    pager={pager}
                   />
                 </div>
-                <div className="hidden md:block">
+                <div className={guestListClasses.tableOnly}>
                   <GuestsTable
                     guests={guests}
-                    properties={properties}
+                    propertyName={propertyName}
+                    isOwnProperty={isOwnProperty}
+                    today={today}
+                    selectedId={selectedGuest?.id ?? null}
                     onGuestClick={setSelectedGuest}
                     onBookingClick={handleBookingClick}
+                    pager={pager}
                   />
                 </div>
-              </>
-            )}
-
-            {totalPages > 1 && (
-              <div className={classes.pagination}>
-                <Pagination total={totalPages} value={page + 1} radius="xl" onChange={handlePageChange} />
               </div>
             )}
+
           </>
         )}
       </ListPage>
