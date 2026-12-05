@@ -93,7 +93,7 @@ data class RateLimitsConfig(
         fun fromEnv(): RateLimitsConfig =
             RateLimitsConfig(
                 pat = LimitConfig(envInt("RATE_LIMIT_PAT_PER_MIN", 100), 1.minutes),
-                user = LimitConfig(envInt("RATE_LIMIT_USER_PER_MIN", 100), 1.minutes),
+                user = LimitConfig(envInt("RATE_LIMIT_USER_PER_MIN", 150), 1.minutes),
                 ipCheckin = LimitConfig(envInt("RATE_LIMIT_IP_CHECKIN_PER_MIN", 50), 1.minutes),
                 checkinCode = LimitConfig(envInt("RATE_LIMIT_CHECKIN_CODE_PER_MIN", 50), 1.minutes),
                 ipGeo = LimitConfig(envInt("RATE_LIMIT_IP_GEO_PER_MIN", 50), 1.minutes),

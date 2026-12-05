@@ -17,7 +17,7 @@ import { TaskCreateDrawer } from "~/components/task-create-drawer";
 import { CalendarTimeline } from "~/components/calendar-timeline";
 import { CalendarMonth } from "~/components/calendar-month";
 import { CalendarToolbar } from "~/components/calendar-toolbar";
-import { ApiClient, createApiConfig } from "~/lib/api-client";
+import { ApiClient, createApiConfig, throwIfRateLimited } from "~/lib/api-client";
 import type { PropertyCalendar } from "~/types/calendar";
 import { propertyToRow } from "~/components/calendar-shared/event-mapping";
 
@@ -90,10 +90,12 @@ export async function loader({ request }: Route.LoaderArgs) {
     parseMonthParam(url.searchParams.get("month")) ??
     new Date(today.getFullYear(), today.getMonth(), 1);
   const { from, to } = visibleWindow(monthStart);
-  const { data } = await apiClient.getCalendarEvents({
-    from: isoDate(from),
-    to: isoDate(to),
-  });
+  const { data } = await apiClient
+    .getCalendarEvents({ from: isoDate(from), to: isoDate(to) })
+    .catch((error) => {
+      throwIfRateLimited(error);
+      throw error;
+    });
   return { response: data, monthIso: isoDate(monthStart) };
 }
 

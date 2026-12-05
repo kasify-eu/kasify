@@ -357,7 +357,7 @@ Implementation lives in `src/main/kotlin/RateLimiting.kt`. All limits use a 1-mi
 | Provider (`RateLimitProviders.X`) | Key                                | Default | Where it's applied                                                |
 |-----------------------------------|------------------------------------|---------|-------------------------------------------------------------------|
 | `Principal` — PAT branch          | `pat:<tokenId>`                    | 100/min | Every authenticated route, when `authMethod == ApiToken`          |
-| `Principal` — JWT branch          | `user:<userId>`                    | 100/min | Every authenticated route, when `authMethod == Jwt`               |
+| `Principal` — JWT branch          | `user:<userId>`                    | 150/min | Every authenticated route, when `authMethod == Jwt`               |
 | `IpCheckin`                       | `call.request.origin.remoteHost`   | 30/min  | `/checkin/...`                                                    |
 | `CheckinCode`                     | `parameters["code"]`               | 10/min  | `/checkin/{code}/...` (route must define `{code}` in its path)    |
 | `IpGeo`                           | `call.request.origin.remoteHost`   | 50/min  | `/geo/...`                                                        |
@@ -380,7 +380,7 @@ Both helpers check that the `RateLimit` plugin is installed before wrapping, whi
 |----------------------------------------|---------|--------------------------------------------------------------------|
 | `RATE_LIMIT_ENFORCE`                   | `true`  | `false` → plugin not installed, wraps become no-ops                |
 | `RATE_LIMIT_PAT_PER_MIN`               | `100`   |                                                                    |
-| `RATE_LIMIT_USER_PER_MIN`              | `100`   |                                                                    |
+| `RATE_LIMIT_USER_PER_MIN`              | `150`   |                                                                    |
 | `RATE_LIMIT_IP_CHECKIN_PER_MIN`        | `30`    |                                                                    |
 | `RATE_LIMIT_CHECKIN_CODE_PER_MIN`      | `10`    |                                                                    |
 | `RATE_LIMIT_IP_GEO_PER_MIN`            | `50`    |                                                                    |
