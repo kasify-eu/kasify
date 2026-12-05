@@ -47,6 +47,8 @@ export interface GeoLocationSelectProps {
   onChangeCity: (id: string | null) => void;
   onChangeCityText: (text: string) => void;
   disableCountry?: boolean;
+  /** Don't render the country picker at all (the form fixes the country). */
+  hideCountry?: boolean;
   required?: boolean;
   errors?: { country?: string; province?: string; city?: string };
   labels: GeoLocationSelectLabels;
@@ -66,6 +68,7 @@ export function GeoLocationSelect({
   onChangeCity,
   onChangeCityText,
   disableCountry = false,
+  hideCountry = false,
   required = false,
   errors,
   labels,
@@ -185,18 +188,20 @@ export function GeoLocationSelect({
 
   return (
     <>
-      <KeyboardSelect
-        id={ids?.country}
-        label={labels.country}
-        placeholder={labels.countryPlaceholder}
-        data={countryOptions}
-        filter={unaccentFilter}
-        value={countryCode}
-        onChange={(v) => onChangeCountry(v ?? "")}
-        disabled={disableCountry}
-        required={required}
-        error={errors?.country}
-      />
+      {!hideCountry && (
+        <KeyboardSelect
+          id={ids?.country}
+          label={labels.country}
+          placeholder={labels.countryPlaceholder}
+          data={countryOptions}
+          filter={unaccentFilter}
+          value={countryCode}
+          onChange={(v) => onChangeCountry(v ?? "")}
+          disabled={disableCountry}
+          required={required}
+          error={errors?.country}
+        />
+      )}
       {isSpain && (
         <KeyboardSelect
           id={ids?.province}

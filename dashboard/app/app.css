@@ -30,6 +30,13 @@
 .mantine-Input-input:focus,
 .mantine-Input-input:focus-within {
     border-color: var(--kasify-accent);
+    box-shadow: 0 0 0 3px var(--kasify-accent-soft);
+}
+
+/* Softer input corners, matching the 10px buttons and the form kit. */
+.mantine-Input-input {
+    --input-radius: 10px;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 body, html {

@@ -155,43 +155,6 @@
     background: var(--kasify-accent);
 }
 
-.badge {
-    flex: none;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 6px;
-    box-sizing: border-box;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 600;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--kasify-hover);
-    color: #334155;
-
-    &[data-tone="accent"] {
-        background: var(--kasify-accent-tint);
-        color: var(--kasify-accent-strong);
-    }
-}
-
-/* In the collapsed rail a count becomes a dot on the icon */
-.badgeDot {
-    position: absolute;
-    top: 7px;
-    right: 9px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    border: 2px solid #FFFFFF;
-    background: #334155;
-
-    &[data-tone="accent"] {
-        background: var(--kasify-accent);
-    }
-}
-
 .navbarBottom {
     padding: 12px 0;
     border-top: 1px solid var(--kasify-border, #E2E8F0);

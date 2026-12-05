@@ -1,58 +1,71 @@
-import { Outlet } from "react-router";
-import { AppShell, Box } from "@mantine/core";
+import type { ReactNode } from "react";
+import { Outlet, useRouteLoaderData } from "react-router";
+import { AppShell, Box, Container } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
-import { MainMenu, type NavCounts } from "~/components/menu";
+import { MainMenu } from "~/components/menu";
 import { MobileNav } from "~/components/mobile-nav";
 import { NavigationProgress } from "~/components/navigation-progress";
+import { ErrorMessage } from "~/components/error-message";
+import { getRateLimitError, RateLimitNotice } from "~/components/rate-limit-notice";
 import { useLoaderData } from "react-router";
+import { useTranslation } from "react-i18next";
 import { userContext } from "~/context";
 import { authMiddleware } from "~/middleware/auth";
-import { ApiClient, createApiConfig } from "~/lib/api-client";
 import type { Route } from "./+types/dashboard";
 
 export const middleware = [authMiddleware];
 
-export async function loader({ context, request }: Route.LoaderArgs) {
+export async function loader({ context }: Route.LoaderArgs) {
   const user = context.get(userContext);
-  // Not awaited: the menu streams its counters in so they never delay the page.
-  return { user: user, navCounts: loadNavCounts(request) };
+  return { user: user };
 }
 
 const NAV_WIDTH = 264;
 const NAV_WIDTH_COLLAPSED = 76;
 
-/**
- * Counters for the side menu badges. Any failure (no token, contractor without
- * booking access, API down) hides the badge instead of breaking the page.
- * "Today" is the UTC date.
- */
-async function loadNavCounts(request: Request): Promise<NavCounts> {
-  const empty: NavCounts = { checkinsToday: null, pendingTasks: null };
-  const today = new Date().toISOString().slice(0, 10);
-  try {
-    const apiClient = await ApiClient.createAuthenticated(request, createApiConfig());
-    const [bookings, tasks] = await Promise.allSettled([
-      // Sorted by check-in date ascending, so today's check-ins come first.
-      apiClient.getBookings({ from: today, size: 100 }),
-      apiClient.getTasks({ status: "pending", scheduled_to: today, size: 100 }),
-    ]);
-    return {
-      checkinsToday:
-        bookings.status === "fulfilled"
-          ? bookings.value.data.bookings.filter((b) => b.from?.slice(0, 10) === today).length
-          : null,
-      pendingTasks:
-        tasks.status === "fulfilled"
-          ? (tasks.value.data.total ?? tasks.value.data.tasks.length)
-          : null,
-    };
-  } catch {
-    return empty;
-  }
+export default function DashboardLayout() {
+  const { user } = useLoaderData<typeof loader>();
+  return (
+    <DashboardShell user={user}>
+      <Outlet />
+    </DashboardShell>
+  );
 }
 
-export default function DashboardLayout() {
-  const { user, navCounts } = useLoaderData<typeof loader>();
+/**
+ * Errors thrown by the dashboard pages render here, inside the shell, so the
+ * menu stays usable. Before this the page went blank on the root boundary.
+ */
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  const { t } = useTranslation();
+  const layoutData = useRouteLoaderData<typeof loader>("layouts/dashboard");
+  const rateLimit = getRateLimitError(error);
+  const details =
+    import.meta.env.DEV && error instanceof Error ? error.message : undefined;
+
+  return (
+    <DashboardShell user={layoutData?.user ?? null}>
+      {rateLimit ? (
+        <RateLimitNotice retryAfter={rateLimit.retryAfter} />
+      ) : (
+        <Container fluid={true}>
+          <ErrorMessage
+            title={t("common.loaderErrorTitle")}
+            message={details ?? t("common.loaderErrorMessage")}
+          />
+        </Container>
+      )}
+    </DashboardShell>
+  );
+}
+
+function DashboardShell({
+  user,
+  children,
+}: {
+  user: Route.ComponentProps["loaderData"]["user"] | null;
+  children: ReactNode;
+}) {
   const [collapsed, setCollapsed] = useLocalStorage<boolean>({
     key: "kasify-nav-collapsed",
     defaultValue: false,
@@ -79,7 +92,6 @@ export default function DashboardLayout() {
       >
         <MainMenu
           user={user}
-          navCounts={navCounts}
           collapsed={collapsed}
           onToggleCollapsed={() => setCollapsed((c) => !c)}
         />
@@ -97,7 +109,7 @@ export default function DashboardLayout() {
           pl={{ base: 0, sm: "xl" }}
           pr={{ base: 0, sm: "xl" }}
         >
-          <Outlet />
+          {children}
         </Box>
       </AppShell.Main>
       <MobileNav />

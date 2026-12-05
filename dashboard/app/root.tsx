@@ -16,6 +16,7 @@ import {
 import { Toaster, ToastBar, toast } from "react-hot-toast";
 
 import type { Route } from "./+types/root";
+import { getRateLimitError, RateLimitNotice } from "~/components/rate-limit-notice";
 import i18nextServer, { getResourceBundle } from "~/i18next.server";
 import "@mantine/core/styles.css";
 import "@mantine/dates/styles.css";
@@ -221,6 +222,16 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  // Pages outside the dashboard layout (admin, check-in) land here.
+  const rateLimit = getRateLimitError(error);
+  if (rateLimit) {
+    return (
+      <main className="pt-16 p-4 container mx-auto">
+        <RateLimitNotice retryAfter={rateLimit.retryAfter} />
+      </main>
+    );
+  }
+
   let message = "Oops!";
   let details = "An unexpected error occurred.";
   let stack: string | undefined;

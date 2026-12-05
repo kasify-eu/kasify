@@ -1,4 +1,5 @@
 // lib/api-client.ts
+import { data as routeData } from "react-router";
 import type {
   CreatePropertyRequest,
   PropertiesResponse,
@@ -86,11 +87,50 @@ export class ApiClientError extends Error {
     message: string,
     public status: number,
     public data?: any,
+    /** Seconds to wait before retrying, from the `Retry-After` header of a 429. */
+    public retryAfter?: number,
   ) {
     super(message);
     this.name = "ApiClientError";
     this.code = data?.code;
   }
+}
+
+/** Code the API returns with HTTP 429. */
+export const RATE_LIMIT_CODE = "rate_limit.exceeded";
+const DEFAULT_RETRY_AFTER_SECONDS = 30;
+
+/** Body of the 429 route error the dashboard's error boundaries render. */
+export interface RateLimitErrorData {
+  code: typeof RATE_LIMIT_CODE;
+  retryAfter: number;
+}
+
+export function isRateLimitError(error: unknown): error is ApiClientError {
+  return error instanceof ApiClientError && error.status === 429;
+}
+
+function parseRetryAfter(value: string | null): number | undefined {
+  const seconds = value ? Number.parseInt(value, 10) : Number.NaN;
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined;
+}
+
+/**
+ * Re-throws an API 429 as a route error response, so it reaches the error
+ * boundary with its status and retry delay. A plain Error thrown from a server
+ * loader is sanitized to "Unexpected Server Error" in production, which is why
+ * the rate limit used to show up as a blank 500 page. No-op for other errors
+ * and in the browser, where callers handle `ApiClientError` themselves.
+ */
+export function throwIfRateLimited(error: unknown): void {
+  if (typeof window !== "undefined" || !isRateLimitError(error)) return;
+  const retryAfter = error.retryAfter ?? DEFAULT_RETRY_AFTER_SECONDS;
+  const body: RateLimitErrorData = { code: RATE_LIMIT_CODE, retryAfter };
+  throw routeData(body, {
+    status: 429,
+    statusText: "Too Many Requests",
+    headers: { "Retry-After": String(retryAfter) },
+  });
 }
 
 export class ApiClient {
@@ -816,6 +856,9 @@ export class ApiClient {
           errorData.message || `HTTP ${response.status}: ${response.statusText}`,
           response.status,
           errorData,
+          response.status === 429
+            ? parseRetryAfter(response.headers.get("Retry-After"))
+            : undefined,
         );
       }
 
@@ -1046,8 +1089,11 @@ export function createApiConfig(): ApiClientConfig {
   };
 }
 
-// Helper function for error handling in actions/loaders
+// Helper function for error handling in actions/loaders.
+// A rate-limit error is re-thrown (see throwIfRateLimited) instead of returned,
+// so the error boundary can show the retry countdown.
 export function handleApiError(error: unknown) {
+  throwIfRateLimited(error);
   if (error instanceof ApiClientError) {
     return {
       error: true,

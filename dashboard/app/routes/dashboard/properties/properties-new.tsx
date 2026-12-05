@@ -1,34 +1,53 @@
-import {
-  Box,
-  CloseButton,
-  Container, Divider,
-  Group,
-  Input,
-  NumberInput,
-  SegmentedControl,
-  Stack,
-  Text,
-  TextInput,
-} from "@mantine/core";
+import { CloseButton, Container, Switch, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useNavigate } from "react-router";
-import { ApiClient, createApiConfig, handleApiError } from "~/lib/api-client";
+import { ApiClient, ApiClientError, createApiConfig } from "~/lib/api-client";
 import type { CreatePropertyRequest } from "~/types/properties";
 import { SPAIN_ALPHA3 } from "~/types/geo";
-import { IconCheck } from "@tabler/icons-react";
-import { useState, useMemo } from "react";
+import {
+  IconBrandAirbnb,
+  IconBrandBooking,
+  IconCalendarShare,
+  IconCheck,
+  IconHome,
+  IconMapPin,
+} from "@tabler/icons-react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { showSuccessToast } from "~/lib/toast";
 import { ContentHeader } from "~/components/content-header";
-import { MainButton } from "~/components/main-button/main-button";
-import { SecondaryButton } from "~/components/secondary-button/secondary-button";
 import { ErrorMessage } from "~/components/error-message";
 import { GeoLocationSelect } from "~/components/geo-location-select";
+import {
+  ChannelConnectCard,
+  FieldRow,
+  FormCard,
+  FormSection,
+  StepperField,
+  StickyFormActions,
+} from "~/components/form-kit";
 import type { Route } from "./+types/properties-new";
 
 export function meta({}: Route.MetaArgs) {
   return [{ title: "Kasify | Add Property" }];
 }
+
+const isValidUrl = (value: string) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+};
+
+/** API error codes that belong to a specific field, shown inline under it. */
+const FIELD_FOR_ERROR_CODE: Record<string, "provinceId" | "cityId"> = {
+  "property.province_required": "provinceId",
+  "property.city_required": "cityId",
+  "property.city_province_mismatch": "cityId",
+  "property.unknown_city": "cityId",
+};
 
 export default function NewProperty() {
   const navigate = useNavigate();
@@ -84,24 +103,10 @@ export default function NewProperty() {
         Number.isInteger(value) && value >= 1
           ? null
           : t("propertiesNew.validateRooms"),
-      airbnbIcalUrl: (value) => {
-        if (!value) return null;
-        try {
-          new URL(value);
-          return null;
-        } catch {
-          return t("propertiesNew.validateUrl");
-        }
-      },
-      bookingIcalUrl: (value) => {
-        if (!value) return null;
-        try {
-          new URL(value);
-          return null;
-        } catch {
-          return t("propertiesNew.validateUrl");
-        }
-      },
+      airbnbIcalUrl: (value) =>
+        !value || isValidUrl(value) ? null : t("propertiesNew.validateUrl"),
+      bookingIcalUrl: (value) =>
+        !value || isValidUrl(value) ? null : t("propertiesNew.validateUrl"),
     },
   });
 
@@ -109,13 +114,13 @@ export default function NewProperty() {
 
   const FIELD_IDS = {
     name: "property-new-name",
+    roomsCount: "property-new-rooms",
+    address: "property-new-address",
+    zipCode: "property-new-zip",
     countryCode: "property-new-country",
     provinceId: "property-new-province",
     cityId: "property-new-city",
     cityText: "property-new-city",
-    zipCode: "property-new-zip",
-    address: "property-new-address",
-    roomsCount: "property-new-rooms",
     airbnbIcalUrl: "property-new-airbnb",
     bookingIcalUrl: "property-new-booking",
   } as const;
@@ -123,25 +128,28 @@ export default function NewProperty() {
   // Visual order of fields in the rendered form. The first one with an error wins.
   const FIELD_ORDER: (keyof typeof FIELD_IDS)[] = [
     "name",
+    "roomsCount",
+    "address",
+    "zipCode",
     "countryCode",
     "provinceId",
     "cityId",
     "cityText",
-    "zipCode",
-    "address",
-    "roomsCount",
     "airbnbIcalUrl",
     "bookingIcalUrl",
   ];
 
-  const handleSubmitError = (errs: Record<string, unknown>) => {
-    const first = FIELD_ORDER.find((f) => Boolean(errs[f]));
-    if (!first) return;
-    const el = document.getElementById(FIELD_IDS[first]);
+  const focusField = (field: keyof typeof FIELD_IDS) => {
+    const el = document.getElementById(FIELD_IDS[field]);
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
     // Focus on the next paint so the smooth scroll has a chance to start.
     requestAnimationFrame(() => el.focus({ preventScroll: true }));
+  };
+
+  const handleSubmitError = (errs: Record<string, unknown>) => {
+    const first = FIELD_ORDER.find((f) => Boolean(errs[f]));
+    if (first) focusField(first);
   };
 
   const handleSubmit = async (values: typeof form.values) => {
@@ -150,8 +158,8 @@ export default function NewProperty() {
 
     try {
       const propertyData: CreatePropertyRequest = {
-        name: values.name,
-        address: values.address,
+        name: values.name.trim(),
+        address: values.address.trim(),
         zip_code: values.zipCode,
         country_code: values.countryCode,
         rooms_count: values.roomsCount,
@@ -177,12 +185,33 @@ export default function NewProperty() {
       showSuccessToast(t("propertiesNew.successToast"));
       navigate("/properties");
     } catch (err) {
-      const apiError = handleApiError(err);
-      setError(apiError.message);
+      // Translate the stable error code; never show the backend's English message.
+      const code = err instanceof ApiClientError ? err.code : null;
+      const key = code ? `propertiesNew.error.${code}` : null;
+      const translated = key && t(key) !== key ? t(key) : null;
+      const field = code ? FIELD_FOR_ERROR_CODE[code] : undefined;
+      if (field && translated) {
+        form.setFieldError(field, translated);
+        focusField(field);
+      } else {
+        setError(translated ?? t("propertiesNew.submitError"));
+      }
     } finally {
       setLoading(false);
     }
   };
+
+  const clearableUrl = (field: "airbnbIcalUrl" | "bookingIcalUrl") =>
+    form.values[field] ? (
+      <CloseButton
+        size="sm"
+        onClick={() => form.setFieldValue(field, "")}
+        aria-label={t("propertiesNew.clearUrl")}
+      />
+    ) : null;
+
+  const airbnbValid = !!form.values.airbnbIcalUrl && isValidUrl(form.values.airbnbIcalUrl);
+  const bookingValid = !!form.values.bookingIcalUrl && isValidUrl(form.values.bookingIcalUrl);
 
   return (
     <Container fluid={true}>
@@ -193,209 +222,214 @@ export default function NewProperty() {
 
       {error && <ErrorMessage message={error} />}
 
-      <Box
-        component="form"
-        noValidate
-        onSubmit={form.onSubmit(handleSubmit, handleSubmitError)}
-        style={{
-          backgroundColor: "white",
-          borderRadius: 16,
-          padding: 32,
-          maxWidth: 600,
-        }}
-      >
-        <Stack gap="lg">
-          <Text fw={600} size="lg">
-            {t("propertiesNew.sectionDetails")}
-          </Text>
-
+      <FormCard onSubmit={form.onSubmit(handleSubmit, handleSubmitError)}>
+        <FormSection
+          icon={IconHome}
+          title={t("propertiesNew.sectionDetails")}
+          description={t("propertiesNew.sectionDetailsDescription")}
+        >
           <TextInput
             id={FIELD_IDS.name}
             label={t("propertiesNew.fieldName")}
             placeholder={t("propertiesNew.fieldNamePlaceholder")}
             required
+            autoFocus
+            autoComplete="off"
             disabled={loading}
             {...form.getInputProps("name")}
           />
 
-          <Divider mt="12" mb="4" />
-
-          <GeoLocationSelect
-            countryCode={form.values.countryCode}
-            provinceId={form.values.provinceId || null}
-            cityId={form.values.cityId || null}
-            cityText={form.values.cityText}
-            onChangeCountry={(code) => {
-              form.setFieldValue("countryCode", code);
-              form.setFieldValue("provinceId", "");
-              form.setFieldValue("cityId", "");
-              form.setFieldValue("cityText", "");
-            }}
-            onChangeProvince={(id) => {
-              form.setFieldValue("provinceId", id ?? "");
-              form.setFieldValue("cityId", "");
-            }}
-            onChangeCity={(id) => form.setFieldValue("cityId", id ?? "")}
-            onChangeCityText={(text) => form.setFieldValue("cityText", text)}
-            disableCountry
-            required
-            ids={{
-              country: FIELD_IDS.countryCode,
-              province: FIELD_IDS.provinceId,
-              city: FIELD_IDS.cityId,
-            }}
-            errors={{
-              province: form.errors.provinceId as string | undefined,
-              city:
-                (form.errors.cityId as string | undefined) ??
-                (form.errors.cityText as string | undefined),
-            }}
-            labels={{
-              country: t("propertiesNew.fieldCountry"),
-              countryPlaceholder: t("propertiesNew.fieldCountryPlaceholder"),
-              province: t("propertiesNew.fieldProvince"),
-              provincePlaceholder: t("propertiesNew.fieldProvincePlaceholder"),
-              city: t("propertiesNew.fieldCity"),
-              cityPlaceholder: t("propertiesNew.fieldCityPlaceholder"),
-            }}
-          />
-
-          <TextInput
-            id={FIELD_IDS.zipCode}
-            label={t("propertiesNew.fieldPostalCode")}
-            placeholder={t("propertiesNew.fieldPostalCodePlaceholder")}
-            required
-            disabled={loading}
-            {...form.getInputProps("zipCode")}
-          />
-
-          <TextInput
-              id={FIELD_IDS.address}
-              label={t("propertiesNew.fieldAddress")}
-              placeholder={t("propertiesNew.fieldAddressPlaceholder")}
-              required
-              disabled={loading}
-              {...form.getInputProps("address")}
-          />
-
-          <Group grow align="flex-start">
-            <NumberInput
+          <FieldRow>
+            <StepperField
               id={FIELD_IDS.roomsCount}
               label={t("propertiesNew.fieldRooms")}
               min={1}
-              allowDecimal={false}
+              max={50}
+              value={form.values.roomsCount}
+              onChange={(value) => form.setFieldValue("roomsCount", value)}
               disabled={loading}
-              {...form.getInputProps("roomsCount")}
+              error={form.errors.roomsCount}
+              decreaseLabel={t("propertiesNew.roomsDecrease")}
+              increaseLabel={t("propertiesNew.roomsIncrease")}
             />
-
-            <Input.Wrapper
+            <Switch
               label={t("propertiesNew.fieldHasInternet")}
+              description={t("propertiesNew.fieldHasInternetDescription")}
+              checked={form.values.hasInternet}
+              onChange={(e) => form.setFieldValue("hasInternet", e.currentTarget.checked)}
+              disabled={loading}
+              size="md"
+              color="var(--kasify-accent, #4F46E5)"
               styles={{
-                label: {
-                  fontSize: "0.75rem",
-                  fontWeight: 500,
-                  color: "#727272",
-                  margin: 0,
-                  paddingBottom: 0,
-                },
+                label: { fontSize: 13, fontWeight: 500, color: "var(--kasify-ink-2, #334155)", paddingBottom: 0 },
+                description: { fontSize: 12.5, marginBottom: 0 },
               }}
-            >
-              <SegmentedControl
-                fullWidth
-                disabled={loading}
-                styles={{
-                  root: { height: 46 }, // match the 44px input height from the theme in root.tsx
-                  label: {
-                    height: "100%",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  },
-                }}
-                value={form.values.hasInternet ? "yes" : "no"}
-                onChange={(value) =>
-                  form.setFieldValue("hasInternet", value === "yes")
-                }
-                data={[
-                  { value: "yes", label: t("propertiesNew.hasInternetYes") },
-                  { value: "no", label: t("propertiesNew.hasInternetNo") },
-                ]}
-              />
-            </Input.Wrapper>
-          </Group>
+            />
+          </FieldRow>
+        </FormSection>
 
-          <Box mt="md">
-            <Text fw={600} size="lg" mb="md">
-              {t("propertiesNew.sectionAirbnb")}
-            </Text>
+        <FormSection
+          icon={IconMapPin}
+          title={t("propertiesNew.sectionLocation")}
+          description={t("propertiesNew.sectionLocationDescription")}
+        >
+          <TextInput
+            id={FIELD_IDS.address}
+            label={t("propertiesNew.fieldAddress")}
+            placeholder={t("propertiesNew.fieldAddressPlaceholder")}
+            required
+            autoComplete="street-address"
+            disabled={loading}
+            {...form.getInputProps("address")}
+          />
 
+          <FieldRow columns="zip">
+            <TextInput
+              id={FIELD_IDS.zipCode}
+              label={t("propertiesNew.fieldPostalCode")}
+              placeholder={t("propertiesNew.fieldPostalCodePlaceholder")}
+              required
+              inputMode="numeric"
+              autoComplete="postal-code"
+              maxLength={10}
+              disabled={loading}
+              {...form.getInputProps("zipCode")}
+            />
+            <GeoLocationSelect
+              countryCode={form.values.countryCode}
+              provinceId={form.values.provinceId || null}
+              cityId={form.values.cityId || null}
+              cityText={form.values.cityText}
+              onChangeCountry={(code) => {
+                form.setFieldValue("countryCode", code);
+                form.setFieldValue("provinceId", "");
+                form.setFieldValue("cityId", "");
+                form.setFieldValue("cityText", "");
+              }}
+              onChangeProvince={(id) => {
+                form.setFieldValue("provinceId", id ?? "");
+                form.setFieldValue("cityId", "");
+                form.clearFieldError("provinceId");
+              }}
+              onChangeCity={(id) => {
+                form.setFieldValue("cityId", id ?? "");
+                form.clearFieldError("cityId");
+              }}
+              onChangeCityText={(text) => form.setFieldValue("cityText", text)}
+              hideCountry
+              required
+              ids={{
+                country: FIELD_IDS.countryCode,
+                province: FIELD_IDS.provinceId,
+                city: FIELD_IDS.cityId,
+              }}
+              errors={{
+                province: form.errors.provinceId as string | undefined,
+                city:
+                  (form.errors.cityId as string | undefined) ??
+                  (form.errors.cityText as string | undefined),
+              }}
+              labels={{
+                country: t("propertiesNew.fieldCountry"),
+                countryPlaceholder: t("propertiesNew.fieldCountryPlaceholder"),
+                province: t("propertiesNew.fieldProvince"),
+                provincePlaceholder: t("propertiesNew.fieldProvincePlaceholder"),
+                city: t("propertiesNew.fieldCity"),
+                cityPlaceholder: t("propertiesNew.fieldCityPlaceholder"),
+              }}
+            />
+          </FieldRow>
+        </FormSection>
+
+        <FormSection
+          icon={IconCalendarShare}
+          title={t("propertiesNew.sectionChannels")}
+          description={t("propertiesNew.sectionChannelsDescription")}
+          optionalLabel={t("propertiesNew.optional")}
+        >
+          <ChannelConnectCard
+            logo={<IconBrandAirbnb size={24} stroke={1.75} color="#FF385C" />}
+            name="Airbnb"
+            description={t("propertiesNew.channelAirbnbDescription")}
+            connectLabel={t("propertiesNew.connect")}
+            laterLabel={t("propertiesNew.doLater")}
+            helpLabel={t("propertiesNew.whereIsIcal")}
+            helpContent={
+              <ol>
+                <li>{t("propertiesNew.airbnbHelpStep1")}</li>
+                <li>{t("propertiesNew.airbnbHelpStep2")}</li>
+                <li>{t("propertiesNew.airbnbHelpStep3")}</li>
+              </ol>
+            }
+            valid={airbnbValid}
+            validLabel={t("propertiesNew.linkReady")}
+            onLater={() => {
+              form.setFieldValue("airbnbIcalUrl", "");
+              form.clearFieldError("airbnbIcalUrl");
+            }}
+            disabled={loading}
+          >
             <TextInput
               id={FIELD_IDS.airbnbIcalUrl}
               label={t("propertiesNew.fieldAirbnbLabel")}
-              description={t("propertiesNew.fieldAirbnbDescription")}
               placeholder={t("propertiesNew.fieldAirbnbPlaceholder")}
+              type="url"
+              inputMode="url"
+              autoComplete="off"
               disabled={loading}
               {...form.getInputProps("airbnbIcalUrl")}
-              styles={{ input: { paddingRight: 36 } }}
               rightSectionPointerEvents="auto"
-              rightSection={
-                form.values.airbnbIcalUrl && (
-                  <CloseButton
-                    size="sm"
-                    onClick={() => form.setFieldValue("airbnbIcalUrl", "")}
-                    aria-label={t("propertiesNew.clearUrl")}
-                  />
-                )
-              }
+              rightSection={clearableUrl("airbnbIcalUrl")}
             />
-            <Text size="xs" c="dimmed" mt="xs">
-              {t("propertiesNew.fieldAirbnbSyncNotice")}
-            </Text>
-          </Box>
+          </ChannelConnectCard>
 
-          <Box mt="md">
-            <Text fw={600} size="lg" mb="md">
-              {t("propertiesNew.sectionBooking")}
-            </Text>
-
+          <ChannelConnectCard
+            logo={<IconBrandBooking size={24} stroke={1.75} color="#003B95" />}
+            name="Booking.com"
+            description={t("propertiesNew.channelBookingDescription")}
+            connectLabel={t("propertiesNew.connect")}
+            laterLabel={t("propertiesNew.doLater")}
+            helpLabel={t("propertiesNew.whereIsIcal")}
+            helpContent={
+              <ol>
+                <li>{t("propertiesNew.bookingHelpStep1")}</li>
+                <li>{t("propertiesNew.bookingHelpStep2")}</li>
+                <li>{t("propertiesNew.bookingHelpStep3")}</li>
+              </ol>
+            }
+            valid={bookingValid}
+            validLabel={t("propertiesNew.linkReady")}
+            onLater={() => {
+              form.setFieldValue("bookingIcalUrl", "");
+              form.clearFieldError("bookingIcalUrl");
+            }}
+            disabled={loading}
+          >
             <TextInput
               id={FIELD_IDS.bookingIcalUrl}
               label={t("propertiesNew.fieldBookingLabel")}
-              description={t("propertiesNew.fieldBookingDescription")}
               placeholder={t("propertiesNew.fieldBookingPlaceholder")}
+              type="url"
+              inputMode="url"
+              autoComplete="off"
               disabled={loading}
               {...form.getInputProps("bookingIcalUrl")}
-              styles={{ input: { paddingRight: 36 } }}
               rightSectionPointerEvents="auto"
-              rightSection={
-                form.values.bookingIcalUrl && (
-                  <CloseButton
-                    size="sm"
-                    onClick={() => form.setFieldValue("bookingIcalUrl", "")}
-                    aria-label={t("propertiesNew.clearUrl")}
-                  />
-                )
-              }
+              rightSection={clearableUrl("bookingIcalUrl")}
             />
-            <Text size="xs" c="dimmed" mt="xs">
-              {t("propertiesNew.fieldBookingSyncNotice")}
-            </Text>
-          </Box>
+          </ChannelConnectCard>
+        </FormSection>
 
-          <Group justify="flex-end" mt="xl">
-            <SecondaryButton onClick={() => navigate("/properties")}>
-              {t("propertiesNew.cancel")}
-            </SecondaryButton>
-            <MainButton
-              type="submit"
-              loading={loading}
-              leftSection={<IconCheck size={16} />}
-            >
-              {loading ? t("propertiesNew.creating") : t("propertiesNew.create")}
-            </MainButton>
-          </Group>
-        </Stack>
-      </Box>
+        <StickyFormActions
+          hint={t("propertiesNew.requiredHint")}
+          cancelLabel={t("propertiesNew.cancel")}
+          onCancel={() => navigate("/properties")}
+          submitLabel={t("propertiesNew.create")}
+          submittingLabel={t("propertiesNew.creating")}
+          submitting={loading}
+          submitIcon={<IconCheck size={18} stroke={2.25} />}
+        />
+      </FormCard>
     </Container>
   );
 }

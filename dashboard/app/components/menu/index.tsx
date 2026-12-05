@@ -15,8 +15,7 @@ import {
   IconUsers,
   type Icon,
 } from "@tabler/icons-react";
-import { Suspense } from "react";
-import { Await, Link, useFetcher, useLocation } from "react-router";
+import { Link, useFetcher, useLocation } from "react-router";
 import {
   ActionIcon,
   Avatar,
@@ -30,19 +29,10 @@ import type { SessionUser } from "~/types/user";
 import classes from "./index.module.css";
 import { getDocsUrl } from "~/lib/public-url";
 
-/** Counters shown next to menu items. `null` means "unknown" and hides the badge. */
-export type NavCounts = {
-  checkinsToday: number | null;
-  pendingTasks: number | null;
-};
-
-type CountKey = keyof NavCounts;
-
 type NavItem = {
   label: string;
   icon: Icon;
   path: string;
-  count?: { key: CountKey; tone: "accent" | "neutral"; label: string };
 };
 
 type NavSection = {
@@ -53,7 +43,6 @@ type NavSection = {
 
 interface MainMenuProps {
   user: SessionUser | null;
-  navCounts?: Promise<NavCounts> | NavCounts;
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
 }
@@ -65,7 +54,6 @@ const LANGUAGES = [
 
 export function MainMenu({
   user,
-  navCounts,
   collapsed = false,
   onToggleCollapsed,
 }: MainMenuProps) {
@@ -80,19 +68,9 @@ export function MainMenu({
       key: "daily",
       label: t("nav.section.daily"),
       items: [
-        {
-          label: t("nav.timeline"),
-          icon: IconCalendar,
-          path: "/timeline",
-          count: { key: "checkinsToday", tone: "accent", label: t("nav.checkinsToday") },
-        },
+        { label: t("nav.timeline"), icon: IconCalendar, path: "/timeline" },
         { label: t("nav.calendar"), icon: IconCalendarMonth, path: "/calendar" },
-        {
-          label: t("nav.tasks"),
-          icon: IconChecklist,
-          path: "/tasks",
-          count: { key: "pendingTasks", tone: "neutral", label: t("nav.pendingTasks") },
-        },
+        { label: t("nav.tasks"), icon: IconChecklist, path: "/tasks" },
       ],
     },
     {
@@ -119,30 +97,6 @@ export function MainMenu({
     fetcher.submit({ locale: code }, { method: "post", action: "/api/set-locale" });
   };
 
-  const renderCount = (item: NavItem, active: boolean) => {
-    const activeDot = active && !collapsed ? <span className={classes.activeDot} aria-hidden="true" /> : null;
-    if (!item.count || !navCounts) return activeDot;
-    const { key, tone, label } = item.count;
-    return (
-      <Suspense fallback={activeDot}>
-        <Await resolve={navCounts} errorElement={activeDot}>
-          {(counts: NavCounts) => {
-            const value = counts?.[key];
-            if (!value) return activeDot;
-            const text = value > 99 ? "99+" : String(value);
-            return collapsed ? (
-              <span className={classes.badgeDot} data-tone={tone} role="img" aria-label={`${label}: ${value}`} />
-            ) : (
-              <span className={classes.badge} data-tone={tone} aria-label={`${label}: ${value}`}>
-                {text}
-              </span>
-            );
-          }}
-        </Await>
-      </Suspense>
-    );
-  };
-
   const renderLink = (item: NavItem) => {
     const active = isActive(item.path);
     const link = (
@@ -157,7 +111,7 @@ export function MainMenu({
       >
         <item.icon className={classes.linkIcon} stroke={1.75} />
         {!collapsed && <span className={classes.linkLabel}>{item.label}</span>}
-        {renderCount(item, active)}
+        {active && !collapsed && <span className={classes.activeDot} aria-hidden="true" />}
       </Link>
     );
     return collapsed ? (
