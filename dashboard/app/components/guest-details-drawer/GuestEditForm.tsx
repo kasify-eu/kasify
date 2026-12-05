@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
-  Button,
   Select,
   SimpleGrid,
   Stack,
@@ -17,6 +16,7 @@ import { validateDocumentSupportNumber } from "~/lib/document-support-number";
 import type { Guest } from "~/types/bookings";
 import type { GuestRegistrationRequest } from "~/types/checkin";
 import { SPAIN_ALPHA3, type GeoCountry } from "~/types/geo";
+import { KitButton } from "~/components/modal-kit";
 import classes from "./guest-details-drawer.module.css";
 
 const ADULT_AGE = 14;
@@ -604,12 +604,12 @@ export function GuestEditForm({
         </Stack>
       </div>
       <div className={classes.formFooter}>
-        <Button variant="default" onClick={onCancel} disabled={loading}>
+        <KitButton size="sm" variant="secondary" onClick={onCancel} disabled={loading}>
           {t("guestDetailsDrawer.cancel") as string}
-        </Button>
-        <Button onClick={handleSubmit} loading={loading}>
+        </KitButton>
+        <KitButton size="sm" onClick={handleSubmit} loading={loading}>
           {t("guestDetailsDrawer.save") as string}
-        </Button>
+        </KitButton>
       </div>
     </div>
   );

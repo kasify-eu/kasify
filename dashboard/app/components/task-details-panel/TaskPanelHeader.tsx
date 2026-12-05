@@ -10,7 +10,7 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import { Menu } from "@mantine/core";
-import { MainButton } from "~/components/main-button/main-button";
+import { KitButton } from "~/components/modal-kit";
 import { ScheduleEditor } from "~/components/schedule-editor/schedule-editor";
 import type { Task, TaskType } from "~/types/tasks";
 import classes from "~/components/details-drawer/details-drawer.module.css";
@@ -138,21 +138,12 @@ export function TaskPanelHeader({
 
       {scheduleDirty && (
         <div className={classes.stayTimesFoot}>
-          <MainButton
-            variant="ghost"
-            onClick={onCancelSchedule}
-            disabled={scheduleSaving}
-          >
+          <KitButton size="sm" variant="secondary" onClick={onCancelSchedule} disabled={scheduleSaving}>
             {t("bookingDetails.cancel") as string}
-          </MainButton>
-          <MainButton
-            variant="primary"
-            onClick={onSaveSchedule}
-            loading={scheduleSaving}
-            disabled={!scheduleValid}
-          >
+          </KitButton>
+          <KitButton size="sm" onClick={onSaveSchedule} loading={scheduleSaving} disabled={!scheduleValid}>
             {t("bookingDetails.save") as string}
-          </MainButton>
+          </KitButton>
         </div>
       )}
     </div>

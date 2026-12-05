@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Button, Drawer, Menu, Modal, Stack, Text } from "@mantine/core";
+import { Drawer, Menu } from "@mantine/core";
 import { IconDotsVertical, IconPencil, IconTrash } from "@tabler/icons-react";
 import type { Guest } from "~/types/bookings";
 import type { GuestRegistrationRequest } from "~/types/checkin";
@@ -13,6 +13,7 @@ import {
   PersonalSection,
   ResidenceSection,
 } from "./GuestSections";
+import { ConfirmModal } from "~/components/modal-kit";
 
 export type GuestDetailsDrawerMode = "view" | "edit" | "create";
 
@@ -238,72 +239,18 @@ export function GuestDetailsDrawer({
       </div>
     </Drawer>
 
-    <Modal
+    <ConfirmModal
       opened={deleteConfirmOpened}
       onClose={() => setDeleteConfirmOpened(false)}
-      withCloseButton={false}
-      centered
-      size="md"
-      radius={32}
-      padding={0}
+      onConfirm={handleConfirmDelete}
+      loading={deleting}
       zIndex={400}
-      styles={{
-        content: {
-          borderRadius: 32,
-          overflow: "hidden",
-        },
-      }}
-    >
-      <Box className="p-8">
-        <div className="flex justify-between items-start mb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-              <IconTrash size={24} className="text-red-600" />
-            </div>
-            <Text size="xl" fw={700} className="tracking-tight text-slate-900">
-              {t("guestDetailsDrawer.deleteConfirmTitle") as string}
-            </Text>
-          </div>
-          <button
-            onClick={() => setDeleteConfirmOpened(false)}
-            className="p-2 hover:bg-slate-100 rounded-full transition-colors"
-          >
-            <svg className="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <Stack gap="md">
-          <Text size="sm" c="dimmed">
-            {t("guestDetailsDrawer.deleteConfirmBody") as string}
-          </Text>
-
-          <div className="flex gap-3 mt-4">
-            <Button
-              variant="light"
-              color="gray"
-              fullWidth
-              radius={16}
-              onClick={() => setDeleteConfirmOpened(false)}
-              styles={{ root: { height: 48, fontWeight: 600 } }}
-            >
-              {t("common.cancel") as string}
-            </Button>
-            <Button
-              color="red"
-              fullWidth
-              radius={16}
-              loading={deleting}
-              onClick={handleConfirmDelete}
-              styles={{ root: { height: 48, fontWeight: 600 } }}
-            >
-              {t("guestDetailsDrawer.delete") as string}
-            </Button>
-          </div>
-        </Stack>
-      </Box>
-    </Modal>
+      icon={<IconTrash size={20} />}
+      title={t("guestDetailsDrawer.deleteConfirmTitle") as string}
+      body={t("guestDetailsDrawer.deleteConfirmBody") as string}
+      cancelLabel={t("common.cancel") as string}
+      confirmLabel={t("guestDetailsDrawer.delete") as string}
+    />
     </>
   );
 }

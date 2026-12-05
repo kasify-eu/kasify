@@ -300,23 +300,6 @@ function RowActions({
 
   let primary: React.ReactNode = null;
   switch (activity.type) {
-    case "check_in":
-      if (booking && !isOwnerStay(booking.channel)) {
-        // TODO(agenda): wire "Enviar instrucciones" once the API exposes an
-        // endpoint to (re)send the check-in instructions to the guest.
-        primary = (
-          <button
-            type="button"
-            className={classes.action}
-            disabled
-            title={t("timeline.actions.comingSoon")}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {t("timeline.actions.sendInstructions")}
-          </button>
-        );
-      }
-      break;
     case "check_out":
       if (handlers.onAssignCleaning) {
         primary = (

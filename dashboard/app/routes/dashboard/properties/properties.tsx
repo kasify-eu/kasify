@@ -1,16 +1,41 @@
 import {useEffect, useState} from "react";
-import {ActionIcon, Container, Group, SimpleGrid} from "@mantine/core";
-import {redirect, useLoaderData, useNavigate, useSearchParams} from "react-router";
+import {Container} from "@mantine/core";
+import {redirect, useLoaderData, useSearchParams} from "react-router";
 import { useTranslation } from "react-i18next";
+import dayjs from "dayjs";
+import {IconTicket} from "@tabler/icons-react";
 import {ApiClient, createApiConfig, handleApiError} from "~/lib/api-client";
 import type {Route} from "./+types/properties";
-import {ContentHeader} from "~/components/content-header";
 import {LoaderError} from "~/components/loader-error";
-import {Property} from "~/components/property";
-import {EmptyState} from "~/components/empty-state/empty-state";
-import {MainButton} from "~/components/main-button/main-button";
+import {ListHeader, ListPage} from "~/components/list-kit";
+import {PropertiesEmpty, PropertyCard, PropertyGrid} from "~/components/property-card";
 import {PropertyJoinModal, type PropertyJoinInitialState} from "~/components/property-join-modal";
-import {IconPlus, IconTicket} from "@tabler/icons-react";
+import {propertyColor} from "~/lib/agenda";
+import {ISO} from "~/lib/list-periods";
+import {computePropertyStats, OCCUPANCY_DAYS, type PropertyStats} from "~/lib/property-stats";
+import type {Booking} from "~/types/bookings";
+
+const BOOKINGS_PAGE_SIZE = 100;
+const MAX_BOOKING_PAGES = 5;
+
+/**
+ * Bookings of the next OCCUPANCY_DAYS for every property, in one paged GET /bookings.
+ * Best-effort: the cards still render (without the booking parts) if it fails.
+ */
+async function loadStats(apiClient: ApiClient, today: string): Promise<Record<string, PropertyStats> | null> {
+  const to = dayjs(today).add(OCCUPANCY_DAYS, "day").format(ISO);
+  try {
+    const fetchPage = (page: number) =>
+      apiClient.getBookings({from: today, to, page, size: BOOKINGS_PAGE_SIZE});
+    const first = await fetchPage(0);
+    const pages = Math.min(MAX_BOOKING_PAGES, Math.ceil(first.data.total / BOOKINGS_PAGE_SIZE));
+    const rest = await Promise.all(Array.from({length: Math.max(0, pages - 1)}, (_, i) => fetchPage(i + 1)));
+    const bookings: Booking[] = [first, ...rest].flatMap((r) => r.data.bookings);
+    return computePropertyStats(bookings, today);
+  } catch {
+    return null;
+  }
+}
 
 export async function loader({ request }: Route.LoaderArgs) {
   const apiClient = await ApiClient.createAuthenticated(
@@ -40,12 +65,13 @@ export async function loader({ request }: Route.LoaderArgs) {
     }
   }
 
+  const today = dayjs().format(ISO);
   try {
-    const response = await apiClient.getProperties();
-    return { data: response.data, error: null, invitationResult };
+    const [response, stats] = await Promise.all([apiClient.getProperties(), loadStats(apiClient, today)]);
+    return { data: response.data, stats, error: null, invitationResult };
   } catch (error) {
     const apiError = handleApiError(error);
-    return { data: null, error: apiError.message, invitationResult };
+    return { data: null, stats: null, error: apiError.message, invitationResult };
   }
 }
 
@@ -82,8 +108,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function DashboardProperties() {
-  const { data, error, invitationResult } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const { data, stats, error, invitationResult } = useLoaderData<typeof loader>();
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [joinModalOpened, setJoinModalOpened] = useState(!!invitationResult);
@@ -102,74 +127,53 @@ export default function DashboardProperties() {
     return <LoaderError title={t("properties.title")} />;
   }
 
+  const properties = data.properties;
+  const propertyIds = properties.map((p) => p.id);
+  const occupiedNow = stats ? properties.filter((p) => stats[p.id]?.current).length : 0;
+  const openJoin = () => setJoinModalOpened(true);
+
+  const summary =
+    properties.length === 0
+      ? undefined
+      : [
+          t("properties.count", { count: properties.length }),
+          occupiedNow > 0 ? t("properties.occupiedNow", { count: occupiedNow }) : null,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+
   return (
     <Container fluid={true}>
-      <ContentHeader
-        title={t("properties.title")}
-        subtitle={t("properties.subtitle")}
-        right={
-          <Group gap="sm">
-            <MainButton
-                leftSection={<IconPlus size={18}/>}
-                onClick={() => navigate("/properties/new")}
-                visibleFrom="sm"
-            >
-              {t("properties.add")}
-            </MainButton>
-            <ActionIcon
-                variant="filled"
-                color="#0F172A"
-                size="lg"
-                radius="xl"
-                onClick={() => navigate("/properties/new")}
-                hiddenFrom="sm"
-            >
-              <IconPlus size={18}/>
-            </ActionIcon>
-            <MainButton
-                variant="default"
-                leftSection={<IconTicket size={18}/>}
-                onClick={() => setJoinModalOpened(true)}
-                visibleFrom="sm"
-            >
-              {t("properties.join")}
-            </MainButton>
-            <ActionIcon
-                variant="default"
-                size="lg"
-                radius="xl"
-                onClick={() => setJoinModalOpened(true)}
-                hiddenFrom="sm"
-            >
-              <IconTicket size={18}/>
-            </ActionIcon>
-          </Group>
-        }
-      />
+      <ListPage>
+        <ListHeader
+          title={t("properties.title")}
+          summary={summary}
+          secondaryAction={{ label: t("properties.join"), icon: <IconTicket size={18} stroke={2} />, onClick: openJoin }}
+          action={{ label: t("properties.add"), to: "/properties/new" }}
+        />
+
+        {properties.length === 0 ? (
+          <PropertiesEmpty onJoin={openJoin} />
+        ) : (
+          <PropertyGrid>
+            {properties.map((property) => (
+              <PropertyCard
+                key={property.id}
+                property={property}
+                color={propertyColor(property.id, propertyIds)}
+                stats={stats?.[property.id]}
+                statsLoaded={!!stats}
+              />
+            ))}
+          </PropertyGrid>
+        )}
+      </ListPage>
 
       <PropertyJoinModal
           opened={joinModalOpened}
           onClose={() => setJoinModalOpened(false)}
           initialState={invitationResult}
       />
-
-      {data.properties.length === 0 ? (
-        <EmptyState
-          title={t("properties.emptyTitle")}
-          image="/icons/house-duotone.svg"
-          subtitle={t("properties.emptySubtitle")}
-        />
-      ) : (
-          <SimpleGrid
-              cols={{base: 1, sm: 1, md: 2, lg: 3, xl: 4}}
-              spacing="xl"
-              pb="xl"
-          >
-          {data.properties.map((property) => (
-            <Property key={property.id} property={property} />
-          ))}
-          </SimpleGrid>
-      )}
     </Container>
   );
 }

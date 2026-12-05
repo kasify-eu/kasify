@@ -26,6 +26,21 @@ const theme = createTheme({
   primaryColor: "gray",
   fontFamily: '"Inter", system-ui, sans-serif',
   components: {
+    // Every modal: modal kit look (app/components/modal-kit) by default.
+    Modal: {
+      defaultProps: {
+        radius: 18,
+        padding: 28,
+        centered: true,
+        overlayProps: { backgroundOpacity: 0.45, color: "#0F172A", blur: 2 },
+      },
+      styles: {
+        content: { borderRadius: 18 },
+        header: { padding: "24px 28px 0", minHeight: 0 },
+        title: { fontSize: 20, fontWeight: 700, letterSpacing: "-0.01em", color: "#0F172A" },
+        close: { borderRadius: 999, color: "#94A3B8" },
+      },
+    },
     TextInput: {
       styles: {
         label: {

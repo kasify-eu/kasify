@@ -7,11 +7,10 @@ import {LoaderError} from "~/components/loader-error";
 import {ApiClient, createApiConfig, handleApiError} from "~/lib/api-client";
 import type {Route} from "./+types/index";
 import type {IntegrationsResponse} from "~/types/integrations";
-import {IconArrowRight, IconCalendarShare, IconPlugConnected, IconPlus} from "@tabler/icons-react";
+import {IconArrowRight, IconCalendarShare, IconPlugConnected} from "@tabler/icons-react";
 import {Link} from "react-router";
 import emptyClasses from "./integrations-empty.module.css";
-import {ContentHeader} from "~/components/content-header";
-import {MainButton} from "~/components/main-button/main-button";
+import {ListHeader, ListPage} from "~/components/list-kit";
 
 export async function loader({ request }: Route.LoaderArgs) {
   try {
@@ -289,15 +288,16 @@ export default function IntegrationsPage() {
 
   return (
     <Container fluid={true}>
-      {/* Header */}
-      <ContentHeader title={t("integrations.title")} subtitle={t("integrations.subtitle")} right={
-          <MainButton
-              leftSection={<IconPlus size={18} />}
-              onClick={() => setModalOpened(true)}
-          >
-              {t("integrations.add")}
-          </MainButton>
-      } />
+      <ListPage>
+        <ListHeader
+          title={t("integrations.title")}
+          summary={
+            hasIntegrations
+              ? t("integrations.connectedCount", { count: configuredIntegrations.length })
+              : t("integrations.subtitle")
+          }
+          action={{ label: t("integrations.add"), onClick: () => setModalOpened(true) }}
+        />
 
       {/* Integration cards grid */}
       <style>{`
@@ -324,6 +324,7 @@ export default function IntegrationsPage() {
       ) : (
         <IntegrationsEmpty onSelect={handleIntegrationSelect} />
       )}
+      </ListPage>
 
       <IntegrationSelectionModal
         opened={modalOpened}

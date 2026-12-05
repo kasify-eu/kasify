@@ -1,5 +1,5 @@
 import {ApiClient, createApiConfig, handleApiError} from "~/lib/api-client";
-import {Link, redirect, useActionData, useLoaderData, useNavigate, useNavigation} from "react-router";
+import {Link, redirect, useActionData, useLoaderData, useNavigate, useNavigation, useSearchParams} from "react-router";
 import {Container, Select, Stack, Text, Textarea, TextInput} from "@mantine/core";
 import {DatePickerInput} from "@mantine/dates";
 import {
@@ -182,9 +182,14 @@ export default function NewBooking() {
     const isSubmitting = navigation.state === "submitting";
 
     const {t, i18n} = useTranslation();
-    // With a single property there's nothing to choose.
+    // Preselected from ?property_id= (e.g. "Nueva reserva" on a property page); with a single
+    // property there's nothing to choose.
+    const [searchParams] = useSearchParams();
+    const requestedProperty = searchParams.get("property_id");
     const [selectedProperty, setSelectedProperty] = useState<string | null>(
-        properties.length === 1 ? properties[0].id : null,
+        properties.some((p) => p.id === requestedProperty)
+            ? requestedProperty
+            : properties.length === 1 ? properties[0].id : null,
     );
     const [paymentType, setPaymentType] = useState<string | null>(DEFAULT_PAYMENT_TYPE);
     const [channel, setChannel] = useState<string>(DEFAULT_BOOKING_CHANNEL);
