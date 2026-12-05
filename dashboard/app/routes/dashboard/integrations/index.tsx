@@ -3,12 +3,13 @@ import {IntegrationSelectionModal} from "~/components/integration-selection-moda
 import {useState} from "react";
 import {useLoaderData, useNavigate} from "react-router";
 import { useTranslation } from "react-i18next";
-import {EmptyState} from "~/components/empty-state/empty-state";
 import {LoaderError} from "~/components/loader-error";
 import {ApiClient, createApiConfig, handleApiError} from "~/lib/api-client";
 import type {Route} from "./+types/index";
 import type {IntegrationsResponse} from "~/types/integrations";
-import {IconPlus} from "@tabler/icons-react";
+import {IconArrowRight, IconCalendarShare, IconPlugConnected, IconPlus} from "@tabler/icons-react";
+import {Link} from "react-router";
+import emptyClasses from "./integrations-empty.module.css";
 import {ContentHeader} from "~/components/content-header";
 import {MainButton} from "~/components/main-button/main-button";
 
@@ -207,6 +208,61 @@ function getConfiguredIntegrations(data: IntegrationsResponse) {
   return result;
 }
 
+// The integrations the page can connect today (same set as the selection modal).
+const AVAILABLE_INTEGRATIONS = [
+  { id: "nuki", name: "Nuki", image: "/imgs/brands/nuki.svg", kindKey: "integrations.empty.kindLock", descriptionKey: "integrations.empty.nuki" },
+  { id: "unifi", name: "Unifi Access", image: "/imgs/brands/unifi.svg", kindKey: "integrations.empty.kindLock", descriptionKey: "integrations.empty.unifi" },
+  { id: "ses-hospedajes", name: "SES Hospedajes", image: "/imgs/brands/ses-hospedajes.svg", kindKey: "integrations.empty.kindRegistry", descriptionKey: "integrations.empty.ses" },
+] as const;
+
+function IntegrationsEmpty({ onSelect }: { onSelect: (id: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <section className={emptyClasses.empty} aria-labelledby="integrations-empty-title">
+      <span className={emptyClasses.badge} aria-hidden="true">
+        <IconPlugConnected size={26} stroke={1.75} />
+      </span>
+      <div className={emptyClasses.text}>
+        <h2 id="integrations-empty-title" className={emptyClasses.title}>
+          {t("integrations.empty.title")}
+        </h2>
+        <p className={emptyClasses.subtitle}>{t("integrations.empty.subtitle")}</p>
+      </div>
+
+      <ul className={emptyClasses.options}>
+        {AVAILABLE_INTEGRATIONS.map((integration) => (
+          <li key={integration.id}>
+            <button
+              type="button"
+              className={emptyClasses.option}
+              onClick={() => onSelect(integration.id)}
+              aria-label={t("integrations.empty.connectNamed", { name: integration.name })}
+            >
+              <span className={emptyClasses.logo}>
+                <img src={integration.image} alt="" />
+              </span>
+              <span className={emptyClasses.optionKind}>{t(integration.kindKey)}</span>
+              <span className={emptyClasses.optionDescription}>{t(integration.descriptionKey)}</span>
+              <span className={emptyClasses.optionCta}>
+                {t("integrations.empty.connect")}
+                <IconArrowRight size={14} stroke={2} />
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <p className={emptyClasses.note}>
+        <IconCalendarShare size={18} stroke={1.75} />
+        <span>
+          {t("integrations.empty.calendarsNote")}{" "}
+          <Link to="/properties">{t("integrations.empty.calendarsLink")}</Link>
+        </span>
+      </p>
+    </section>
+  );
+}
+
 export default function IntegrationsPage() {
   const { data, error } = useLoaderData<typeof loader>();
   const { t } = useTranslation();
@@ -266,11 +322,7 @@ export default function IntegrationsPage() {
           ))}
         </SimpleGrid>
       ) : (
-        <EmptyState
-          title={t("integrations.emptyTitle")}
-          image="/icons/gears.svg"
-          subtitle={t("integrations.emptySubtitle")}
-        />
+        <IntegrationsEmpty onSelect={handleIntegrationSelect} />
       )}
 
       <IntegrationSelectionModal

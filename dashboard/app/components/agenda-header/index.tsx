@@ -33,11 +33,6 @@ export function AgendaHeader({ now, firstName, counts }: AgendaHeaderProps) {
             {t("timeline.chips.checkoutsThisWeek", { count: counts.checkoutsThisWeek })}
           </span>
         )}
-        {counts.cleaningsScheduled > 0 && (
-          <span className={classes.chip} data-tone="neutral">
-            {t("timeline.chips.cleaningsScheduled", { count: counts.cleaningsScheduled })}
-          </span>
-        )}
       </div>
     </header>
   );

@@ -54,7 +54,6 @@ export function currentHourMinute(now: Date): string {
 export type AgendaCounts = {
   checkinsTomorrow: number;
   checkoutsThisWeek: number;
-  cleaningsScheduled: number;
 };
 
 /** Header chip counts, computed from the timeline the Agenda already loads. */
@@ -63,16 +62,14 @@ export function computeAgendaCounts(timeline: TimelineGroup[], now: Date): Agend
   const daysToSunday = 7 - zonedParts(now).weekday;
   let checkinsTomorrow = 0;
   let checkoutsThisWeek = 0;
-  let cleaningsScheduled = 0;
   for (const group of timeline) {
     if (group.date_offset < 0) continue;
     for (const a of group.activities) {
       if (a.type === "check_in" && group.date_offset === 1) checkinsTomorrow++;
       if (a.type === "check_out" && group.date_offset <= daysToSunday) checkoutsThisWeek++;
-      if (a.type === "cleaning") cleaningsScheduled++;
     }
   }
-  return { checkinsTomorrow, checkoutsThisWeek, cleaningsScheduled };
+  return { checkinsTomorrow, checkoutsThisWeek };
 }
 
 const KIND_ORDER: Activity["type"][] = [

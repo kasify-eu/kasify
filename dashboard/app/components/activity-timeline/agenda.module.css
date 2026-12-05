@@ -114,7 +114,7 @@
 
 .row {
   display: grid;
-  grid-template-columns: 72px var(--node) minmax(0, 1fr) auto;
+  grid-template-columns: 84px var(--node) minmax(0, 1fr) auto;
   grid-template-areas: "time node content actions";
   column-gap: 16px;
   align-items: start;
@@ -141,12 +141,15 @@
   align-items: flex-end;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  padding-top: 7px;
+  white-space: nowrap;
+  /* Time + label, centred as a block on the row (and so on the node). */
+  align-self: center;
+  justify-content: center;
 }
 
 .timeMain {
   font-family: inherit;
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.01em;
@@ -154,17 +157,17 @@
 }
 
 .timeMainQuiet {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--ink-3);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  padding-top: 4px;
+  padding-top: 0;
 }
 
 .timeSub {
-  margin-top: 5px;
-  font-size: 11px;
+  margin-top: 4px;
+  font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -172,8 +175,8 @@
 }
 
 .timeEnd {
-  margin-top: 4px;
-  font-size: 13px;
+  margin-top: 3px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--ink-3);
 }
@@ -199,13 +202,19 @@
   background: var(--line);
 }
 
+/* In event rows the node sits at the row's vertical centre, so the rail is
+   trimmed at 50% above the first node and below the last one. */
+.row .nodeCol {
+  display: flex;
+  align-items: center;
+}
+
 .row[data-position="first"] .nodeCol::before {
-  top: calc(var(--row-pad-y) + var(--node) / 2);
+  top: 50%;
 }
 
 .row[data-position="last"] .nodeCol::before {
-  bottom: auto;
-  height: calc(var(--row-pad-y) + var(--node) / 2);
+  bottom: 50%;
 }
 
 .row[data-position="single"] .nodeCol::before {
@@ -251,6 +260,8 @@
 .content {
   grid-area: content;
   min-width: 0;
+  /* A little extra air between the node and the event text. */
+  padding-left: 8px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -431,10 +442,10 @@
 
 .actions {
   grid-area: actions;
+  align-self: center;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-top: 3px;
   opacity: 0;
   transition: opacity 150ms;
 }
@@ -566,6 +577,8 @@
   }
 
   .time {
+    height: auto;
+    justify-content: flex-start;
     flex-direction: row;
     align-items: baseline;
     gap: 6px;
@@ -618,6 +631,7 @@
   .content {
     gap: 6px;
     padding-top: 0;
+    padding-left: 0;
   }
 
   .title {
