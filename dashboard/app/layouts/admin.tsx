@@ -14,6 +14,7 @@ import { userContext } from "~/context";
 import { authMiddleware } from "~/middleware/auth";
 import type { Route } from "./+types/admin";
 import { MainButton } from "~/components/main-button/main-button";
+import { clearPreferences } from "~/lib/preferences";
 import classes from "~/components/menu/index.module.css";
 
 export const middleware = [authMiddleware];
@@ -125,6 +126,7 @@ export default function AdminLayout() {
             <MainButton
               component="a"
               href="/kinde-auth/logout"
+              onClick={() => clearPreferences(user?.id)}
               fullWidth={true}
               leftSection={<IconLogout size={18} />}
             >

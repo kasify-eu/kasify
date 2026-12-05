@@ -71,6 +71,7 @@ class CalendarEvent(
                         childrenCount = row[BookingsTable.childrenCount]?.takeIf { it > 0 },
                         infantsCount = row[BookingsTable.infantsCount]?.takeIf { it > 0 },
                         channel = row[BookingsTable.channel],
+                        status = row[BookingsTable.status],
                     )
             }
 

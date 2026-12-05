@@ -119,10 +119,15 @@ List and read bookings, with fields filtered by the caller's role.
   - **Contractor:** 403 on the property and single-booking endpoints; `GET /v1/bookings` leaves
     out the bookings of those properties. Their only booking view is the
     `booking_context` on a cleaning task (see crew-access).
-  - The dashboard list splits bookings into Upcoming, In progress, Past and Cancelled.
+  - List filters: `from`/`to` keep stays overlapping that range; `status` (`confirmed` or
+    `cancelled`); `checkout_before` keeps stays whose check-out date is before that day;
+    `sort_descending=true` lists the newest check-in first (default: oldest first).
+  - The dashboard list splits bookings into Upcoming, In progress, Past and Cancelled, one
+    `GET /v1/bookings` query per tab over the chosen period (its `total` is the tab's count).
     Cancelled bookings appear only under Cancelled, with a "Cancelled" badge and struck-through
     dates, and never count towards the other three or show as an ongoing stay.
-- **Tests:** `BookingsPropertiesAccessControlTest`.
+- **Tests:** `BookingsPropertiesAccessControlTest`; filters in `BookingsDateOverlapFilterTest`
+  and `BookingsStatusFilterTest`.
 
 ### BOOK-003 · Edit a booking
 status: partial

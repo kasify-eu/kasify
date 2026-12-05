@@ -229,16 +229,25 @@ export class ApiClient {
     propertyId?: string;
     query?: string;
     channel?: string;
+    /** "confirmed" or "cancelled". */
+    status?: "confirmed" | "cancelled";
+    /** Only stays checking out before this day (exclusive). */
+    checkoutBefore?: string;
+    /** Newest check-in first. */
+    sortDescending?: boolean;
     page?: number;
     size?: number;
   } = {}): Promise<ApiResponse<BookingsResponse>> {
-    const { from, to, propertyId, query, channel, page = 0, size = 15 } = filters;
+    const { from, to, propertyId, query, channel, status, checkoutBefore, sortDescending, page = 0, size = 15 } = filters;
     const params: Record<string, string> = { page: String(page), size: String(size) };
     if (from) params.from = from;
     if (to) params.to = to;
     if (propertyId) params.property_id = propertyId;
     if (query) params.query = query;
     if (channel) params.channel = channel;
+    if (status) params.status = status;
+    if (checkoutBefore) params.checkout_before = checkoutBefore;
+    if (sortDescending) params.sort_descending = "true";
     return this.get<BookingsResponse>("/bookings", params);
   }
 

@@ -19,6 +19,7 @@ import { Avatar, Drawer } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { useMediaQuery } from "@mantine/hooks";
 import type { SessionUser } from "~/types/user";
+import { clearPreferences } from "~/lib/preferences";
 import { getDocsUrl } from "~/lib/public-url";
 import classes from "./index.module.css";
 
@@ -203,7 +204,7 @@ export function MobileNav({ user }: { user?: SessionUser | null }) {
             <IconBook size={22} stroke={1.75} className={classes.sheetRowIcon} />
             <span>{t("nav.documentation")}</span>
           </a>
-          <a href="/kinde-auth/logout" className={classes.sheetRow}>
+          <a href="/kinde-auth/logout" className={classes.sheetRow} onClick={() => clearPreferences(user?.id)}>
             <IconLogout size={22} stroke={1.75} className={classes.sheetRowIcon} />
             <span>{t("nav.logout")}</span>
           </a>

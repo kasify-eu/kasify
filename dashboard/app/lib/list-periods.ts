@@ -8,42 +8,43 @@ import dayjs, { type Dayjs } from "dayjs";
 
 export const ISO = "YYYY-MM-DD";
 
-export type PeriodKey = "7d" | "30d" | "3m" | "6m" | "12m";
-
-export function periodEnd(today: string, period: PeriodKey): string {
-  const d = dayjs(today);
-  switch (period) {
-    case "7d":
-      return d.add(7, "day").format(ISO);
-    case "30d":
-      return d.add(30, "day").format(ISO);
-    case "3m":
-      return d.add(3, "month").format(ISO);
-    case "6m":
-      return d.add(6, "month").format(ISO);
-    case "12m":
-      return d.add(12, "month").format(ISO);
-  }
-}
-
-export function periodStart(today: string, period: PeriodKey): string {
-  const d = dayjs(today);
-  switch (period) {
-    case "7d":
-      return d.subtract(7, "day").format(ISO);
-    case "30d":
-      return d.subtract(30, "day").format(ISO);
-    case "3m":
-      return d.subtract(3, "month").format(ISO);
-    case "6m":
-      return d.subtract(6, "month").format(ISO);
-    case "12m":
-      return d.subtract(12, "month").format(ISO);
-  }
-}
+/**
+ * The period filter of Reservas and Tareas: one list for both pages.
+ * Each period is a date range around today; every status tab and its count use it.
+ */
+export const PERIOD_KEYS = ["last7d", "7d", "30d", "3m", "12m"] as const;
+export type PeriodKey = (typeof PERIOD_KEYS)[number];
+export const DEFAULT_PERIOD: PeriodKey = "30d";
 
 export function isPeriodKey(value: string | null): value is PeriodKey {
-  return value === "7d" || value === "30d" || value === "3m" || value === "6m" || value === "12m";
+  return (PERIOD_KEYS as readonly string[]).includes(value ?? "");
+}
+
+/** The period in the URL, or the default one for missing, old or unknown values. */
+export function parsePeriod(value: string | null): PeriodKey {
+  return isPeriodKey(value) ? value : DEFAULT_PERIOD;
+}
+
+/** First and last day of the period, both included. */
+export function periodRange(today: string, period: PeriodKey): [string, string] {
+  const d = dayjs(today);
+  switch (period) {
+    case "last7d":
+      return [d.subtract(7, "day").format(ISO), today];
+    case "7d":
+      return [today, d.add(7, "day").format(ISO)];
+    case "30d":
+      return [today, d.add(30, "day").format(ISO)];
+    case "3m":
+      return [today, d.add(3, "month").format(ISO)];
+    case "12m":
+      return [today, d.add(12, "month").format(ISO)];
+  }
+}
+
+/** Options for the period menu, in display order. */
+export function periodOptions(t: (key: string) => string) {
+  return PERIOD_KEYS.map((p) => ({ value: p, label: t(`lists.period.${p}`) }));
 }
 
 /** Monday of the week that holds `date`. */

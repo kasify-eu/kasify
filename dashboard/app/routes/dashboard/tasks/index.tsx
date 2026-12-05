@@ -11,6 +11,7 @@ import {
   IconCalendarEvent,
   IconCategory,
   IconChecklist,
+  IconAlertTriangle,
   IconChevronRight,
   IconClock,
   IconPlant,
@@ -41,15 +42,18 @@ import {
   type StatusTone,
 } from "~/components/list-kit";
 import { propertyColor } from "~/lib/agenda";
+import { usePreferences, usePropertyMemory } from "~/lib/preferences";
 import {
   formatRange,
   groupByMonth,
   groupByMonthDesc,
   groupTitle,
+  DEFAULT_PERIOD,
   isPeriodKey,
   ISO,
-  periodEnd,
-  periodStart,
+  parsePeriod,
+  periodOptions as listPeriodOptions,
+  periodRange,
   weekStart,
   type PeriodKey,
   type TimeGroup,
@@ -57,9 +61,8 @@ import {
 import type { Task, TaskType } from "~/types/tasks";
 
 const PAGE_SIZE = 30;
-const DEFAULT_PERIOD: PeriodKey = "30d";
-// Pending tasks older than this are not looked for (keeps the "Vencidas" query bounded).
-const OVERDUE_LOOKBACK_DAYS = 90;
+// Overdue pending tasks outside the period are flagged above the list when they are this recent.
+const OVERDUE_DAYS = 7;
 
 const TABS = ["all", "pending", "today", "done"] as const;
 type Tab = (typeof TABS)[number];
@@ -74,22 +77,19 @@ function isTaskType(value: string | null): value is TaskType {
   return (TASK_TYPES as string[]).includes(value ?? "");
 }
 
-/** API filters per tab: status and the scheduled date window. */
+/** API filters per tab: status and the scheduled date window (the period, except "today"). */
 function queryFor(tab: Tab, today: string, period: PeriodKey) {
+  const [scheduled_from, scheduled_to] = periodRange(today, period);
   switch (tab) {
     case "all":
       // Every state (the API leaves cancelled tasks out by default).
-      return { scheduled_from: periodStart(today, period), scheduled_to: periodEnd(today, period) };
+      return { scheduled_from, scheduled_to };
     case "pending":
-      return {
-        status: "pending" as const,
-        scheduled_from: dayjs(today).subtract(OVERDUE_LOOKBACK_DAYS, "day").format(ISO),
-        scheduled_to: periodEnd(today, period),
-      };
+      return { status: "pending" as const, scheduled_from, scheduled_to };
     case "today":
       return { scheduled_from: today, scheduled_to: today };
     case "done":
-      return { status: "completed" as const, scheduled_from: periodStart(today, period), scheduled_to: today };
+      return { status: "completed" as const, scheduled_from, scheduled_to };
   }
 }
 
@@ -97,8 +97,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const today = dayjs().format(ISO);
   const tab = parseTab(url.searchParams.get("tab"));
-  const periodParam = url.searchParams.get("period");
-  const period: PeriodKey = isPeriodKey(periodParam) ? periodParam : DEFAULT_PERIOD;
+  const period = parsePeriod(url.searchParams.get("period"));
   const page = Math.max(0, parseInt(url.searchParams.get("page") || "0", 10) || 0);
   const typeParam = url.searchParams.get("task_type");
 
@@ -107,7 +106,18 @@ export async function loader({ request }: Route.LoaderArgs) {
     task_type: isTaskType(typeParam) ? typeParam : undefined,
     assigned_to: url.searchParams.get("assigned_to") || undefined,
   };
-  const query = (forTab: Tab) => ({ ...filters, ...queryFor(forTab, today, forTab === tab ? period : DEFAULT_PERIOD) });
+  // Every tab, and its count, uses the chosen period.
+  const query = (forTab: Tab) => ({ ...filters, ...queryFor(forTab, today, period) });
+  // A future period starts today: count the pending tasks of the last days it leaves out.
+  const overdueQuery =
+    periodRange(today, period)[0] >= today
+      ? {
+          ...filters,
+          status: "pending" as const,
+          scheduled_from: dayjs(today).subtract(OVERDUE_DAYS, "day").format(ISO),
+          scheduled_to: dayjs(today).subtract(1, "day").format(ISO),
+        }
+      : null;
 
   try {
     const apiClient = await ApiClient.createAuthenticated(request, createApiConfig());
@@ -117,8 +127,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     // Tab counts. The active tab's own count comes from its list call, except
     // "done", whose total is needed first to page newest-first.
     const countTabs = TABS.filter((t) => t !== tab || t === "done");
-    const [propertiesResponse, ...countValues] = await Promise.all([
+    const [propertiesResponse, overdue, ...countValues] = await Promise.all([
       apiClient.getProperties(),
+      overdueQuery
+        ? apiClient.getTasks({ ...overdueQuery, page: 0, size: 1 }).then((r) => r.data.total ?? 0)
+        : Promise.resolve(0),
       ...countTabs.map(count),
     ]);
     const counts: Partial<Record<Tab, number>> = {};
@@ -146,6 +159,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       counts,
       tab,
       period,
+      overdue,
       today,
       page,
       hasProperties: properties.length > 0,
@@ -160,6 +174,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       counts: {} as Partial<Record<Tab, number>>,
       tab,
       period,
+      overdue: 0,
       today,
       page: 0,
       hasProperties: true,
@@ -430,7 +445,7 @@ function GroupedRows({
 }
 
 export default function TasksList() {
-  const { tasks, total, counts, tab, period, today, page, hasProperties, properties, error } =
+  const { tasks, total, counts, tab, period, overdue, today, page, hasProperties, properties, error } =
     useLoaderData<typeof loader>();
   const { t, i18n } = useTranslation();
   const lang = i18n.language?.startsWith("es") ? "es" : "en";
@@ -441,6 +456,8 @@ export default function TasksList() {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [panelOpened, setPanelOpened] = useState(false);
   const [view, setView] = useLocalStorage<ListView>({ key: "kasify-tasks-view", defaultValue: "rows" });
+  const [, updatePrefs] = usePreferences();
+  const rememberProperty = usePropertyMemory("property_id", error ? null : properties.map((p) => p.id));
 
   if (error) {
     return <LoaderError title={t("tasks.title")} />;
@@ -473,12 +490,7 @@ export default function TasksList() {
     ...properties.map((p) => ({ value: p.id, label: p.name, color: colorOf(p.id) })),
   ];
 
-  const periodOptions =
-    tab === "pending"
-      ? (["7d", "30d", "3m"] as const).map((p) => ({ value: p, label: t(`bookingsList.period.next.${p}`) }))
-      : tab === "all"
-        ? (["30d", "3m", "6m", "12m"] as const).map((p) => ({ value: p, label: t(`bookingsList.period.around.${p}`) }))
-        : (["30d", "3m", "6m", "12m"] as const).map((p) => ({ value: p, label: t(`bookingsList.period.last.${p}`) }));
+  const periodOptions = listPeriodOptions(t);
 
   const taskType = searchParams.get("task_type") ?? "";
   const typeOptions = [
@@ -536,7 +548,10 @@ export default function TasksList() {
                     label={t("bookingsList.period.label")}
                     value={period}
                     options={periodOptions}
-                    onChange={(value) => go({ period: value === DEFAULT_PERIOD ? null : value })}
+                    onChange={(value) => {
+                      if (isPeriodKey(value)) updatePrefs({ listPeriod: value });
+                      go({ period: value === DEFAULT_PERIOD ? null : value });
+                    }}
                     icon={<IconCalendarEvent size={15} stroke={2} />}
                     active={period !== DEFAULT_PERIOD}
                   />
@@ -545,15 +560,18 @@ export default function TasksList() {
                   label={t("tasksList.tabsLabel")}
                   value={tab}
                   options={statusOptions}
-                  // Switching status keeps property/type/assignee, resets the period.
-                  onChange={(value) => go({ tab: value === "pending" ? null : value, period: null })}
+                  // Switching status keeps the period and the other filters (the counts are for that period).
+                  onChange={(value) => go({ tab: value === "pending" ? null : value })}
                 />
                 {properties.length > 1 && (
                   <PillMenu
                     label={t("bookingsList.propertiesLabel")}
                     value={selectedProperty ?? ""}
                     options={propertyOptions}
-                    onChange={(value) => go({ property_id: value || null })}
+                    onChange={(value) => {
+                      rememberProperty(value || null);
+                      go({ property_id: value || null });
+                    }}
                     active={!!selectedProperty}
                   />
                 )}
@@ -588,6 +606,17 @@ export default function TasksList() {
                 />
               </div>
             </div>
+
+            {overdue > 0 && (tab === "pending" || tab === "all") && (
+              <p className={classes.notice} role="status">
+                <IconAlertTriangle size={16} stroke={2} aria-hidden="true" />
+                {t("tasksList.overdueNotice", { count: overdue })}
+                <Link to={hrefWith({ tab: null, period: "last7d" })} preventScrollReset>
+                  {t("tasksList.overdueNoticeAction")}
+                  <IconChevronRight size={14} stroke={2.2} aria-hidden="true" />
+                </Link>
+              </p>
+            )}
 
             {tasks.length === 0 ? (
               nothingAtAll ? (

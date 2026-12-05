@@ -34,6 +34,8 @@ export type CalendarEventBooking = {
   children_count?: number;
   infants_count?: number;
   channel?: CalendarBookingChannel;
+  /** Lowercase status ("confirmed", "cancelled"…); cancelled stays remain on the calendar. */
+  status?: string;
 };
 
 /**

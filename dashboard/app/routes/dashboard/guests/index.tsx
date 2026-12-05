@@ -11,6 +11,7 @@ import { GuestsEmpty, GuestsNoResults } from "~/components/guests/guests-empty";
 import { GuestsTable } from "~/components/guests/guests-table";
 import { ListHeader, ListPage, PillMenu, SearchPill, listClasses as classes } from "~/components/list-kit";
 import { propertyColor } from "~/lib/agenda";
+import { usePropertyMemory } from "~/lib/preferences";
 import { GuestDetailsDrawer } from "~/components/guest-details-drawer";
 import { BookingDetailsPanel } from "~/components/booking-details-panel";
 import type { Guest } from "~/types/bookings";
@@ -66,6 +67,7 @@ export default function DashboardGuests() {
   // Search: local state, debounced into the URL (same as Reservas).
   const queryFromUrl = searchParams.get("query") ?? "";
   const [search, setSearch] = useState(queryFromUrl);
+  const rememberProperty = usePropertyMemory("property_id", error ? null : properties.map((p) => p.id));
   const searchParamsRef = useRef(searchParams);
   searchParamsRef.current = searchParams;
   useEffect(() => setSearch(queryFromUrl), [queryFromUrl]);
@@ -112,6 +114,7 @@ export default function DashboardGuests() {
     ...properties.map((p) => ({ value: p.id, label: p.name, color: propertyColor(p.id, propertyIds) })),
   ];
   const setProperty = (value: string) => {
+    rememberProperty(value || null);
     const params = new URLSearchParams(searchParams);
     if (value) params.set("property_id", value);
     else params.delete("property_id");

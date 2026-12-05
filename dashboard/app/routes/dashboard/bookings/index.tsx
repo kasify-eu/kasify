@@ -30,33 +30,30 @@ import {
 } from "~/components/list-kit";
 import { ChannelMark, channelLabel } from "~/components/list-kit/channel";
 import { propertyColor } from "~/lib/agenda";
+import { BOOKING_CHANNELS } from "~/lib/channels";
+import { usePreferences, usePropertyMemory } from "~/lib/preferences";
 import {
   formatRange,
   groupByMonth,
   groupByMonthDesc,
   groupTitle,
   groupUpcoming,
+  DEFAULT_PERIOD,
   isPeriodKey,
   ISO,
-  type PeriodKey,
+  parsePeriod,
+  periodOptions as listPeriodOptions,
   type TimeGroup,
 } from "~/lib/list-periods";
-import { BOOKING_TABS, coveringRange, splitByTab, tabRange, type BookingTab, type DateRange } from "~/lib/booking-tabs";
+import { BOOKING_TABS, tabQuery, tabRange, type BookingTab, type DateRange } from "~/lib/booking-tabs";
 import { computeSesCommState } from "~/lib/ses-status";
 import { isOwnerStay, type Booking } from "~/types/bookings";
 
 const PAGE_SIZE = 30;
-// The API pages at most 100 bookings and can't filter by status: load the whole period
-// (up to this many pages) and split it into the status tabs here.
-// TODO(bookings): replace with a status filter + counts in GET /bookings.
-const FETCH_SIZE = 100;
-const MAX_FETCH_PAGES = 5;
-const DEFAULT_PERIOD: PeriodKey = "3m";
-
 const TABS = BOOKING_TABS;
 type Tab = BookingTab;
 
-const CHANNELS = ["Airbnb", "Booking", "Vrbo", "Google", "Direct", "Owner"];
+const CHANNELS = BOOKING_CHANNELS;
 
 function parseTab(value: string | null): Tab {
   return (TABS as readonly string[]).includes(value ?? "") ? (value as Tab) : "upcoming";
@@ -66,8 +63,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const today = dayjs().format(ISO);
   const tab = parseTab(url.searchParams.get("tab"));
-  const periodParam = url.searchParams.get("period");
-  const period: PeriodKey = isPeriodKey(periodParam) ? periodParam : DEFAULT_PERIOD;
+  const period = parsePeriod(url.searchParams.get("period"));
   // Links from elsewhere may still carry an explicit from/to: honour it as a custom period.
   const customFrom = url.searchParams.get("from");
   const customTo = url.searchParams.get("to");
@@ -79,32 +75,37 @@ export async function loader({ request }: Route.LoaderArgs) {
     query: url.searchParams.get("query") || undefined,
     channel: url.searchParams.get("channel") || undefined,
   };
-  // The active tab uses the chosen period; the other tabs' counts use the default one.
-  const ranges = Object.fromEntries(
+  // Every tab, and its count, uses the chosen period. Each tab is one API query.
+  const queries = Object.fromEntries(
     TABS.map((t) => [
       t,
-      t === tab && custom ? ([customFrom!, customTo!] as DateRange) : tabRange(t, today, t === tab ? period : DEFAULT_PERIOD),
+      tabQuery(t, t === tab && custom ? ([customFrom!, customTo!] as DateRange) : tabRange(t, today, period), today),
     ]),
-  ) as Record<Tab, DateRange>;
-  const [from, to] = coveringRange(Object.values(ranges));
+  ) as Record<Tab, ReturnType<typeof tabQuery>>;
 
   try {
     const apiClient = await ApiClient.createAuthenticated(request, createApiConfig());
-    const fetchPage = (p: number) => apiClient.getBookings({ ...filters, from, to, page: p, size: FETCH_SIZE });
+    const listOf = (t: Tab, p: number, size: number) => {
+      const q = queries[t];
+      return q
+        ? apiClient.getBookings({ ...filters, ...q, page: p, size }).then((r) => r.data)
+        : Promise.resolve({ bookings: [] as Booking[], total: 0 });
+    };
 
-    const [propertiesResponse, first] = await Promise.all([apiClient.getProperties(), fetchPage(0)]);
-    const pages = Math.min(MAX_FETCH_PAGES, Math.ceil(first.data.total / FETCH_SIZE));
-    const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => fetchPage(i + 1)));
-    const all = [first, ...rest].flatMap((r) => r.data.bookings);
-
-    const byTab = splitByTab(all, ranges, today);
-    const counts = Object.fromEntries(TABS.map((t) => [t, byTab[t].length])) as Record<Tab, number>;
-    const list = byTab[tab];
+    // The active tab's page; the other tabs only need their totals.
+    const otherTabs = TABS.filter((t) => t !== tab);
+    const [propertiesResponse, current, ...otherTotals] = await Promise.all([
+      apiClient.getProperties(),
+      listOf(tab, page, PAGE_SIZE),
+      ...otherTabs.map((t) => listOf(t, 0, 1).then((r) => r.total ?? 0)),
+    ]);
+    const counts = { [tab]: current.total ?? 0 } as Record<Tab, number>;
+    otherTabs.forEach((t, i) => (counts[t] = otherTotals[i]));
 
     const properties = propertiesResponse.data.properties;
     return {
-      bookings: list.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE),
-      total: list.length,
+      bookings: current.bookings,
+      total: current.total ?? 0,
       counts,
       tab,
       period: custom ? ("custom" as const) : period,
@@ -355,6 +356,8 @@ export default function DashboardBookings() {
   // Search: local state, debounced into the URL.
   const queryFromUrl = searchParams.get("query") ?? "";
   const [search, setSearch] = useState(queryFromUrl);
+  const [, updatePrefs] = usePreferences();
+  const rememberProperty = usePropertyMemory("property_id", error ? null : properties.map((p) => p.id));
   const searchParamsRef = useRef(searchParams);
   searchParamsRef.current = searchParams;
   useEffect(() => setSearch(queryFromUrl), [queryFromUrl]);
@@ -423,12 +426,7 @@ export default function DashboardBookings() {
     ...properties.map((p) => ({ value: p.id, label: p.name, color: colorOf(p.id) })),
   ];
 
-  const periodOptions =
-    tab === "upcoming"
-      ? (["7d", "30d", "3m", "12m"] as const).map((p) => ({ value: p, label: t(`bookingsList.period.next.${p}`) }))
-      : tab === "all" || tab === "cancelled"
-        ? (["30d", "3m", "6m", "12m"] as const).map((p) => ({ value: p, label: t(`bookingsList.period.around.${p}`) }))
-        : (["30d", "3m", "6m", "12m"] as const).map((p) => ({ value: p, label: t(`bookingsList.period.last.${p}`) }));
+  const periodOptions: { value: string; label: string }[] = listPeriodOptions(t);
   if (period === "custom" && customRange) {
     periodOptions.unshift({
       value: "custom" as never,
@@ -512,7 +510,10 @@ export default function DashboardBookings() {
                     label={t("bookingsList.period.label")}
                     value={period}
                     options={periodOptions}
-                    onChange={(value) => go({ period: value === "custom" ? null : value, from: null, to: null })}
+                    onChange={(value) => {
+                      if (isPeriodKey(value)) updatePrefs({ listPeriod: value });
+                      go({ period: value === "custom" || value === DEFAULT_PERIOD ? null : value, from: null, to: null });
+                    }}
                     icon={<IconCalendarEvent size={15} stroke={2} />}
                     active={period !== DEFAULT_PERIOD}
                   />
@@ -521,15 +522,18 @@ export default function DashboardBookings() {
                   label={t("bookingsList.tabsLabel")}
                   value={tab}
                   options={statusOptions}
-                  // Switching status keeps property/channel/search, resets the period.
-                  onChange={(value) => go({ tab: value === "upcoming" ? null : value, period: null, from: null, to: null })}
+                  // Switching status keeps the period and the other filters (the counts are for that period).
+                  onChange={(value) => go({ tab: value === "upcoming" ? null : value })}
                 />
                 {properties.length > 1 && (
                   <PillMenu
                     label={t("bookingsList.propertiesLabel")}
                     value={selectedProperty ?? ""}
                     options={propertyOptions}
-                    onChange={(value) => go({ property_id: value || null })}
+                    onChange={(value) => {
+                      rememberProperty(value || null);
+                      go({ property_id: value || null });
+                    }}
                     active={!!selectedProperty}
                   />
                 )}
@@ -537,7 +541,10 @@ export default function DashboardBookings() {
                   label={t("bookingsList.channel")}
                   value={channel}
                   options={channelOptions}
-                  onChange={(value) => go({ channel: value || null })}
+                  onChange={(value) => {
+                    updatePrefs({ channel: value ? value.toLowerCase() : null });
+                    go({ channel: value || null });
+                  }}
                   active={!!channel}
                 />
                 <span className={classes.spacer} />

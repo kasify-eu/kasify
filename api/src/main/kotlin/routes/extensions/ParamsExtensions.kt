@@ -98,12 +98,33 @@ fun ApplicationCall.getBookingsFilters(): BookingsFilters {
             }
         }
 
+    val status =
+        parameters["status"]?.let { value ->
+            eu.kasify.db.model.BookingStatus.entries
+                .firstOrNull { it.name.equals(value, ignoreCase = true) }
+                ?: throw BadParamRequestException("Invalid 'status' value: $value")
+        }
+
+    val checkoutBefore =
+        parameters["checkout_before"]?.let {
+            try {
+                LocalDate.parse(it)
+            } catch (e: Exception) {
+                throw BadParamRequestException("Invalid 'checkout_before' date format. Expected: YYYY-MM-DD")
+            }
+        }
+
+    val sortDescending = parameters["sort_descending"]?.toBooleanStrictOrNull() ?: false
+
     return BookingsFilters(
         from = from,
         to = to,
         propertyId = propertyId,
         query = query,
         channel = channel,
+        status = status,
+        checkoutBefore = checkoutBefore,
+        sortDescending = sortDescending,
     )
 }
 

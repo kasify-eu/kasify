@@ -1,93 +1,70 @@
 /**
- * Status tabs of the Reservas list (Todas / Próximas / En curso / Pasadas / Canceladas).
- *
- * The API can't filter bookings by status, so the list loads every booking in the
- * period once and this module splits it into the tabs. That keeps the
- * counts consistent with each other and with the rows shown:
+ * Status tabs of the Reservas list (Todas / Próximas / En curso / Pasadas / Canceladas),
+ * as GET /bookings filters: each tab is one API query, and its count is that query's total.
  *  - cancelled bookings only ever count under "cancelled";
  *  - "all" holds every booking of the period, cancelled included;
- *  - the other tabs only hold non-cancelled bookings.
+ *  - the other tabs only hold confirmed bookings.
  */
 import dayjs from "dayjs";
-import { ISO, periodEnd, periodStart, type PeriodKey } from "~/lib/list-periods";
+import { ISO, periodRange, type PeriodKey } from "~/lib/list-periods";
 
 export const BOOKING_TABS = ["all", "upcoming", "current", "past", "cancelled"] as const;
 export type BookingTab = (typeof BOOKING_TABS)[number];
 
 export type DateRange = [string, string];
 
-interface StayLike {
-  from: string;
-  to: string;
-  status: string;
-}
-
 export function isCancelledStatus(status: string): boolean {
   return status.toLowerCase() === "cancelled";
 }
 
-/** The [from, to] window of a tab for a period (inclusive, "YYYY-MM-DD"). */
+/**
+ * The [from, to] window of a tab for a period (inclusive, "YYYY-MM-DD"): the period
+ * itself, cut to what the tab can hold. A tab the period can't reach gets an empty
+ * window (from > to), e.g. "past" over "next 30 days".
+ */
 export function tabRange(tab: BookingTab, today: string, period: PeriodKey): DateRange {
+  const [from, to] = periodRange(today, period);
   switch (tab) {
     case "all":
-      return [periodStart(today, period), periodEnd(today, period)];
+    case "cancelled":
+      return [from, to];
     case "upcoming":
-      return [today, periodEnd(today, period)];
+      return [from > today ? from : today, to];
     case "current":
       return [today, today];
-    case "past":
-      return [periodStart(today, period), dayjs(today).subtract(1, "day").format(ISO)];
-    case "cancelled":
-      return [periodStart(today, period), periodEnd(today, period)];
+    case "past": {
+      const yesterday = dayjs(today).subtract(1, "day").format(ISO);
+      return [from, to < yesterday ? to : yesterday];
+    }
   }
 }
 
-/** One window that covers every tab's range: what the loader fetches. */
-export function coveringRange(ranges: DateRange[]): DateRange {
-  return [
-    ranges.map((r) => r[0]).reduce((a, b) => (a < b ? a : b)),
-    ranges.map((r) => r[1]).reduce((a, b) => (a > b ? a : b)),
-  ];
-}
-
-const overlaps = (b: StayLike, [from, to]: DateRange) => b.from <= to && b.to >= from;
-
-/** Whether a booking belongs to a tab, given that tab's range. */
-export function inTab(b: StayLike, tab: BookingTab, range: DateRange, today: string): boolean {
-  const cancelled = isCancelledStatus(b.status);
-  switch (tab) {
-    case "all":
-      return overlaps(b, range);
-    case "cancelled":
-      return cancelled && overlaps(b, range);
-    case "current":
-      return !cancelled && b.from <= today && today <= b.to;
-    case "upcoming":
-      // Includes stays already running: they still need attention this week.
-      return !cancelled && b.to >= today && overlaps(b, range);
-    case "past":
-      return !cancelled && b.to < today && overlaps(b, range);
-  }
+export interface TabQuery {
+  from: string;
+  to: string;
+  status?: "confirmed" | "cancelled";
+  checkoutBefore?: string;
+  sortDescending?: boolean;
 }
 
 /**
- * Splits bookings into the tabs. Past and cancelled: newest first. Upcoming and current:
- * by check-in. All: stays that haven't ended by check-in, then ended ones newest first
- * (the order the list groups them in).
+ * The GET /bookings filters of a tab over [from, to] (overlap semantics). Null when the
+ * tab can't hold anything in that window (e.g. "past" over a future period).
+ * Past and cancelled come newest first; the others by check-in.
  */
-export function splitByTab<T extends StayLike>(
-  bookings: T[],
-  ranges: Record<BookingTab, DateRange>,
-  today: string,
-): Record<BookingTab, T[]> {
-  const result = { all: [], upcoming: [], current: [], past: [], cancelled: [] } as Record<BookingTab, T[]>;
-  for (const tab of BOOKING_TABS) {
-    result[tab] = bookings.filter((b) => inTab(b, tab, ranges[tab], today));
+export function tabQuery(tab: BookingTab, [from, to]: DateRange, today: string): TabQuery | null {
+  if (from > to) return null;
+  switch (tab) {
+    case "all":
+      return { from, to };
+    case "upcoming":
+      // Includes stays already running: they still need attention this week.
+      return { from, to, status: "confirmed" };
+    case "current":
+      return { from: today, to: today, status: "confirmed" };
+    case "past":
+      return { from, to, status: "confirmed", checkoutBefore: today, sortDescending: true };
+    case "cancelled":
+      return { from, to, status: "cancelled", sortDescending: true };
   }
-  result.past.sort((a, b) => b.from.localeCompare(a.from));
-  result.cancelled.sort((a, b) => b.from.localeCompare(a.from));
-  const ahead = result.all.filter((b) => b.to >= today);
-  const ended = result.all.filter((b) => b.to < today).sort((a, b) => b.from.localeCompare(a.from));
-  result.all = [...ahead, ...ended];
-  return result;
 }
