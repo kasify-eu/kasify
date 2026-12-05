@@ -1,16 +1,16 @@
 import { ApiClient, createApiConfig, handleApiError } from "~/lib/api-client";
 import { useLoaderData, useNavigate, useRevalidator, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ActionIcon, Box, Container, Drawer, Group, Pagination } from "@mantine/core";
-import { IconFilter, IconX } from "@tabler/icons-react";
+import { Container, Pagination } from "@mantine/core";
 import type { Route } from "./+types/index";
 import { LoaderError } from "~/components/loader-error";
-import { useState } from "react";
-import { ContentHeader } from "~/components/content-header";
+import { useEffect, useRef, useState } from "react";
 import { EmptyState } from "~/components/empty-state/empty-state";
 import { GuestCardList } from "~/components/guests/guest-card-list";
+import { GuestsEmpty, GuestsNoResults } from "~/components/guests/guests-empty";
 import { GuestsTable } from "~/components/guests/guests-table";
-import { GuestsFilterPanel } from "~/components/guests/guests-filter-panel";
+import { ListHeader, ListPage, PillMenu, SearchPill, listClasses as classes } from "~/components/list-kit";
+import { propertyColor } from "~/lib/agenda";
 import { GuestDetailsDrawer } from "~/components/guest-details-drawer";
 import { BookingDetailsPanel } from "~/components/booking-details-panel";
 import type { Guest } from "~/types/bookings";
@@ -54,13 +54,33 @@ export function meta({}: Route.MetaArgs) {
 export default function DashboardGuests() {
   const { guests, total, page, hasProperties, properties, error } = useLoaderData<typeof loader>();
   const { t } = useTranslation();
-  const [filterDrawerOpened, setFilterDrawerOpened] = useState(false);
   const [selectedGuest, setSelectedGuest] = useState<Guest | null>(null);
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
   const [bookingPanelOpened, setBookingPanelOpened] = useState(false);
+  const [phoneSearchOpen, setPhoneSearchOpen] = useState(false);
+  const phoneSearchRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const { revalidate } = useRevalidator();
   const [searchParams] = useSearchParams();
+
+  // Search: local state, debounced into the URL (same as Reservas).
+  const queryFromUrl = searchParams.get("query") ?? "";
+  const [search, setSearch] = useState(queryFromUrl);
+  const searchParamsRef = useRef(searchParams);
+  searchParamsRef.current = searchParams;
+  useEffect(() => setSearch(queryFromUrl), [queryFromUrl]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams(searchParamsRef.current);
+      // Only navigate when the value changes the URL, so loading the page keeps its `page`.
+      if (search === (params.get("query") ?? "")) return;
+      if (search) params.set("query", search);
+      else params.delete("query");
+      params.delete("page");
+      navigate({ search: params.toString() ? `?${params}` : "" }, { preventScrollReset: true });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const handleBookingClick = (bookingId: string) => {
     setSelectedBookingId(bookingId);
@@ -73,9 +93,7 @@ export default function DashboardGuests() {
   };
 
   const totalPages = Math.ceil(total / PAGE_SIZE);
-  const hasActiveFilters = ["property_id", "query"].some(
-    (key) => searchParams.has(key),
-  );
+  const hasActiveFilters = ["property_id", "query"].some((key) => searchParams.has(key));
 
   if (error) {
     return <LoaderError title={t("guests.title")} />;
@@ -87,74 +105,106 @@ export default function DashboardGuests() {
     navigate(`/guests?${params.toString()}`);
   };
 
+  const selectedProperty = searchParams.get("property_id") ?? "";
+  const propertyIds = properties.map((p) => p.id);
+  const propertyOptions = [
+    { value: "", label: t("bookingsList.allProperties") },
+    ...properties.map((p) => ({ value: p.id, label: p.name, color: propertyColor(p.id, propertyIds) })),
+  ];
+  const setProperty = (value: string) => {
+    const params = new URLSearchParams(searchParams);
+    if (value) params.set("property_id", value);
+    else params.delete("property_id");
+    params.delete("page");
+    navigate({ search: params.toString() ? `?${params}` : "" }, { preventScrollReset: true });
+  };
+
+  // Nothing to filter until there is a guest.
+  const showFilters = hasProperties && (guests.length > 0 || hasActiveFilters);
+  const searchPill = (className?: string) => (
+    <SearchPill
+      value={search}
+      onChange={setSearch}
+      placeholder={t("guests.searchPlaceholder")}
+      inputRef={phoneSearchRef}
+      className={className}
+    />
+  );
+
   return (
     <Container fluid={true}>
-      <ContentHeader
-        title={`${t("guests.title")} (${total})`}
-        subtitle={t("guests.subtitle")}
-        right={
-          hasProperties ? (
-            <Group gap="sm">
-              <ActionIcon
-                variant="default"
-                size="lg"
-                radius="xl"
-                onClick={() => setFilterDrawerOpened(true)}
-                hiddenFrom="lg"
-              >
-                <IconFilter size={18} />
-              </ActionIcon>
-            </Group>
-          ) : undefined
-        }
-      />
+      <ListPage>
+        <ListHeader
+          title={t("guests.title")}
+          summary={showFilters ? t("guests.count", { count: total }) : undefined}
+          onSearchClick={
+            showFilters
+              ? () => {
+                  setPhoneSearchOpen((o) => !o);
+                  requestAnimationFrame(() => phoneSearchRef.current?.focus());
+                }
+              : undefined
+          }
+          searchLabel={t("guests.searchPlaceholder")}
+        />
 
-      {!hasProperties ? (
-        <EmptyState
-          title={t("guests.emptyNoPropertiesTitle")}
-          subtitle={t("guests.emptyNoPropertiesSubtitle")}
-          image="/icons/briefcase-metal.svg"
-          button={{ name: t("common.addFirstProperty"), url: "/properties/new" }}
-        />
-      ) : guests.length === 0 && !hasActiveFilters ? (
-        <EmptyState
-          title={t("guests.emptyTitle")}
-          image="/icons/briefcase-metal.svg"
-          subtitle={t("guests.emptySubtitle")}
-        />
-      ) : (
-        <div className="flex gap-6 items-start">
-          <div className="flex-1 min-w-0">
-            <div className="block md:hidden">
-              <GuestCardList
-                guests={guests}
-                onGuestClick={setSelectedGuest}
-                onBookingClick={handleBookingClick}
-              />
+        {!hasProperties ? (
+          <EmptyState
+            title={t("guests.emptyNoPropertiesTitle")}
+            subtitle={t("guests.emptyNoPropertiesSubtitle")}
+            image="/icons/briefcase-metal.svg"
+            button={{ name: t("common.addFirstProperty"), url: "/properties/new" }}
+          />
+        ) : guests.length === 0 && !hasActiveFilters ? (
+          <GuestsEmpty />
+        ) : (
+          <>
+            <div className={classes.filters}>
+              {phoneSearchOpen && <div className={classes.phoneOnly}>{searchPill()}</div>}
+              <div className={classes.filterRow}>
+                {!phoneSearchOpen && searchPill(classes.hideOnPhone)}
+                {properties.length > 1 && (
+                  <PillMenu
+                    label={t("bookingsList.propertiesLabel")}
+                    value={selectedProperty}
+                    options={propertyOptions}
+                    onChange={setProperty}
+                    active={!!selectedProperty}
+                  />
+                )}
+              </div>
             </div>
-            <div className="hidden md:block">
-              <GuestsTable
-                guests={guests}
-                properties={properties}
-                onGuestClick={setSelectedGuest}
-                onBookingClick={handleBookingClick}
-              />
-            </div>
-            {totalPages > 1 && (
-              <Group justify="center" mt="xl">
-                <Pagination
-                  total={totalPages}
-                  value={page + 1}
-                  onChange={handlePageChange}
-                />
-              </Group>
+
+            {guests.length === 0 ? (
+              <GuestsNoResults />
+            ) : (
+              <>
+                <div className="block md:hidden">
+                  <GuestCardList
+                    guests={guests}
+                    onGuestClick={setSelectedGuest}
+                    onBookingClick={handleBookingClick}
+                  />
+                </div>
+                <div className="hidden md:block">
+                  <GuestsTable
+                    guests={guests}
+                    properties={properties}
+                    onGuestClick={setSelectedGuest}
+                    onBookingClick={handleBookingClick}
+                  />
+                </div>
+              </>
             )}
-          </div>
-          <Box component="aside" visibleFrom="lg" w={240} style={{ flexShrink: 0, position: "sticky", top: 24 }}>
-            <GuestsFilterPanel properties={properties} />
-          </Box>
-        </div>
-      )}
+
+            {totalPages > 1 && (
+              <div className={classes.pagination}>
+                <Pagination total={totalPages} value={page + 1} radius="xl" onChange={handlePageChange} />
+              </div>
+            )}
+          </>
+        )}
+      </ListPage>
 
       <GuestDetailsDrawer
         guest={selectedGuest}
@@ -168,33 +218,6 @@ export default function DashboardGuests() {
         onClose={handleCloseBookingPanel}
         onUpdate={revalidate}
       />
-
-      <Drawer
-        opened={filterDrawerOpened}
-        onClose={() => setFilterDrawerOpened(false)}
-        position="right"
-        size="xs"
-        title={
-          <span className="text-lg pl-2 font-semibold text-slate-800">{t("filters.title")}</span>
-        }
-        closeButtonProps={{
-          icon: <IconX size={24} color="white" />,
-          style: {
-            marginTop: 6,
-            marginBottom: 6,
-            marginRight: 12,
-            backgroundColor: "var(--mantine-color-dark-7)",
-          },
-          size: "xl",
-        }}
-        styles={{
-          header: { backgroundColor: "#F8FAFC" },
-        }}
-      >
-        <Box pt="xl">
-          <GuestsFilterPanel properties={properties} inDrawer />
-        </Box>
-      </Drawer>
     </Container>
   );
 }

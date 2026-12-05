@@ -1,4 +1,4 @@
-import {Box, Button, Group, Modal, Select, Stack, Text} from "@mantine/core";
+import { Box, Button, Group, Select, Text } from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
 import {useState} from "react";
 import {useTranslation} from "react-i18next";
@@ -6,6 +6,7 @@ import {IconHome, IconLock, IconLockOpen, IconUnlink} from "@tabler/icons-react"
 import type {AvailableNukiSmartlock} from "~/types/integrations";
 import type {Property} from "~/types/properties";
 import {showSuccessToast} from "~/lib/toast";
+import { ConfirmModal } from "~/components/modal-kit";
 
 function getLockStateKey(lockState: number | undefined): string {
   if (lockState === undefined || lockState === null) return "nukiSmartlockCard.state.unknown";
@@ -293,73 +294,17 @@ export function NukiSmartlockCard({
       </Box>
 
       {/* Unassign confirmation modal */}
-      <Modal
+      <ConfirmModal
         opened={unassignModalOpened}
         onClose={closeUnassignModal}
-        withCloseButton={false}
-        centered
-        size="md"
-        radius={32}
-        padding={0}
-        styles={{
-          content: {
-            borderRadius: 32,
-            overflow: "hidden",
-          },
-        }}
-      >
-        <Box className="p-8">
-          <div className="flex justify-between items-start mb-6">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-                <IconUnlink size={24} className="text-red-600" />
-              </div>
-              <div>
-                <Text size="xl" fw={700} className="tracking-tight text-slate-900">
-                  {t("nukiSmartlockCard.unassignModal.title")}
-                </Text>
-              </div>
-            </div>
-            <button
-              onClick={closeUnassignModal}
-              className="p-2 hover:bg-slate-100 rounded-full transition-colors"
-            >
-              <svg className="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-
-          <Stack gap="md">
-            <Text size="sm" c="dimmed">
-              {t("nukiSmartlockCard.unassignModal.description")}
-            </Text>
-
-            <div className="flex gap-3 mt-4">
-              <Button
-                variant="light"
-                color="gray"
-                fullWidth
-                radius={16}
-                onClick={closeUnassignModal}
-                styles={{ root: { height: 48, fontWeight: 600 } }}
-              >
-                {t("nukiSmartlockCard.unassignModal.cancel")}
-              </Button>
-              <Button
-                color="red"
-                fullWidth
-                radius={16}
-                loading={isUnassigning}
-                onClick={handleUnassignConfirm}
-                styles={{ root: { height: 48, fontWeight: 600 } }}
-              >
-                {t("nukiSmartlockCard.unassignModal.confirm")}
-              </Button>
-            </div>
-          </Stack>
-        </Box>
-      </Modal>
+        onConfirm={handleUnassignConfirm}
+        loading={isUnassigning}
+        icon={<IconUnlink size={20} />}
+        title={t("nukiSmartlockCard.unassignModal.title")}
+        body={t("nukiSmartlockCard.unassignModal.description")}
+        cancelLabel={t("nukiSmartlockCard.unassignModal.cancel")}
+        confirmLabel={t("nukiSmartlockCard.unassignModal.confirm")}
+      />
     </Box>
   );
 }

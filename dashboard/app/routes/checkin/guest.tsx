@@ -12,7 +12,6 @@ import {
   Stack,
   Text,
   TextInput,
-  ThemeIcon,
   Title,
 } from "@mantine/core";
 import { getLegalUrl } from "~/lib/public-url";
@@ -46,6 +45,7 @@ import type { GeoCountry } from "~/types/geo";
 import { SPAIN_ALPHA3 } from "~/types/geo";
 import { GeoLocationSelect } from "~/components/geo-location-select";
 import { KeyboardSelect } from "~/components/keyboard-select";
+import { KitButton, kitModalProps, modalClasses } from "~/components/modal-kit";
 import type { Route } from "./+types/guest";
 
 // SES document types - aligned with backend DocumentType enum
@@ -1044,23 +1044,13 @@ export default function GuestRegistrationPage() {
           </Stack>
         </Box>
 
-      {/* Validation errors modal */}
       {/* Support number help modal */}
       <Modal
         opened={supportNumberHelpOpen}
         onClose={() => setSupportNumberHelpOpen(false)}
-        centered
-        radius="lg"
         size="auto"
         title={t("checkinGuest.documentSupportNumber")}
-        overlayProps={{ backgroundOpacity: 0.55, blur: 3 }}
-        styles={{
-          title: {
-            color: "var(--mantine-color-blue-7)",
-            fontSize: "var(--mantine-font-size-sm)",
-            fontWeight: 600,
-          },
-        }}
+        closeButtonProps={{ "aria-label": t("common.close") }}
       >
         <Image
           src="/imgs/dni-nie-soporte.jpg"
@@ -1072,257 +1062,99 @@ export default function GuestRegistrationPage() {
         />
       </Modal>
 
+      {/* Validation errors modal */}
       <Modal
+        {...kitModalProps}
         opened={validationErrorsOpen}
         onClose={() => setValidationErrorsOpen(false)}
-        centered
-        withCloseButton={false}
-        radius="lg"
         size="sm"
-        padding="xl"
-        overlayProps={{ backgroundOpacity: 0.55, blur: 3 }}
       >
-        <Stack align="center" gap="md" py="sm">
-          <Box
-            style={{
-              width: 80,
-              height: 80,
-              borderRadius: "50%",
-              backgroundColor: "var(--mantine-color-red-0)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <IconAlertCircle
-              size={52}
-              color="var(--mantine-color-red-6)"
-            />
-          </Box>
-          <Title
-            order={3}
-            ta="center"
-            style={{ letterSpacing: "-0.02em" }}
-          >
-            {t("checkinGuest.validationErrorsTitle")}
-          </Title>
-          <Text ta="center" c="dimmed" size="sm">
-            {t("checkinGuest.validationErrorsBody")}
-          </Text>
-          <Button
-            fullWidth
-            color="dark"
-            size="md"
-            onClick={() => setValidationErrorsOpen(false)}
-            style={{ fontWeight: 600 }}
-          >
-            {t("checkinGuest.validationErrorsClose")}
-          </Button>
-        </Stack>
+        <div className={`${modalClasses.body} ${modalClasses.result}`}>
+          <span className={modalClasses.resultIcon} data-tone="error" aria-hidden="true">
+            <IconAlertCircle size={30} />
+          </span>
+          <h2 className={modalClasses.resultTitle}>{t("checkinGuest.validationErrorsTitle")}</h2>
+          <p className={modalClasses.resultText}>{t("checkinGuest.validationErrorsBody")}</p>
+          <div className={modalClasses.actions}>
+            <KitButton onClick={() => setValidationErrorsOpen(false)}>
+              {t("checkinGuest.validationErrorsClose")}
+            </KitButton>
+          </div>
+        </div>
       </Modal>
 
       {/* Submit error modal */}
-      <Modal
-        opened={!!submitError}
-        onClose={() => setSubmitError(null)}
-        centered
-        withCloseButton={false}
-        radius="lg"
-        size="sm"
-        padding="xl"
-        overlayProps={{ backgroundOpacity: 0.55, blur: 3 }}
-      >
-        <Stack align="center" gap="md" py="sm">
-          <Box
-            style={{
-              width: 80,
-              height: 80,
-              borderRadius: "50%",
-              backgroundColor: "var(--mantine-color-red-0)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <IconAlertCircle
-              size={52}
-              color="var(--mantine-color-red-6)"
-            />
-          </Box>
-          <Title
-            order={3}
-            ta="center"
-            style={{ letterSpacing: "-0.02em" }}
-          >
-            {t("checkinGuest.submitErrorTitle")}
-          </Title>
-          <Text ta="center" c="dimmed" size="sm">
-            {submitError}
-          </Text>
-          <Button
-            fullWidth
-            color="dark"
-            size="md"
-            onClick={() => setSubmitError(null)}
-            style={{ fontWeight: 600 }}
-          >
-            {t("checkinGuest.validationErrorsClose")}
-          </Button>
-        </Stack>
+      <Modal {...kitModalProps} opened={!!submitError} onClose={() => setSubmitError(null)} size="sm">
+        <div className={`${modalClasses.body} ${modalClasses.result}`}>
+          <span className={modalClasses.resultIcon} data-tone="error" aria-hidden="true">
+            <IconAlertCircle size={30} />
+          </span>
+          <h2 className={modalClasses.resultTitle}>{t("checkinGuest.submitErrorTitle")}</h2>
+          <p className={modalClasses.resultText}>{submitError}</p>
+          <div className={modalClasses.actions}>
+            <KitButton onClick={() => setSubmitError(null)}>{t("checkinGuest.validationErrorsClose")}</KitButton>
+          </div>
+        </div>
       </Modal>
 
       {/* Success modal — shown after the server confirms the registration */}
-      <Modal
-        opened={successOpen}
-        onClose={() => setSuccessOpen(false)}
-        centered
-        withCloseButton={false}
-        radius="lg"
-        size="sm"
-        padding="xl"
-        overlayProps={{ backgroundOpacity: 0.55, blur: 3 }}
-      >
-        <Stack align="center" gap="md" py="sm">
+      <Modal {...kitModalProps} opened={successOpen} onClose={() => setSuccessOpen(false)} size="sm">
+        <div className={`${modalClasses.body} ${modalClasses.result}`}>
+          <span className={modalClasses.resultIcon} data-tone="success" aria-hidden="true">
+            {successContext?.checkinCompleted ? (
+              <IconRosetteDiscountCheckFilled size={32} />
+            ) : (
+              <IconCircleCheckFilled size={32} />
+            )}
+          </span>
           {successContext?.checkinCompleted ? (
             <>
-              <Box
-                style={{
-                  width: 80,
-                  height: 80,
-                  borderRadius: "50%",
-                  backgroundColor: "var(--mantine-color-green-0)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <IconRosetteDiscountCheckFilled
-                  size={52}
-                  color="var(--mantine-color-green-6)"
-                />
-              </Box>
-              <Title
-                order={3}
-                ta="center"
-                style={{ letterSpacing: "-0.02em" }}
-              >
-                {t("checkinGuest.completedTitle")}
-              </Title>
-              <Text ta="center" c="dimmed" size="sm">
+              <h2 className={modalClasses.resultTitle}>{t("checkinGuest.completedTitle")}</h2>
+              <p className={modalClasses.resultText}>
                 {successContext?.firstName
-                  ? t("checkinGuest.completedBodyNamed", {
-                      name: successContext.firstName,
-                    })
+                  ? t("checkinGuest.completedBodyNamed", { name: successContext.firstName })
                   : t("checkinGuest.completedBodyGeneric")}
-              </Text>
-              <Paper
-                p="sm"
-                radius="md"
-                bg="gray.0"
-                withBorder
-                w="100%"
-                style={{ borderColor: "var(--mantine-color-gray-3)" }}
-              >
-                <Group gap="sm" align="flex-start" wrap="nowrap">
-                  <IconGavel
-                    size={18}
-                    color="var(--mantine-color-orange-7)"
-                    style={{ flexShrink: 0, marginTop: 2 }}
-                  />
-                  <Text size="xs" c="dimmed" lh={1.5}>
-                    {t("checkinGuest.complianceConfirmation")}
-                  </Text>
-                </Group>
-              </Paper>
-              <Stack gap="sm" w="100%" mt="xs">
-                <Button
-                  fullWidth
-                  size="md"
-                  color="dark"
-                  leftSection={<IconHome size={18} />}
-                  onClick={handleBackToCheckin}
-                  style={{
-                    fontWeight: 700,
-                  }}
-                >
+              </p>
+              <p className={modalClasses.note} style={{ display: "flex", gap: 10, textAlign: "left", marginBottom: 20 }}>
+                <IconGavel size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+                {t("checkinGuest.complianceConfirmation")}
+              </p>
+              <div className={modalClasses.actions}>
+                <KitButton onClick={handleBackToCheckin}>
+                  <IconHome size={16} />
                   {t("checkinGuest.backToCheckin")}
-                </Button>
-                <Button
-                  fullWidth
-                  size="md"
-                  variant="subtle"
-                  color="blue"
-                  leftSection={<IconLink size={18} />}
-                  onClick={handleCopyFormLink}
-                >
+                </KitButton>
+                <KitButton variant="secondary" onClick={handleCopyFormLink}>
+                  <IconLink size={16} />
                   {t("checkinGuest.copyFormLink")}
-                </Button>
-              </Stack>
+                </KitButton>
+              </div>
             </>
           ) : (
             <>
-              <ThemeIcon
-                size={80}
-                radius="xl"
-                variant="light"
-                color="green"
-              >
-                <IconCircleCheckFilled size={56} />
-              </ThemeIcon>
-              <Title
-                order={3}
-                ta="center"
-                style={{ letterSpacing: "-0.02em" }}
-              >
-                {t("checkinGuest.successTitle")}
-              </Title>
-              <Text ta="center" c="dimmed" size="sm">
+              <h2 className={modalClasses.resultTitle}>{t("checkinGuest.successTitle")}</h2>
+              <p className={modalClasses.resultText}>
                 {successContext?.firstName
-                  ? t("checkinGuest.successBodyNamed", {
-                      name: successContext.firstName,
-                    })
+                  ? t("checkinGuest.successBodyNamed", { name: successContext.firstName })
                   : t("checkinGuest.successBodyGeneric")}
-              </Text>
-              <Stack gap="sm" w="100%" mt="md">
-                <Button
-                  fullWidth
-                  size="md"
-                  color="dark"
-                  leftSection={<IconUserPlus size={18} />}
-                  onClick={handleRegisterNextGuest}
-                  style={{
-                    fontWeight: 700,
-                  }}
-                >
+              </p>
+              <div className={modalClasses.actions}>
+                <KitButton onClick={handleRegisterNextGuest}>
+                  <IconUserPlus size={16} />
                   {t("checkinGuest.registerNextGuest")}
-                </Button>
-                <Button
-                  fullWidth
-                  size="md"
-                  variant="light"
-                  color="gray"
-                  leftSection={<IconHome size={18} />}
-                  onClick={handleBackToCheckin}
-                  style={{
-                    fontWeight: 600,
-                  }}
-                >
+                </KitButton>
+                <KitButton variant="secondary" onClick={handleBackToCheckin}>
+                  <IconHome size={16} />
                   {t("checkinGuest.backToCheckin")}
-                </Button>
-                <Button
-                  fullWidth
-                  size="md"
-                  variant="subtle"
-                  color="blue"
-                  leftSection={<IconLink size={18} />}
-                  onClick={handleCopyFormLink}
-                >
+                </KitButton>
+                <KitButton variant="secondary" onClick={handleCopyFormLink}>
+                  <IconLink size={16} />
                   {t("checkinGuest.copyFormLink")}
-                </Button>
-              </Stack>
+                </KitButton>
+              </div>
             </>
           )}
-        </Stack>
+        </div>
       </Modal>
     </>
   );

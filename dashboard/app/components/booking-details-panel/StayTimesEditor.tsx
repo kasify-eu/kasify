@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TimePicker } from "@mantine/dates";
-import { MainButton } from "~/components/main-button/main-button";
+import { KitButton } from "~/components/modal-kit";
 import shared from "~/components/details-drawer/details-drawer.module.css";
 import local from "./booking-details-panel.module.css";
 
@@ -121,12 +121,12 @@ export function StayTimesEditor({
       </div>
 
       <div className={classes.stayTimesFoot}>
-        <MainButton variant="ghost" onClick={onCancel}>
+        <KitButton size="sm" variant="secondary" onClick={onCancel}>
           {t("bookingDetails.cancel") as string}
-        </MainButton>
-        <MainButton variant="primary" onClick={handleSave} loading={loading}>
+        </KitButton>
+        <KitButton size="sm" onClick={handleSave} loading={loading}>
           {t("bookingDetails.save") as string}
-        </MainButton>
+        </KitButton>
       </div>
     </>
   );

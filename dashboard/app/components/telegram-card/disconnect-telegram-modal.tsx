@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Button, Group, Modal, Stack, Text } from "@mantine/core";
+import { IconPlugConnectedX } from "@tabler/icons-react";
+import { ConfirmModal } from "~/components/modal-kit";
 import { useTranslation } from "react-i18next";
 import {
   ApiClient,
@@ -46,36 +47,16 @@ export function DisconnectTelegramModal({
   };
 
   return (
-    <Modal
+    <ConfirmModal
       opened={opened}
       onClose={handleClose}
+      onConfirm={handleConfirm}
+      loading={loading}
+      icon={<IconPlugConnectedX size={20} />}
       title={t("telegram.disconnectTitle")}
-      centered
-      radius="lg"
-    >
-      <Stack gap="lg">
-        <Text size="sm" c="dimmed">
-          {t("telegram.disconnectBody")}
-        </Text>
-        <Group justify="flex-end" gap="sm">
-          <Button
-            variant="default"
-            radius="md"
-            onClick={handleClose}
-            disabled={loading}
-          >
-            {t("common.cancel")}
-          </Button>
-          <Button
-            color="red"
-            radius="md"
-            loading={loading}
-            onClick={handleConfirm}
-          >
-            {t("telegram.disconnectConfirm")}
-          </Button>
-        </Group>
-      </Stack>
-    </Modal>
+      body={t("telegram.disconnectBody")}
+      cancelLabel={t("common.cancel")}
+      confirmLabel={t("telegram.disconnectConfirm")}
+    />
   );
 }

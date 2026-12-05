@@ -1,11 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { Modal } from "@mantine/core";
-import { IconTrash, IconX } from "@tabler/icons-react";
-import { MainButton } from "~/components/main-button/main-button";
-import shared from "~/components/details-drawer/details-drawer.module.css";
-import local from "./booking-details-panel.module.css";
-
-const classes = { ...shared, ...local };
+import { IconTrash } from "@tabler/icons-react";
+import { ConfirmModal } from "~/components/modal-kit";
 
 interface DeleteAccessCodeModalProps {
   opened: boolean;
@@ -23,37 +18,16 @@ export function DeleteAccessCodeModal({
   const { t } = useTranslation();
 
   return (
-    <Modal
+    <ConfirmModal
       opened={opened}
       onClose={onClose}
-      withCloseButton={false}
-      centered
-      size={400}
-      padding={0}
-      radius={20}
-      styles={{ content: { borderRadius: 20, overflow: "hidden" } }}
-    >
-      <div className={`${classes.panel} ${classes.modalCard}`}>
-        <button
-          type="button"
-          className="x"
-          onClick={onClose}
-          aria-label={t("bookingDetails.close") as string}
-        >
-          <IconX />
-        </button>
-        <div className={classes.modalIcon}><IconTrash /></div>
-        <h3>{t("bookingDetails.deleteModal.title") as string}</h3>
-        <p>{t("bookingDetails.deleteModal.confirm") as string}</p>
-        <div className={classes.modalActions}>
-          <MainButton variant="ghost" onClick={onClose}>
-            {t("bookingDetails.cancel") as string}
-          </MainButton>
-          <MainButton variant="danger" onClick={onConfirm} loading={loading}>
-            {t("bookingDetails.delete") as string}
-          </MainButton>
-        </div>
-      </div>
-    </Modal>
+      onConfirm={onConfirm}
+      loading={loading}
+      icon={<IconTrash size={20} />}
+      title={t("bookingDetails.deleteModal.title") as string}
+      body={t("bookingDetails.deleteModal.confirm") as string}
+      cancelLabel={t("bookingDetails.cancel") as string}
+      confirmLabel={t("bookingDetails.delete") as string}
+    />
   );
 }

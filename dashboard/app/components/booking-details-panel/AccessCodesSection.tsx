@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { IconCopy, IconDoor, IconKey, IconTrash } from "@tabler/icons-react";
-import { MainButton } from "~/components/main-button/main-button";
+import { KitButton } from "~/components/modal-kit";
 import { showSuccessToast } from "~/lib/toast";
 import type { AccessCode } from "~/types/bookings";
 import shared from "~/components/details-drawer/details-drawer.module.css";
@@ -77,13 +77,10 @@ export function AccessCodesSection({
         <div className={classes.emptyAccess}>
           <p>{t("bookingDetails.noAccessCodes") as string}</p>
           {!isCompleted && (
-            <MainButton
-              onClick={onCreateAccessCode}
-              loading={loading}
-              leftSection={<IconKey height={18} />}
-            >
+            <KitButton size="sm" onClick={onCreateAccessCode} loading={loading}>
+              <IconKey size={16} />
               {t("bookingDetails.createAccessCodes") as string}
-            </MainButton>
+            </KitButton>
           )}
         </div>
       )}

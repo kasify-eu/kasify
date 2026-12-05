@@ -1,16 +1,4 @@
-import {
-    ActionIcon,
-    Box,
-    Button,
-    Container,
-    Divider,
-    Modal,
-    SimpleGrid,
-    Stack,
-    Switch,
-    Text,
-    Title,
-} from "@mantine/core";
+import {ActionIcon, Box, Container, Divider, SimpleGrid, Stack, Switch, Text, Title} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
 import {useEffect, useState} from "react";
 import {useNavigate, useParams} from "react-router";
@@ -29,6 +17,7 @@ import {showErrorToast, showSuccessToast} from "~/lib/toast";
 import {IconTrash} from "@tabler/icons-react";
 import type {SesHospedajesIntegration} from "~/types/integrations";
 import type {Property} from "~/types/properties";
+import {ConfirmModal, modalClasses} from "~/components/modal-kit";
 
 export default function SesHospedajesDetails() {
     const {id} = useParams();
@@ -347,107 +336,25 @@ export default function SesHospedajesDetails() {
             ) : null}
 
             {/* Delete confirmation modal */}
-            <Modal
-                opened={deleteModalOpened}
-                onClose={closeDeleteModal}
-                withCloseButton={false}
-                centered
-                size="md"
-                radius={32}
-                padding={0}
-                styles={{
-                    content: {
-                        borderRadius: 32,
-                        overflow: "hidden",
-                    },
-                }}
+            <ConfirmModal
+              opened={deleteModalOpened}
+              onClose={closeDeleteModal}
+              onConfirm={handleDeleteIntegration}
+              loading={isDeleting}
+              icon={<IconTrash size={20} />}
+              title={t("sesHospedajesDetails.removeModal.title")}
+              body={t("sesHospedajesDetails.removeModal.description")}
+              cancelLabel={t("sesHospedajesDetails.removeModal.cancel")}
+              confirmLabel={t("sesHospedajesDetails.removeModal.confirm")}
             >
-                <Box className="p-8">
-                    <div className="flex justify-between items-start mb-6">
-                        <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-                                <IconTrash size={24} className="text-red-600"/>
-                            </div>
-                            <div>
-                                <Text
-                                    size="xl"
-                                    fw={700}
-                                    className="tracking-tight text-slate-900 dark:text-white"
-                                >
-                                    {t("sesHospedajesDetails.removeModal.title")}
-                                </Text>
-                            </div>
-                        </div>
-                        <button
-                            onClick={closeDeleteModal}
-                            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors"
-                        >
-                            <svg
-                                className="w-5 h-5 text-slate-400"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                            >
-                                <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M6 18L18 6M6 6l12 12"
-                                />
-                            </svg>
-                        </button>
-                    </div>
-
-                    <Stack gap="md">
-                        <Text size="sm" c="dimmed">
-                            {t("sesHospedajesDetails.removeModal.description")}
-                        </Text>
-
-                        <div className="bg-red-50 border border-red-200 rounded-xl p-4">
-                            <Text size="sm" fw={600} c="red.7" mb={8}>
-                                {t("sesHospedajesDetails.removeModal.warningHeader")}
-                            </Text>
-                            <ul className="text-sm text-red-700 space-y-1 ml-4 list-disc">
-                                <li>{t("sesHospedajesDetails.removeModal.item1")}</li>
-                                <li>{t("sesHospedajesDetails.removeModal.item2")}</li>
-                            </ul>
-                        </div>
-
-                        <div className="flex gap-3 mt-4">
-                            <Button
-                                variant="light"
-                                color="gray"
-                                fullWidth
-                                radius={16}
-                                onClick={closeDeleteModal}
-                                styles={{
-                                    root: {
-                                        height: 48,
-                                        fontWeight: 600,
-                                    },
-                                }}
-                            >
-                                {t("sesHospedajesDetails.removeModal.cancel")}
-                            </Button>
-                            <Button
-                                color="red"
-                                fullWidth
-                                radius={16}
-                                loading={isDeleting}
-                                onClick={handleDeleteIntegration}
-                                styles={{
-                                    root: {
-                                        height: 48,
-                                        fontWeight: 600,
-                                    },
-                                }}
-                            >
-                                {t("sesHospedajesDetails.removeModal.confirm")}
-                            </Button>
-                        </div>
-                    </Stack>
-                </Box>
-            </Modal>
+              <div className={modalClasses.warnBox}>
+                <strong>{t("sesHospedajesDetails.removeModal.warningHeader")}</strong>
+                <ul>
+                  <li>{t("sesHospedajesDetails.removeModal.item1")}</li>
+                  <li>{t("sesHospedajesDetails.removeModal.item2")}</li>
+                </ul>
+              </div>
+            </ConfirmModal>
         </Container>
     );
 }

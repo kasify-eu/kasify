@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Group, Stack } from "@mantine/core";
+import { Stack } from "@mantine/core";
 import {
   IconBucketDroplet,
   IconCalendarTime,
@@ -11,7 +11,7 @@ import {
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { ApiClient, ApiClientError, createApiConfig } from "~/lib/api-client";
-import { MainButton } from "~/components/main-button/main-button";
+import { KitButton, modalClasses } from "~/components/modal-kit";
 import { DetailsDrawer } from "~/components/details-drawer/details-drawer";
 import drawerClasses from "~/components/details-drawer/details-drawer.module.css";
 import {
@@ -116,13 +116,7 @@ export function TaskCreateDrawer({
     } catch (err) {
       const code = err instanceof ApiClientError ? err.code : null;
       const key = code ? `tasksNew.error.${code}` : null;
-      setError(
-        key && t(key) !== key
-          ? t(key)
-          : err instanceof ApiClientError
-            ? err.message
-            : t("tasksNew.errorTitle"),
-      );
+      setError(key && t(key) !== key ? t(key) : t("tasksNew.submitError"));
     } finally {
       setSubmitting(false);
     }
@@ -167,9 +161,9 @@ export function TaskCreateDrawer({
     >
       <Stack gap="lg" pt="md">
         {error && (
-          <Alert color="red" title={t("tasksNew.errorTitle")}>
+          <p className={modalClasses.formError} role="alert">
             {error}
-          </Alert>
+          </p>
         )}
 
         <TaskFormFields
@@ -178,18 +172,15 @@ export function TaskCreateDrawer({
           onChange={handleChange}
         />
 
-        <Group justify="flex-end" mt="sm">
-          <Button variant="light" onClick={onClose} disabled={submitting}>
+        <div className={modalClasses.footer} style={{ marginTop: 8 }}>
+          <KitButton variant="secondary" onClick={onClose} disabled={submitting}>
             {t("tasksNew.cancel")}
-          </Button>
-          <MainButton
-            onClick={handleSubmit}
-            loading={submitting}
-            leftSection={<IconPlus size={16} />}
-          >
+          </KitButton>
+          <KitButton onClick={handleSubmit} loading={submitting}>
+            <IconPlus size={16} />
             {t("tasksNew.create")}
-          </MainButton>
-        </Group>
+          </KitButton>
+        </div>
       </Stack>
     </DetailsDrawer>
   );

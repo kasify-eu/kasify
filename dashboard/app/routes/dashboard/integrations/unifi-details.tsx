@@ -1,19 +1,4 @@
-import {
-    ActionIcon,
-    Box,
-    Button,
-    Container,
-    Divider,
-    Group,
-    Modal,
-    PasswordInput,
-    Select,
-    SimpleGrid,
-    Stack,
-    Text,
-    TextInput,
-    Title,
-} from "@mantine/core";
+import {ActionIcon, Box, Button, Container, Divider, Group, PasswordInput, Select, SimpleGrid, Stack, Text, TextInput, Title} from "@mantine/core";
 import {useDisclosure} from "@mantine/hooks";
 import {useEffect, useState} from "react";
 import {useNavigate, useParams} from "react-router";
@@ -21,12 +6,13 @@ import {useTranslation} from "react-i18next";
 import {ApiClient, ApiClientError, createApiConfig} from "~/lib/api-client";
 import {MainButton} from "~/components/main-button/main-button";
 import {SecondaryButton} from "~/components/secondary-button/secondary-button";
-import {IconArrowRight, IconHome, IconLock, IconLockOpen, IconPlus, IconTrash,} from "@tabler/icons-react";
+import {IconArrowRight, IconHome, IconLock, IconLockOpen, IconPlus, IconTrash, IconUnlink,} from "@tabler/icons-react";
 import type {AvailableUnifiSmartlock, UnifiStatus} from "~/types/integrations";
 import type {Property} from "~/types/properties";
 import {ContentHeader} from "~/components/content-header";
 import {showErrorToast, showSuccessToast} from "~/lib/toast";
 import {ErrorMessage} from "~/components/error-message";
+import {ConfirmModal, modalClasses} from "~/components/modal-kit";
 
 function getLockStateKey(lockState: string | undefined): string {
     if (!lockState) return "unifiSmartlockCard.state.unknown";
@@ -299,28 +285,17 @@ function SmartlockCard({
             </Box>
 
             {/* Unassign confirmation modal */}
-            <Modal
-                opened={unassignModalOpened}
-                onClose={closeUnassignModal}
-                title={t("unifiSmartlockCard.unassignModal.title")}
-                centered
-            >
-                <Text size="sm" mb="lg">
-                    {t("unifiSmartlockCard.unassignModal.description")}
-                </Text>
-                <Group justify="flex-end">
-                    <Button variant="subtle" onClick={closeUnassignModal}>
-                        {t("unifiSmartlockCard.unassignModal.cancel")}
-                    </Button>
-                    <Button
-                        color="red"
-                        onClick={handleUnassignConfirm}
-                        loading={isUnassigning}
-                    >
-                        {t("unifiSmartlockCard.unassignModal.confirm")}
-                    </Button>
-                </Group>
-            </Modal>
+            <ConfirmModal
+              opened={unassignModalOpened}
+              onClose={closeUnassignModal}
+              onConfirm={handleUnassignConfirm}
+              loading={isUnassigning}
+              icon={<IconUnlink size={20} />}
+              title={t("unifiSmartlockCard.unassignModal.title")}
+              body={t("unifiSmartlockCard.unassignModal.description")}
+              cancelLabel={t("unifiSmartlockCard.unassignModal.cancel")}
+              confirmLabel={t("unifiSmartlockCard.unassignModal.confirm")}
+            />
         </Box>
     );
 }
@@ -592,108 +567,26 @@ export default function UnifiIntegrationDetails() {
             )}
 
             {/* Delete confirmation modal */}
-            <Modal
-                opened={deleteModalOpened}
-                onClose={closeDeleteModal}
-                withCloseButton={false}
-                centered
-                size="md"
-                radius={32}
-                padding={0}
-                styles={{
-                    content: {
-                        borderRadius: 32,
-                        overflow: "hidden",
-                    },
-                }}
+            <ConfirmModal
+              opened={deleteModalOpened}
+              onClose={closeDeleteModal}
+              onConfirm={handleDeleteIntegration}
+              loading={isDeleting}
+              icon={<IconTrash size={20} />}
+              title={t("unifiDetails.removeModal.title")}
+              body={t("unifiDetails.removeModal.description")}
+              cancelLabel={t("unifiDetails.removeModal.cancel")}
+              confirmLabel={t("unifiDetails.removeModal.confirm")}
             >
-                <Box className="p-8">
-                    <div className="flex justify-between items-start mb-6">
-                        <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-                                <IconTrash size={24} className="text-red-600"/>
-                            </div>
-                            <div>
-                                <Text
-                                    size="xl"
-                                    fw={700}
-                                    className="tracking-tight text-slate-900 dark:text-white"
-                                >
-                                    {t("unifiDetails.removeModal.title")}
-                                </Text>
-                            </div>
-                        </div>
-                        <button
-                            onClick={closeDeleteModal}
-                            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors"
-                        >
-                            <svg
-                                className="w-5 h-5 text-slate-400"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                            >
-                                <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M6 18L18 6M6 6l12 12"
-                                />
-                            </svg>
-                        </button>
-                    </div>
-
-                    <Stack gap="md">
-                        <Text size="sm" c="dimmed">
-                            {t("unifiDetails.removeModal.description")}
-                        </Text>
-
-                        <div className="bg-red-50 border border-red-200 rounded-xl p-4">
-                            <Text size="sm" fw={600} c="red.7" mb={8}>
-                                {t("unifiDetails.removeModal.warningHeader")}
-                            </Text>
-                            <ul className="text-sm text-red-700 space-y-1 ml-4 list-disc">
-                                <li>{t("unifiDetails.removeModal.item1")}</li>
-                                <li>{t("unifiDetails.removeModal.item2")}</li>
-                                <li>{t("unifiDetails.removeModal.item3")}</li>
-                            </ul>
-                        </div>
-
-                        <div className="flex gap-3 mt-4">
-                            <Button
-                                variant="light"
-                                color="gray"
-                                fullWidth
-                                radius={16}
-                                onClick={closeDeleteModal}
-                                styles={{
-                                    root: {
-                                        height: 48,
-                                        fontWeight: 600,
-                                    },
-                                }}
-                            >
-                                {t("unifiDetails.removeModal.cancel")}
-                            </Button>
-                            <Button
-                                color="red"
-                                fullWidth
-                                radius={16}
-                                loading={isDeleting}
-                                onClick={handleDeleteIntegration}
-                                styles={{
-                                    root: {
-                                        height: 48,
-                                        fontWeight: 600,
-                                    },
-                                }}
-                            >
-                                {t("unifiDetails.removeModal.confirm")}
-                            </Button>
-                        </div>
-                    </Stack>
-                </Box>
-            </Modal>
+              <div className={modalClasses.warnBox}>
+                <strong>{t("unifiDetails.removeModal.warningHeader")}</strong>
+                <ul>
+                  <li>{t("unifiDetails.removeModal.item1")}</li>
+                  <li>{t("unifiDetails.removeModal.item2")}</li>
+                  <li>{t("unifiDetails.removeModal.item3")}</li>
+                </ul>
+              </div>
+            </ConfirmModal>
         </Container>
     );
 }

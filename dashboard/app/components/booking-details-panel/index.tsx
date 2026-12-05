@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { showSuccessToast, showErrorToast, showWarningToast } from "~/lib/toast";
 import { sesLockSubmittedAt } from "~/lib/ses-status";
 import { Alert } from "@mantine/core";
-import { MainButton } from "~/components/main-button/main-button";
+import { KitButton } from "~/components/modal-kit";
 import { ApiClient, ApiClientError, createApiConfig } from "~/lib/api-client";
 import { type Booking, DEFAULT_PAYMENT_TYPE, isOwnerStay } from "~/types/bookings";
 import type { GuestRegistrationRequest } from "~/types/checkin";
@@ -533,9 +533,9 @@ export function BookingDetailsPanel({
 
             {canCancelBooking && (
               <div className={classes.cancelBooking}>
-                <MainButton variant="danger" onClick={() => setCancelModalOpened(true)}>
+                <KitButton size="sm" variant="danger" onClick={() => setCancelModalOpened(true)}>
                   {t("bookingDetails.cancelBooking")}
-                </MainButton>
+                </KitButton>
               </div>
             )}
           </>

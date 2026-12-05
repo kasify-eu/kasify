@@ -1,0 +1,551 @@
+/*
+ * Modal kit: the look shared by every modal (join a property, invite to the team,
+ * confirmations, integrations…). Indigo accent, pill buttons, 44px inputs.
+ * The Mantine theme sets label/input looks as inline styles, hence the !important.
+ */
+
+.content {
+  --ink: var(--kasify-ink, #0F172A);
+  --ink-2: var(--kasify-ink-2, #334155);
+  --ink-3: var(--kasify-ink-3, #64748B);
+  --ink-4: var(--kasify-ink-4, #94A3B8);
+  --line: var(--kasify-line, #E2E8F0);
+  --fill: var(--kasify-fill, #F8FAFC);
+  --indigo-50: var(--kasify-accent-soft, #EEF2FF);
+  --indigo-200: #C7D2FE;
+  --indigo-600: var(--kasify-accent, #4F46E5);
+  --indigo-700: var(--kasify-accent-hover, #4338CA);
+
+  border-radius: 18px !important;
+  overflow: hidden;
+}
+
+.body {
+  padding: 28px;
+}
+
+/* ── Header ───────────────────────────────────────────── */
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.headMain {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.headIcon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--indigo-50);
+  color: var(--indigo-600);
+}
+
+.headIcon[data-tone="success"] {
+  background: #ECFDF5;
+  color: #059669;
+}
+
+.headIcon[data-tone="danger"] {
+  background: #FEF2F2;
+  color: #DC2626;
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.subtitle {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -4px -6px 0 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-4);
+  cursor: pointer;
+  transition: background 150ms, color 150ms;
+}
+
+.close:hover {
+  background: #F1F5F9;
+  color: var(--ink-2);
+}
+
+/* ── Field ────────────────────────────────────────────── */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* !important: the Mantine theme sets the default label look as inline styles. */
+.label {
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: var(--ink-2) !important;
+  padding-bottom: 6px !important;
+}
+
+.input {
+  border-radius: 10px !important;
+  border-color: var(--line);
+  background: #FFFFFF;
+  color: var(--ink);
+}
+
+/* The theme's inline padding would put the text under the left icon. */
+.input[data-with-left-section],
+[data-with-left-section] > .input {
+  padding-left: var(--input-section-width, 40px) !important;
+}
+
+.input::placeholder {
+  color: var(--ink-4);
+}
+
+.mono {
+  font-family: "JetBrains Mono", ui-monospace, monospace !important;
+  letter-spacing: 0.08em;
+}
+
+.mono::placeholder {
+  letter-spacing: 0.04em;
+}
+
+.hint {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.inputIcon {
+  color: var(--ink-4);
+}
+
+.error {
+  font-size: 12.5px;
+  color: #DC2626;
+  margin-top: 6px;
+}
+
+/* Error of the whole form (API failure), above the footer. */
+.formError {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #FEF2F2;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #B91C1C;
+}
+
+.text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-3);
+}
+
+.text strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* ── Buttons ──────────────────────────────────────────── */
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.btnPrimary,
+.btnSecondary,
+.btnDanger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 150ms, border-color 150ms, color 150ms;
+}
+
+.btnPrimary {
+  border: 1px solid var(--indigo-600);
+  background: var(--indigo-600);
+  color: #FFFFFF;
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background: var(--indigo-700);
+  border-color: var(--indigo-700);
+}
+
+.btnPrimary svg {
+  transition: translate 150ms;
+}
+
+.btnPrimary:hover:not(:disabled) svg {
+  translate: 2px 0;
+}
+
+.btnSecondary {
+  border: 1px solid var(--line);
+  background: #FFFFFF;
+  color: var(--ink-2);
+}
+
+.btnSecondary:hover:not(:disabled) {
+  border-color: var(--indigo-200);
+  color: var(--indigo-700);
+  background: var(--indigo-50);
+}
+
+.btnDanger {
+  border: 1px solid #E11D48;
+  background: #E11D48;
+  color: #FFFFFF;
+}
+
+.btnDanger:hover:not(:disabled) {
+  background: #BE123C;
+  border-color: #BE123C;
+}
+
+.btnPrimary:disabled,
+.btnDanger:disabled,
+.btnSecondary:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.btnPrimary[data-loading],
+.btnDanger[data-loading] {
+  cursor: progress;
+}
+
+/* Footer of a form / confirmation: actions aligned right, stacked full width on phones. */
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.footer > .btnPrimary,
+.footer > .btnSecondary,
+.footer > .btnDanger {
+  width: auto;
+  min-width: 112px;
+}
+
+@media (max-width: 575px) {
+  .footer {
+    flex-direction: column-reverse;
+  }
+
+  .footer > .btnPrimary,
+  .footer > .btnSecondary,
+  .footer > .btnDanger {
+    width: 100%;
+  }
+}
+
+.btnPrimary:focus-visible,
+.btnSecondary:focus-visible,
+.btnDanger:focus-visible,
+.close:focus-visible {
+  outline: 2px solid var(--indigo-600);
+  outline-offset: 2px;
+}
+
+/* ── Soft info box ────────────────────────────────────── */
+
+.note {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--fill);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-3);
+}
+
+.noteTitle {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* ── Result states (success / error) ──────────────────── */
+
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.resultIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 16px;
+  border-radius: 999px;
+}
+
+.resultIcon[data-tone="success"] {
+  background: #ECFDF5;
+  color: #059669;
+}
+
+.resultIcon[data-tone="indigo"] {
+  background: var(--indigo-50);
+  color: var(--indigo-600);
+}
+
+.resultIcon[data-tone="error"],
+.resultIcon[data-tone="danger"] {
+  background: #FEF2F2;
+  color: #DC2626;
+}
+
+.resultTitle {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.resultText {
+  margin: 0 0 24px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-3);
+}
+
+.resultText strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btnPrimary svg {
+    transition: none;
+  }
+}
+
+/* ── Code / token to copy ─────────────────────────────── */
+
+.code {
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--ink);
+  text-align: center;
+  word-break: break-all;
+}
+
+.sentTo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #059669;
+}
+
+/* ── Warning box (what a destructive action takes away) ── */
+
+.warnBox {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #FECDD3;
+  border-radius: 12px;
+  background: #FFF1F2;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #BE123C;
+}
+
+.warnBox strong {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.warnBox ul {
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.caution {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #FDE68A;
+  border-radius: 12px;
+  background: #FFFBEB;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #92400E;
+}
+
+.caution svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* ── List of choices (pick an integration…) ───────────── */
+
+.sectionLabel {
+  display: block;
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #FFFFFF;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms, background 150ms;
+}
+
+.option:hover {
+  border-color: var(--indigo-200);
+  background: var(--indigo-50);
+}
+
+.option:focus-visible {
+  outline: 2px solid var(--indigo-600);
+  outline-offset: 2px;
+}
+
+.optionIcon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--ink-3);
+}
+
+.option:hover .optionIcon {
+  background: #FFFFFF;
+  color: var(--indigo-600);
+}
+
+.optionMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.optionName {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.optionDesc {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
+.optionChevron {
+  flex: none;
+  color: var(--ink-4);
+  transition: color 150ms, translate 150ms;
+}
+
+.option:hover .optionChevron {
+  color: var(--indigo-600);
+  translate: 2px 0;
+}
+
+/* Compact pills for inline editors inside drawers. */
+.btnPrimary[data-size="sm"],
+.btnSecondary[data-size="sm"],
+.btnDanger[data-size="sm"] {
+  width: auto;
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13px;
+}

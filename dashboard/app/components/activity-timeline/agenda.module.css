@@ -24,6 +24,8 @@
   --red-600: #DC2626;
 
   --row-pad-y: 16px;
+  /* Row hover: a faint brand wash, distinct from both the slate page background and white. */
+  --row-hover: rgba(79, 70, 229, 0.045);
   --node: 40px;
 
   display: flex;
@@ -120,16 +122,44 @@
   align-items: start;
   padding: var(--row-pad-y) 20px;
   cursor: pointer;
-  transition: background 150ms;
+  /* The hover highlight is drawn by ::before, behind the content and the rail. */
+  position: relative;
+  isolation: isolate;
 }
 
-.row:hover {
-  background: var(--fill);
+/* Hover/focus highlight: a soft pill inset inside the card, so it never fights the card's corners. */
+.row::before {
+  content: "";
+  position: absolute;
+  inset: 4px 6px;
+  z-index: -1;
+  border-radius: 12px;
+  background: transparent;
+  transition: background 140ms ease-out, box-shadow 140ms ease-out;
+  pointer-events: none;
+}
+
+.row .title {
+  transition: color 140ms ease-out;
+}
+
+@media (hover: hover) {
+  .row:hover::before {
+    background: var(--row-hover);
+  }
+
+  .row:hover .title {
+    color: var(--indigo-700);
+  }
 }
 
 .row:focus-visible {
-  outline: 2px solid var(--indigo-600);
-  outline-offset: -2px;
+  outline: none;
+}
+
+.row:focus-visible::before {
+  background: var(--row-hover);
+  box-shadow: inset 0 0 0 2px #6366F1;
 }
 
 /* Time */
@@ -447,12 +477,24 @@
   align-items: center;
   gap: 8px;
   opacity: 0;
-  transition: opacity 150ms;
+  transition: opacity 140ms ease-out, translate 140ms ease-out;
 }
 
 .row:hover .actions,
 .row:focus-within .actions {
   opacity: 1;
+}
+
+/* Mouse only: the actions slide in 4px from the right as they fade in. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .actions {
+    translate: 4px 0;
+  }
+
+  .row:hover .actions,
+  .row:focus-within .actions {
+    translate: 0 0;
+  }
 }
 
 .action {
@@ -473,7 +515,7 @@
   transition: border-color 150ms, color 150ms, background 150ms;
 }
 
-.action:hover:not(:disabled) {
+.action:hover {
   border-color: var(--indigo-200);
   color: var(--indigo-700);
   background: var(--indigo-50);
@@ -482,11 +524,6 @@
 .action:focus-visible {
   outline: 2px solid var(--indigo-600);
   outline-offset: 2px;
-}
-
-.action:disabled {
-  cursor: not-allowed;
-  color: var(--ink-4);
 }
 
 /* Day date: long on desktop, short on phones. */
@@ -648,6 +685,7 @@
 
   .actions {
     opacity: 1;
+    translate: none;
     gap: 8px;
     padding-top: 2px;
   }
@@ -664,12 +702,6 @@
     min-height: 44px;
     padding: 0 12px;
     font-size: 14px;
-  }
-
-  .actions .action:disabled {
-    background: var(--fill);
-    border-style: dashed;
-    color: var(--ink-4);
   }
 }
 
