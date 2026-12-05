@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Outlet, useRouteLoaderData } from "react-router";
+import { useEffect, type ReactNode } from "react";
+import { Outlet, redirect, useLocation, useNavigate, useRouteLoaderData } from "react-router";
 import { AppShell, Box, Container } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
 import { MainMenu } from "~/components/menu";
@@ -11,9 +11,29 @@ import { useLoaderData } from "react-router";
 import { useTranslation } from "react-i18next";
 import { userContext } from "~/context";
 import { authMiddleware } from "~/middleware/auth";
+import {
+  preferencesUser,
+  readPreferences,
+  setPreferencesUser,
+  urlWithPreferences,
+} from "~/lib/preferences";
 import type { Route } from "./+types/dashboard";
 
 export const middleware = [authMiddleware];
+
+/**
+ * Opening a dashboard page from another page restores the saved preferences (calendar
+ * view, property filter) into its URL before its loader runs, so it fetches once with
+ * them. Changes within the same page are the user's own: they are left alone.
+ */
+export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
+  async ({ request }) => {
+    const url = new URL(request.url);
+    if (request.method !== "GET" || url.pathname === window.location.pathname) return;
+    const target = urlWithPreferences(url, readPreferences(preferencesUser()));
+    if (target) throw redirect(target);
+  },
+];
 
 export async function loader({ context }: Route.LoaderArgs) {
   const user = context.get(userContext);
@@ -25,11 +45,31 @@ const NAV_WIDTH_COLLAPSED = 76;
 
 export default function DashboardLayout() {
   const { user } = useLoaderData<typeof loader>();
+  // Known to the client middleware from the first client render on.
+  if (typeof window !== "undefined") setPreferencesUser(user?.id);
+  useRestorePreferencesOnLoad(user?.id ?? null);
   return (
     <DashboardShell user={user}>
       <Outlet />
     </DashboardShell>
   );
+}
+
+/**
+ * A full page load (or a first visit before the user was known) is not seen by the client
+ * middleware: apply the saved preferences once the page has hydrated.
+ */
+function useRestorePreferencesOnLoad(userId: string | null) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!userId) return;
+    const url = new URL(location.pathname + location.search + location.hash, window.location.origin);
+    const target = urlWithPreferences(url, readPreferences(userId));
+    if (target) navigate(target, { replace: true, preventScrollReset: true });
+    // Only on arrival at a page, not on every change of its params.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, location.pathname]);
 }
 
 /**

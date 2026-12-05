@@ -1,366 +1,303 @@
-import { Container, Divider, SegmentedControl, Select } from "@mantine/core";
-import { IconCalendarMonth, IconTimeline } from "@tabler/icons-react";
-import { useMemo, useState } from "react";
-import {
-  useLoaderData,
-  useNavigate,
-  useRevalidator,
-  useSearchParams,
-} from "react-router";
+import { IconBuildingCommunity, IconCalendarMonth, IconLayoutRows } from "@tabler/icons-react";
+import dayjs from "dayjs";
+import "dayjs/locale/es";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLoaderData, useNavigate, useRevalidator, useSearchParams } from "react-router";
 import type { Route } from "./+types/calendar";
-import { ContentHeader } from "~/components/content-header";
-import { EmptyState } from "~/components/empty-state/empty-state";
 import { BookingDetailsPanel } from "~/components/booking-details-panel";
-import { TaskDetailsPanel } from "~/components/task-details-panel";
+import {
+  BookingCard,
+  CalendarLegend,
+  CalendarNav,
+  CalendarRoot,
+  MonthGrid,
+  Timeline,
+  calendarClasses,
+} from "~/components/calendar-view";
+import { channelLabel } from "~/components/list-kit/channel";
+import { ListEmpty, ListHeader, ListPage, PillMenu, type PillOption } from "~/components/list-kit";
 import { TaskCreateDrawer } from "~/components/task-create-drawer";
-import { CalendarTimeline } from "~/components/calendar-timeline";
-import { CalendarMonth } from "~/components/calendar-month";
-import { CalendarToolbar } from "~/components/calendar-toolbar";
+import { TaskDetailsPanel } from "~/components/task-details-panel";
+import { propertyColor } from "~/lib/agenda";
 import { ApiClient, createApiConfig, throwIfRateLimited } from "~/lib/api-client";
-import type { PropertyCalendar } from "~/types/calendar";
-import { propertyToRow } from "~/components/calendar-shared/event-mapping";
+import {
+  TIMELINE_STEP_DAYS,
+  monthWindow,
+  overlapsWindow,
+  timelineWindow,
+  toRows,
+  type CalendarBooking,
+  type CalendarView,
+} from "~/lib/calendar-view";
+import { ISO, weekStart } from "~/lib/list-periods";
+import { apiChannel } from "~/lib/channels";
+import { usePreferences, usePropertyMemory } from "~/lib/preferences";
 
 export function meta({}: Route.MetaArgs) {
   return [{ title: "Kasify | Calendar" }];
 }
 
-type ViewMode = "timeline" | "month";
+const DATE_PARAM = /^\d{4}-\d{2}-\d{2}$/;
+const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-function todayDate(): Date {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-}
-
-function parseMonthParam(value: string | null): Date | null {
-  if (!value) return null;
-  const m = /^(\d{4})-(\d{2})$/.exec(value);
-  if (!m) return null;
-  const year = Number(m[1]);
-  const month = Number(m[2]);
-  if (month < 1 || month > 12) return null;
-  return new Date(year, month - 1, 1);
-}
-
-function monthParam(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function isoDate(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function daysInMonth(d: Date): number {
-  return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-}
-
-function addDays(d: Date, n: number): Date {
-  const x = new Date(d);
-  x.setDate(x.getDate() + n);
-  return x;
-}
-
-function addMonths(d: Date, n: number): Date {
-  return new Date(d.getFullYear(), d.getMonth() + n, 1);
-}
+const parseView = (value: string | null): CalendarView => (value === "month" ? "month" : "timeline");
 
 /**
- * Visible window for the month grid: Monday of the week containing the 1st
- * through Sunday of the week containing the last day. Used as the loader's
- * fetch range so both the timeline and month-grid views have what they need.
+ * The visible window comes from the URL: `?view=month&month=YYYY-MM` or the timeline's
+ * `?start=YYYY-MM-DD` (any day of its first week). One GET /calendar for exactly that window.
  */
-function visibleWindow(monthStart: Date): { from: Date; to: Date } {
-  const first = monthStart;
-  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
-  const startOffset = (first.getDay() + 6) % 7;
-  const start = addDays(first, -startOffset);
-  const totalCells = Math.ceil((startOffset + last.getDate()) / 7) * 7;
-  const end = addDays(start, totalCells - 1);
-  return { from: start, to: end };
+function windowFor(url: URL, today: string) {
+  const view = parseView(url.searchParams.get("view"));
+  if (view === "month") {
+    const month = url.searchParams.get("month");
+    const monthStart = month && MONTH_PARAM.test(month) ? `${month}-01` : `${today.slice(0, 7)}-01`;
+    return { view, anchor: monthStart, ...monthWindow(monthStart) };
+  }
+  const start = url.searchParams.get("start");
+  const anchor = start && DATE_PARAM.test(start) && dayjs(start).isValid() ? start : today;
+  const { start: from, end } = timelineWindow(anchor);
+  return { view, anchor: from, start: from, end };
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const apiClient = await ApiClient.createAuthenticated(
-    request,
-    createApiConfig(),
-  );
-  const url = new URL(request.url);
-  const today = todayDate();
-  const monthStart =
-    parseMonthParam(url.searchParams.get("month")) ??
-    new Date(today.getFullYear(), today.getMonth(), 1);
-  const { from, to } = visibleWindow(monthStart);
-  const { data } = await apiClient
-    .getCalendarEvents({ from: isoDate(from), to: isoDate(to) })
-    .catch((error) => {
-      throwIfRateLimited(error);
-      throw error;
-    });
-  return { response: data, monthIso: isoDate(monthStart) };
+  const apiClient = await ApiClient.createAuthenticated(request, createApiConfig());
+  const today = dayjs().format(ISO);
+  const window = windowFor(new URL(request.url), today);
+  const { data } = await apiClient.getCalendarEvents({ from: window.start, to: window.end }).catch((error) => {
+    throwIfRateLimited(error);
+    throw error;
+  });
+  return { response: data, today, view: window.view, anchor: window.anchor };
 }
 
-function parseView(value: string | null): ViewMode | null {
-  return value === "timeline" || value === "month" ? value : null;
-}
+const ALL = "all";
 
 export default function CalendarPage() {
-  const { t } = useTranslation();
-  const { response, monthIso } = useLoaderData<typeof loader>();
-  const revalidator = useRevalidator();
-  const navigate = useNavigate();
-
-  const hasProperties = response.properties.length > 0;
-
-  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
-  const [bookingPanelOpen, setBookingPanelOpen] = useState(false);
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [taskPanelOpen, setTaskPanelOpen] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [createPropertyId, setCreatePropertyId] = useState<string | null>(null);
-  const [createDate, setCreateDate] = useState<Date | null>(null);
-
-  const handleCreate = (propertyId: string, date: Date) => {
-    setCreatePropertyId(propertyId);
-    setCreateDate(date);
-    setCreateOpen(true);
-  };
-
-  const fallbackGuestLabel = t("calendar.guestFallback");
-
-  const rows = useMemo(
-    () =>
-      response.properties.map((p: PropertyCalendar) =>
-        propertyToRow(p, fallbackGuestLabel),
-      ),
-    [response, fallbackGuestLabel],
-  );
-
-  const [y, m] = monthIso.split("-").map(Number);
-  const monthStart = new Date(y, m - 1, 1);
-  const today = todayDate();
-  const currentMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language?.startsWith("es") ? "es" : "en";
+  const { response, today, view, anchor } = useLoaderData<typeof loader>();
   const [searchParams] = useSearchParams();
-  const urlView = parseView(searchParams.get("view"));
-  const urlPropertyId = searchParams.get("property");
+  const navigate = useNavigate();
+  const revalidator = useRevalidator();
 
-  const defaultView: ViewMode = rows.length > 1 ? "timeline" : "month";
-  const view: ViewMode = urlView ?? defaultView;
+  const [pick, setPick] = useState<{ booking: CalendarBooking; anchor: DOMRect } | null>(null);
+  const [bookingId, setBookingId] = useState<string | null>(null);
+  const [taskId, setTaskId] = useState<string | null>(null);
+  const [create, setCreate] = useState<{ propertyId: string | null; date: Date | null } | null>(null);
+  const closePick = useCallback(() => setPick(null), []);
+  const [prefs, updatePrefs] = usePreferences();
 
-  const selectedRow =
-    (urlPropertyId && rows.find((r) => r.id === urlPropertyId)) ||
-    rows[0] ||
-    null;
+  const allRows = useMemo(() => toRows(response.properties, today), [response, today]);
+  const propertyIds = allRows.map((r) => r.id);
+  const colors = Object.fromEntries(propertyIds.map((id) => [id, propertyColor(id, propertyIds)]));
+  const rememberProperty = usePropertyMemory("property", propertyIds);
 
-  const buildSearch = (next: {
-    month?: string | null;
-    view?: ViewMode | null;
-    property?: string | null;
-  }): string => {
+  const go = (next: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams);
-    const apply = (key: string, value: string | null | undefined) => {
-      if (value === undefined) return;
+    for (const [key, value] of Object.entries(next)) {
       if (value === null || value === "") params.delete(key);
       else params.set(key, value);
-    };
-    apply("month", next.month);
-    apply("view", next.view);
-    apply("property", next.property);
+    }
+    setPick(null);
     const s = params.toString();
-    return s ? `?${s}` : ".";
+    navigate(s ? `?${s}` : ".", { preventScrollReset: true });
   };
 
-  const goToMonth = (next: Date) => {
-    const isCurrent = monthParam(next) === monthParam(currentMonthStart);
-    navigate(
-      buildSearch({ month: isCurrent ? null : monthParam(next) }),
-    );
-  };
-
-  const setView = (next: ViewMode) => {
-    navigate(
-      buildSearch({
-        view: next === defaultView ? null : next,
-        // Drop the property param when leaving month view; it's irrelevant.
-        property: next === "month" ? undefined : null,
-      }),
-    );
-  };
-
-  const setPropertyId = (id: string) => {
-    navigate(buildSearch({ property: id }));
-  };
-
-  const rangeDays = daysInMonth(monthStart);
-
-  const propertyOptions = useMemo(
-    () => rows.map((r) => ({ value: r.id, label: r.name })),
-    [rows],
-  );
-
-  const showPropertySelect = view === "month" && rows.length > 1;
-
-  const viewPicker = (
-    <SegmentedControl
-      size="xs"
-      value={view}
-      color="black"
-      onChange={(v) => setView(v as ViewMode)}
-      data={[
-        {
-          value: "timeline",
-          label: (
-            <span
-              role="img"
-              aria-label={t("calendar.viewTimeline")}
-              title={t("calendar.viewTimeline")}
-              style={{ display: "flex", alignItems: "center" }}
-            >
-              <IconTimeline size={18} />
-            </span>
-          ),
-        },
-        {
-          value: "month",
-          label: (
-            <span
-              role="img"
-              aria-label={t("calendar.viewMonth")}
-              title={t("calendar.viewMonth")}
-              style={{ display: "flex", alignItems: "center" }}
-            >
-              <IconCalendarMonth size={18} />
-            </span>
-          ),
-        },
-      ]}
-      styles={{
-        root: {
-          background: "#fff",
-          border: "1px solid var(--mantine-color-gray-3)",
-        },
-      }}
-    />
-  );
-
-  if (!hasProperties) {
+  if (allRows.length === 0) {
     return (
-      <Container fluid={true}>
-        <ContentHeader
-          title={t("calendar.title")}
-          subtitle={t("calendar.subtitle")}
-        />
-        <EmptyState
+      <ListPage>
+        <ListHeader title={t("calendar.title")} />
+        <ListEmpty
+          icon={<IconBuildingCommunity size={26} stroke={1.75} />}
           title={t("calendar.emptyNoPropertiesTitle")}
-          subtitle={t("calendar.emptyNoPropertiesSubtitle")}
-          image="/icons/calendar.svg"
-          button={{ name: t("common.addFirstProperty"), url: "/properties/new" }}
+          text={t("calendar.emptyNoPropertiesSubtitle")}
+          action={{ label: t("calendar.addProperty"), to: "/properties/new" }}
         />
-      </Container>
+      </ListPage>
     );
   }
 
+  /* Filters: channel for both views (client-side, within the fetched window); property for the month. */
+  const channels = [...new Set(allRows.flatMap((r) => r.bookings.map((b) => b.channel)).filter((c): c is string => !!c))].sort();
+  const channelParam = searchParams.get("channel");
+  // The URL's channel, else the one remembered from any channel filter (when this window has it).
+  const wantedChannel = channelParam ?? prefs.channel;
+  const channel = wantedChannel && channels.includes(wantedChannel) ? wantedChannel : ALL;
+  const rows =
+    channel === ALL
+      ? allRows
+      : allRows.map((r) => ({ ...r, bookings: r.bookings.filter((b) => b.channel === channel) }));
+  const propertyParam = searchParams.get("property");
+  // The URL's property, else the one remembered from any property filter, else the first.
+  const monthRow = rows.find((r) => r.id === (propertyParam ?? prefs.propertyId)) ?? rows[0];
+
+  /* Window. */
+  const timeline = timelineWindow(anchor);
+  const month = monthWindow(anchor);
+  const visibleRows = view === "month" ? [monthRow] : rows;
+  const [winStart, winEnd] = view === "month" ? [month.start, month.end] : [timeline.start, timeline.end];
+  const visibleBookings = visibleRows.flatMap((r) =>
+    r.bookings.filter((b) => b.state !== "cancelled" && overlapsWindow(b, winStart, winEnd)),
+  );
+
+  const rangeLabel =
+    view === "month"
+      ? dayjs(anchor).locale(lang).format("MMMM YYYY")
+      : (() => {
+          const a = dayjs(timeline.start).locale(lang);
+          const z = dayjs(timeline.end).locale(lang);
+          const left = a.format(a.year() === z.year() ? (a.month() === z.month() ? "D" : "D MMM") : "D MMM YYYY");
+          return `${left} – ${z.format("D MMM YYYY")}`.replace(/\./g, "");
+        })();
+
+  const shift = (direction: 1 | -1) => {
+    if (view === "month") {
+      const next = dayjs(anchor).add(direction, "month").format("YYYY-MM");
+      go({ month: next === today.slice(0, 7) ? null : next });
+    } else {
+      const next = dayjs(timeline.start).add(direction * TIMELINE_STEP_DAYS, "day").format(ISO);
+      go({ start: next === weekStart(today).format(ISO) ? null : next });
+    }
+  };
+
+  const viewOptions: PillOption[] = [
+    { value: "timeline", label: t("calendar.viewTimeline"), icon: <IconLayoutRows size={15} stroke={2} /> },
+    { value: "month", label: t("calendar.viewMonth"), icon: <IconCalendarMonth size={15} stroke={2} /> },
+  ];
+  const channelOptions: PillOption[] = [
+    { value: ALL, label: t("calendar.allChannels") },
+    ...channels.map((c) => ({ value: c, label: channelLabel(c, t) })),
+  ];
+  const propertyOptions: PillOption[] = rows.map((r) => ({ value: r.id, label: r.name, color: colors[r.id] }));
+
+  const newBookingHref = view === "month" ? `/bookings/new?property_id=${encodeURIComponent(monthRow.id)}` : "/bookings/new";
+  const pickedProperty = pick ? (allRows.find((r) => r.id === pick.booking.propertyId)?.name ?? "") : "";
+  const toLocalDate = (iso: string) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  };
+
   return (
-    <Container fluid={true}>
-      <ContentHeader
-        title={t("calendar.title")}
-        subtitle={t("calendar.subtitle")}
-        marginBottom={12}
-      />
-      <CalendarToolbar
-        month={monthStart}
-        onPrev={() => goToMonth(addMonths(monthStart, -1))}
-        onNext={() => goToMonth(addMonths(monthStart, 1))}
-        left={
-          <>
-            {viewPicker}
-            {showPropertySelect && selectedRow && (
-              <>
-                <Divider orientation="vertical" />
-                <Select
-                  size="xs"
-                  data={propertyOptions}
-                  value={selectedRow.id}
-                  onChange={(v) => v && setPropertyId(v)}
-                  allowDeselect={false}
-                  checkIconPosition="right"
-                  style={{ flex: "1 1 auto", minWidth: 0, maxWidth: 240 }}
-                  styles={{
-                    input: {
-                      minHeight: 32,
-                      height: 32,
-                      paddingTop: 0,
-                      paddingBottom: 0,
-                      fontSize: 12,
-                    },
-                  }}
-                />
-              </>
-            )}
-          </>
-        }
-      />
-      {view === "timeline" ? (
-        <CalendarTimeline
-          rows={rows}
-          rangeStart={monthStart}
-          rangeDays={rangeDays}
-          onPick={(picked) => {
-            if (picked.type === "booking") {
-              setSelectedBookingId(picked.booking.id);
-              setBookingPanelOpen(true);
-            } else {
-              setSelectedTaskId(picked.task.id);
-              setTaskPanelOpen(true);
-            }
-          }}
-          onCreate={handleCreate}
+    <ListPage>
+      <CalendarRoot>
+        <ListHeader
+          title={t("calendar.title")}
+          summary={`${t("calendar.summaryProperties", { count: visibleRows.length })} · ${t("calendar.summaryBookings", { count: visibleBookings.length })}`}
+          action={{ label: t("calendar.newBooking"), to: newBookingHref }}
         />
-      ) : (
-        <CalendarMonth
-          row={selectedRow}
-          monthStart={monthStart}
-          onPick={(picked) => {
-            if (picked.type === "booking") {
-              setSelectedBookingId(picked.booking.id);
-              setBookingPanelOpen(true);
-            } else {
-              setSelectedTaskId(picked.task.id);
-              setTaskPanelOpen(true);
+
+        <div className={calendarClasses.toolbar}>
+          <CalendarNav
+            label={rangeLabel}
+            onToday={() => go({ start: null, month: null })}
+            onPrev={() => shift(-1)}
+            onNext={() => shift(1)}
+            prevLabel={t(view === "month" ? "calendar.prevMonth" : "calendar.prevWeeks")}
+            nextLabel={t(view === "month" ? "calendar.nextMonth" : "calendar.nextWeeks")}
+          />
+          <span className={calendarClasses.spacer} />
+          {view === "month" && rows.length > 1 && (
+            <PillMenu
+              label={t("calendar.property")}
+              value={monthRow.id}
+              options={propertyOptions}
+              onChange={(id) => {
+                rememberProperty(id);
+                go({ property: id });
+              }}
+            />
+          )}
+          {channels.length > 0 && (
+            <PillMenu
+              label={t("calendar.channel")}
+              value={channel}
+              options={channelOptions}
+              onChange={(value) => {
+                // Only channels the other filters know are remembered.
+                updatePrefs({ channel: apiChannel(value)?.toLowerCase() ?? null });
+                go({ channel: value === ALL ? null : value });
+              }}
+              active={channel !== ALL}
+            />
+          )}
+          <PillMenu
+            label={t("calendar.view")}
+            value={view}
+            options={viewOptions}
+            onChange={(value) => {
+              updatePrefs({ calendarView: value === "month" ? "month" : "timeline" });
+              go({ view: value === "timeline" ? null : value, start: null, month: null });
+            }}
+          />
+        </div>
+
+        {view === "timeline" ? (
+          <Timeline
+            rows={rows}
+            days={timeline.days}
+            today={today}
+            colors={colors}
+            selectedId={pick?.booking.id ?? null}
+            onPickBooking={setPick}
+            onPickTask={(task) => setTaskId(task.id)}
+            onCreateRange={(propertyId, checkIn, checkOut) =>
+              navigate(
+                `/bookings/new?${new URLSearchParams({ property_id: propertyId, check_in: checkIn, check_out: checkOut })}`,
+              )
             }
+          />
+        ) : (
+          <MonthGrid
+            row={monthRow}
+            weeks={month.weeks}
+            month={anchor.slice(0, 7)}
+            today={today}
+            selectedId={pick?.booking.id ?? null}
+            onPickBooking={setPick}
+            onPickTask={(task) => setTaskId(task.id)}
+          />
+        )}
+
+        <CalendarLegend />
+
+        <BookingCard
+          pick={pick}
+          propertyName={pickedProperty}
+          onClose={closePick}
+          onOpen={() => {
+            if (!pick) return;
+            setBookingId(pick.booking.id);
+            setPick(null);
           }}
-          onCreate={handleCreate}
+          onScheduleCleaning={() => {
+            if (!pick) return;
+            setCreate({ propertyId: pick.booking.propertyId, date: toLocalDate(pick.booking.to) });
+            setPick(null);
+          }}
         />
-      )}
+      </CalendarRoot>
 
       <BookingDetailsPanel
-        bookingId={selectedBookingId}
-        opened={bookingPanelOpen}
-        onClose={() => {
-          setBookingPanelOpen(false);
-          setSelectedBookingId(null);
-        }}
+        bookingId={bookingId}
+        opened={bookingId != null}
+        onClose={() => setBookingId(null)}
         onUpdate={() => revalidator.revalidate()}
       />
-
       <TaskDetailsPanel
-        taskId={selectedTaskId}
-        opened={taskPanelOpen}
-        onClose={() => {
-          setTaskPanelOpen(false);
-          setSelectedTaskId(null);
-        }}
+        taskId={taskId}
+        opened={taskId != null}
+        onClose={() => setTaskId(null)}
         onUpdate={() => revalidator.revalidate()}
       />
-
       <TaskCreateDrawer
-        opened={createOpen}
-        onClose={() => setCreateOpen(false)}
-        properties={rows.map((r) => ({ id: r.id, name: r.name }))}
-        initialPropertyId={createPropertyId}
-        initialDate={createDate}
+        opened={create != null}
+        onClose={() => setCreate(null)}
+        properties={allRows.map((r) => ({ id: r.id, name: r.name }))}
+        initialPropertyId={create?.propertyId ?? null}
+        initialDate={create?.date ?? null}
         onCreated={() => revalidator.revalidate()}
       />
-    </Container>
+    </ListPage>
   );
 }

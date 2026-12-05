@@ -172,6 +172,9 @@ const FIELD_ORDER: FieldKey[] = ["propertyId", "checkIn", "checkOut", "firstName
 
 const CHANNEL_CHOICES = ["Direct", "Airbnb", "Booking", "Owner"] as const;
 
+const isoDateParam = (value: string | null) =>
+    value && /^\d{4}-\d{2}-\d{2}$/.test(value) && dayjs(value).isValid() ? value : null;
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function NewBooking() {
@@ -195,8 +198,13 @@ export default function NewBooking() {
     const [channel, setChannel] = useState<string>(DEFAULT_BOOKING_CHANNEL);
     const isDirectChannel = channel === "Direct";
     const ownerStay = isOwnerStay(channel);
-    const [checkIn, setCheckIn] = useState(formatDateForInput(new Date()));
-    const [checkOut, setCheckOut] = useState("");
+    // ?check_in=&check_out= (YYYY-MM-DD) prefill the dates, e.g. a range dragged on the calendar.
+    const requestedCheckIn = isoDateParam(searchParams.get("check_in"));
+    const requestedCheckOut = isoDateParam(searchParams.get("check_out"));
+    const [checkIn, setCheckIn] = useState(requestedCheckIn ?? formatDateForInput(new Date()));
+    const [checkOut, setCheckOut] = useState(
+        requestedCheckOut && (!requestedCheckIn || requestedCheckOut > requestedCheckIn) ? requestedCheckOut : "",
+    );
     const [adults, setAdults] = useState(1);
     const [children, setChildren] = useState(0);
     const [infants, setInfants] = useState(0);

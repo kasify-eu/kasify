@@ -28,6 +28,7 @@ import { useTranslation } from "react-i18next";
 import type { SessionUser } from "~/types/user";
 import classes from "./index.module.css";
 import { getDocsUrl } from "~/lib/public-url";
+import { clearPreferences } from "~/lib/preferences";
 
 type NavItem = {
   label: string;
@@ -242,7 +243,11 @@ export function MainMenu({
               );
             })}
             <Menu.Divider />
-            <Menu.Item component="a" href="/kinde-auth/logout" leftSection={<IconLogout size={18} stroke={1.75} />}>
+            <Menu.Item
+              component="a"
+              href="/kinde-auth/logout"
+              onClick={() => clearPreferences(user?.id)}
+              leftSection={<IconLogout size={18} stroke={1.75} />}>
               {t("nav.logout")}
             </Menu.Item>
             <div className={classes.menuFooter}>Kasify {__APP_VERSION__}</div>

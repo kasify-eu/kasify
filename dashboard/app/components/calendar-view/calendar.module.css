@@ -1,0 +1,771 @@
+/* Calendar page: toolbar, timeline, month grid, booking card and legend. */
+
+.root {
+  --ink: #0F172A;
+  --ink-2: #334155;
+  --ink-3: #64748B;
+  --ink-4: #94A3B8;
+  --line: #E2E8F0;
+  --line-2: #F1F5F9;
+  --fill: #F8FAFC;
+  --indigo: var(--kasify-accent, #4F46E5);
+  --indigo-soft: #EEF0FD;
+  /* For modal-kit buttons (KitButton) inside the card. */
+  --indigo-600: var(--kasify-accent, #4F46E5);
+  --indigo-700: var(--kasify-accent-hover, #4338CA);
+  --label-w: 220px;
+  --row-h: 72px;
+  display: contents;
+}
+
+/* ── Toolbar ─────────────────────────────────────────── */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.todayButton,
+.arrow {
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 150ms, background 150ms;
+}
+
+.todayButton {
+  padding: 0 16px;
+}
+
+.arrow {
+  width: 38px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+}
+
+.todayButton:hover,
+.arrow:hover {
+  border-color: #CBD5E1;
+  background: var(--fill);
+}
+
+.todayButton:focus-visible,
+.arrow:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
+
+.rangeLabel {
+  margin: 0 8px 0 6px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.rangeLabel::first-letter {
+  text-transform: uppercase;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* ── Card shared by both views ───────────────────────── */
+
+.card {
+  position: relative;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.upperLabel {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* ── Timeline ────────────────────────────────────────── */
+
+.timeline {
+  min-width: 980px;
+  display: grid;
+  grid-template-columns: var(--label-w) 1fr;
+}
+
+.corner,
+.rowLabel {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: #FFFFFF;
+  border-right: 1px solid var(--line);
+}
+
+.corner {
+  display: flex;
+  align-items: flex-end;
+  padding: 0 16px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.dayHeads {
+  display: grid;
+  grid-template-columns: repeat(var(--days), minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+}
+
+.dayHead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-4);
+}
+
+.dayHead[data-weekend],
+.dayCell[data-weekend] {
+  background: var(--fill);
+}
+
+.dayNum {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.dayHead[data-today] .dayNum {
+  background: var(--indigo);
+  color: #FFFFFF;
+}
+
+.dayHead[data-today] {
+  color: var(--indigo);
+}
+
+.rowLabel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  height: var(--row-h);
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line-2);
+}
+
+.rowName {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.rowName span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+}
+
+.rowMeta {
+  padding-left: 16px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.lane {
+  position: relative;
+  height: var(--row-h);
+  border-bottom: 1px solid var(--line-2);
+  touch-action: pan-x pan-y;
+}
+
+.timeline > .lane:last-child,
+.timeline > .rowLabel:nth-last-child(2) {
+  border-bottom: none;
+}
+
+.dayCells {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--days), minmax(0, 1fr));
+}
+
+.dayCell + .dayCell {
+  border-left: 1px solid var(--line-2);
+}
+
+.todayLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--indigo);
+  opacity: 0.5;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.dragRange {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  border-radius: 9px;
+  border: 2px dashed #A5B4FC;
+  background: rgba(79, 70, 229, 0.08);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.bar {
+  position: absolute;
+  top: 12px;
+  height: 30px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 8px 0 7px;
+  border: none;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  transition: filter 120ms, box-shadow 120ms;
+}
+
+.bar[data-cut-start] {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.bar[data-cut-end] {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.bar[data-state="current"] {
+  background: var(--indigo);
+  color: #FFFFFF;
+}
+
+.bar[data-state="upcoming"] {
+  background: #C7D2FE;
+  color: #312E81;
+}
+
+.bar[data-state="past"] {
+  background: #E2E8F0;
+  color: var(--ink-2);
+}
+
+.bar[data-state="cancelled"] {
+  background: repeating-linear-gradient(135deg, #F1F5F9 0 6px, #E2E8F0 6px 12px);
+  color: var(--ink-3);
+}
+
+.bar[data-size="sm"] {
+  height: 22px;
+  gap: 5px;
+  padding: 0 7px 0 4px;
+  border-radius: 7px;
+  font-size: 11.5px;
+}
+
+.bar[data-size="sm"] .badge {
+  width: 14px;
+  height: 14px;
+  font-size: 9px;
+}
+
+.bar[data-state="cancelled"] .barText {
+  text-decoration: line-through;
+}
+
+.bar:hover {
+  filter: brightness(1.05);
+  box-shadow: 0 0 0 3px #E0E3FC;
+}
+
+.bar[data-selected] {
+  box-shadow: 0 0 0 3px #A5B4FC;
+}
+
+.bar:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
+
+.barText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: #FFFFFF;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+}
+
+.task {
+  position: absolute;
+  top: 47px;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #FDE68A;
+  border-radius: 6px;
+  background: #FEF3C7;
+  color: #92400E;
+  cursor: pointer;
+}
+
+.task:hover {
+  box-shadow: 0 0 0 3px #FEF3C7;
+}
+
+.task:focus-visible {
+  outline: 2px solid #D97706;
+  outline-offset: 2px;
+}
+
+/* ── Month grid ──────────────────────────────────────── */
+
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.weekday {
+  padding: 12px 10px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.cell {
+  min-height: 104px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 6px 8px;
+  border-bottom: 1px solid var(--line-2);
+  border-left: 1px solid var(--line-2);
+}
+
+.cell:nth-child(7n + 1) {
+  border-left: none;
+}
+
+.weekday[data-weekend],
+.cell[data-weekend] {
+  background: var(--fill);
+}
+
+/* Days of the other months: their own tint, over the weekend one. */
+.cell[data-outside] {
+  background: var(--line-2);
+}
+
+.cell[data-outside] .cellNum {
+  color: #CBD5E1;
+}
+
+.week {
+  position: relative;
+  --bars-top: 36px;
+}
+
+.lanesSpace {
+  flex: none;
+  height: var(--lanes-h, 0px);
+}
+
+.cellNum {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.cell[data-today] .cellNum {
+  background: var(--indigo);
+  color: #FFFFFF;
+}
+
+.chip {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 3px 7px;
+  border: none;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.chip[data-kind="task"] {
+  background: #FEF3C7;
+  color: #92400E;
+}
+
+.chip:hover {
+  filter: brightness(0.97);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 1px;
+}
+
+/* ── Booking card ────────────────────────────────────── */
+
+.popover {
+  position: fixed;
+  z-index: 200;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.14);
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 18px 18px;
+}
+
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cardTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.guest {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  margin: -4px -6px 0 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--line-2);
+  color: var(--ink);
+}
+
+.statusPill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--line-2);
+  color: var(--ink-2);
+}
+
+.statusPill[data-tone="current"] {
+  background: var(--indigo-soft);
+  color: #3730A3;
+}
+
+.statusPill[data-tone="cancelled"] {
+  background: #FFE4E6;
+  color: #9F1239;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--fill);
+}
+
+.tileDate {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.tileDate::first-letter {
+  text-transform: uppercase;
+}
+
+.tileTime {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.cardActions {
+  display: flex;
+  gap: 8px;
+}
+
+.cardActions > * {
+  flex: 1;
+}
+
+/* ── Legend ──────────────────────────────────────────── */
+
+.legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.swatch {
+  width: 18px;
+  height: 10px;
+  border-radius: 4px;
+}
+
+.swatch[data-kind="current"] {
+  background: var(--indigo);
+}
+
+.swatch[data-kind="upcoming"] {
+  background: #C7D2FE;
+}
+
+.swatch[data-kind="cancelled"] {
+  background: repeating-linear-gradient(135deg, #F1F5F9 0 3px, #CBD5E1 3px 6px);
+}
+
+.swatch[data-kind="task"] {
+  width: 12px;
+  height: 12px;
+  background: #FEF3C7;
+  border: 1px solid #FDE68A;
+}
+
+.sheet {
+  height: auto !important;
+  max-height: 90dvh;
+}
+
+.hint {
+  margin-left: auto;
+  color: var(--ink-4);
+}
+
+/* ── Phones ──────────────────────────────────────────── */
+
+@media (max-width: 767px) {
+  .root {
+    --label-w: 124px;
+    --row-h: 64px;
+  }
+
+  .timeline {
+    min-width: calc(var(--label-w) + var(--days) * 34px);
+  }
+
+  .rowLabel,
+  .corner {
+    padding: 0 10px;
+  }
+
+  .corner {
+    padding-bottom: 12px;
+  }
+
+  .rowName {
+    font-size: 13px;
+    gap: 6px;
+  }
+
+  .rowMeta {
+    padding-left: 14px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .bar {
+    top: 10px;
+    height: 28px;
+    padding: 0 6px;
+    font-size: 11.5px;
+  }
+
+  .task {
+    top: 42px;
+  }
+
+  .rangeLabel {
+    order: -1;
+    flex-basis: 100%;
+    margin: 0 0 2px;
+  }
+
+  .cell {
+    min-height: 76px;
+    padding: 4px 2px 6px;
+    gap: 2px;
+  }
+
+  .cellNum {
+    width: 22px;
+    height: 22px;
+    font-size: 11.5px;
+  }
+
+  .weekday {
+    padding: 10px 4px 8px;
+    text-align: center;
+    letter-spacing: 0.04em;
+  }
+
+  .week {
+    --bars-top: 30px;
+  }
+
+  .bar[data-size="sm"] {
+    height: 20px;
+    padding: 0 4px;
+    font-size: 10px;
+  }
+
+  .bar[data-size="sm"] .badge {
+    display: none;
+  }
+
+  .chip {
+    padding: 2px 4px;
+    font-size: 10px;
+    border-radius: 5px;
+  }
+
+  .hint {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+
+  .drawerBody {
+    padding-bottom: 8px;
+  }
+}
