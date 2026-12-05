@@ -265,6 +265,8 @@
   "timeline.babies_other": "{{count}} babies",
   "timeline.checkinCompleted": "Check-in completed",
   "timeline.checkinPending": "Check-in pending",
+  "timeline.checkinCompletedShort": "Done",
+  "timeline.checkinPendingShort": "Pending",
   "timeline.sesSent": "SES registered",
   "timeline.sesInProgress": "SES processing",
   "timeline.sesError": "SES failed",
