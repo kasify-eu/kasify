@@ -2,7 +2,7 @@ import { ApiClient, createApiConfig, handleApiError } from "~/lib/api-client";
 import dayjs from "dayjs";
 import "dayjs/locale/es";
 import { useState } from "react";
-import { Link, useLoaderData, useNavigate, useRevalidator, useSearchParams } from "react-router";
+import { useLoaderData, useNavigate, useRevalidator, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Container, Pagination } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
@@ -11,14 +11,12 @@ import {
   IconCalendarEvent,
   IconCategory,
   IconChecklist,
-  IconAlertTriangle,
   IconChevronRight,
   IconClock,
   IconPlant,
   IconSparkles,
   IconTool,
   IconUser,
-  IconX,
 } from "@tabler/icons-react";
 import type { Dayjs } from "dayjs";
 import type { Route } from "./+types/index";
@@ -35,18 +33,15 @@ import {
   PillMenu,
   PropertyTag,
   RowAction,
-  StatusPill,
   ViewToggle,
   listClasses as classes,
   type ListView,
-  type StatusTone,
 } from "~/components/list-kit";
 import { propertyColor } from "~/lib/agenda";
 import { usePreferences, usePropertyMemory } from "~/lib/preferences";
 import {
   formatRange,
   groupByMonth,
-  groupByMonthDesc,
   groupTitle,
   DEFAULT_PERIOD,
   isPeriodKey,
@@ -55,111 +50,46 @@ import {
   periodOptions as listPeriodOptions,
   periodRange,
   weekStart,
-  type PeriodKey,
   type TimeGroup,
 } from "~/lib/list-periods";
 import type { Task, TaskType } from "~/types/tasks";
 
 const PAGE_SIZE = 30;
-// Overdue pending tasks outside the period are flagged above the list when they are this recent.
-const OVERDUE_DAYS = 7;
-
-const TABS = ["all", "pending", "today", "done"] as const;
-type Tab = (typeof TABS)[number];
 
 const TASK_TYPES: TaskType[] = ["cleaning", "maintenance", "pool", "gardening"];
-
-function parseTab(value: string | null): Tab {
-  return (TABS as readonly string[]).includes(value ?? "") ? (value as Tab) : "pending";
-}
 
 function isTaskType(value: string | null): value is TaskType {
   return (TASK_TYPES as string[]).includes(value ?? "");
 }
 
-/** API filters per tab: status and the scheduled date window (the period, except "today"). */
-function queryFor(tab: Tab, today: string, period: PeriodKey) {
-  const [scheduled_from, scheduled_to] = periodRange(today, period);
-  switch (tab) {
-    case "all":
-      // Every state (the API leaves cancelled tasks out by default).
-      return { scheduled_from, scheduled_to };
-    case "pending":
-      return { status: "pending" as const, scheduled_from, scheduled_to };
-    case "today":
-      return { scheduled_from: today, scheduled_to: today };
-    case "done":
-      return { status: "completed" as const, scheduled_from, scheduled_to };
-  }
-}
-
 export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const today = dayjs().format(ISO);
-  const tab = parseTab(url.searchParams.get("tab"));
   const period = parsePeriod(url.searchParams.get("period"));
   const page = Math.max(0, parseInt(url.searchParams.get("page") || "0", 10) || 0);
   const typeParam = url.searchParams.get("task_type");
+  const [scheduled_from, scheduled_to] = periodRange(today, period);
 
-  const filters = {
+  // Every task of the period, whatever its status (the API leaves cancelled tasks out by default).
+  const query = {
     property_id: url.searchParams.get("property_id") || undefined,
     task_type: isTaskType(typeParam) ? typeParam : undefined,
-    assigned_to: url.searchParams.get("assigned_to") || undefined,
+    scheduled_from,
+    scheduled_to,
   };
-  // Every tab, and its count, uses the chosen period.
-  const query = (forTab: Tab) => ({ ...filters, ...queryFor(forTab, today, period) });
-  // A future period starts today: count the pending tasks of the last days it leaves out.
-  const overdueQuery =
-    periodRange(today, period)[0] >= today
-      ? {
-          ...filters,
-          status: "pending" as const,
-          scheduled_from: dayjs(today).subtract(OVERDUE_DAYS, "day").format(ISO),
-          scheduled_to: dayjs(today).subtract(1, "day").format(ISO),
-        }
-      : null;
 
   try {
     const apiClient = await ApiClient.createAuthenticated(request, createApiConfig());
-    const count = (forTab: Tab) =>
-      apiClient.getTasks({ ...query(forTab), page: 0, size: 1 }).then((r) => r.data.total ?? 0);
-
-    // Tab counts. The active tab's own count comes from its list call, except
-    // "done", whose total is needed first to page newest-first.
-    const countTabs = TABS.filter((t) => t !== tab || t === "done");
-    const [propertiesResponse, overdue, ...countValues] = await Promise.all([
+    const [propertiesResponse, tasksResponse] = await Promise.all([
       apiClient.getProperties(),
-      overdueQuery
-        ? apiClient.getTasks({ ...overdueQuery, page: 0, size: 1 }).then((r) => r.data.total ?? 0)
-        : Promise.resolve(0),
-      ...countTabs.map(count),
+      apiClient.getTasks({ ...query, page, size: PAGE_SIZE }),
     ]);
-    const counts: Partial<Record<Tab, number>> = {};
-    countTabs.forEach((t, i) => (counts[t] = countValues[i]));
-
-    let tasks: Task[];
-    let total: number;
-    if (tab === "done") {
-      // The API sorts by start ascending: read pages from the end so page 1 is the newest.
-      total = counts.done ?? 0;
-      const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
-      const response = await apiClient.getTasks({ ...query(tab), page: Math.max(0, lastPage - page), size: PAGE_SIZE });
-      tasks = response.data.tasks;
-    } else {
-      const response = await apiClient.getTasks({ ...query(tab), page, size: PAGE_SIZE });
-      tasks = response.data.tasks;
-      total = response.data.total ?? 0;
-      counts[tab] = total;
-    }
 
     const properties = propertiesResponse.data.properties;
     return {
-      tasks,
-      total,
-      counts,
-      tab,
+      tasks: tasksResponse.data.tasks,
+      total: tasksResponse.data.total ?? 0,
       period,
-      overdue,
       today,
       page,
       hasProperties: properties.length > 0,
@@ -171,10 +101,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     return {
       tasks: [] as Task[],
       total: 0,
-      counts: {} as Partial<Record<Tab, number>>,
-      tab,
       period,
-      overdue: 0,
       today,
       page: 0,
       hasProperties: true,
@@ -229,24 +156,7 @@ function typeLabel(task: Task, t: TFn): string {
   return task.task_type ? t(`tasks.type.${task.task_type}`) : t("tasksList.untitled");
 }
 
-function isOverdue(task: Task, today: string): boolean {
-  return task.status === "pending" && dateOf(task) < today;
-}
-
-function taskStatus(task: Task, today: string, t: TFn): { tone: StatusTone; label: string } {
-  switch (task.status) {
-    case "completed":
-      return { tone: "success", label: t("tasksList.status.completed") };
-    case "in_progress":
-      return { tone: "accent", label: t("tasksList.status.inProgress") };
-    default:
-      return isOverdue(task, today)
-        ? { tone: "warning", label: t("tasksList.status.overdue") }
-        : { tone: "neutral", label: t("tasksList.status.pending") };
-  }
-}
-
-/** Pending/today groups: Vencidas, Hoy, Mañana, Resto de la semana, Más adelante. */
+/** Upcoming groups: Hoy, Mañana, Resto de la semana, Más adelante. */
 function groupTasks(tasks: Task[], today: string): TimeGroup<Task>[] {
   const todayD = dayjs(today);
   const tomorrow = todayD.add(1, "day").format(ISO);
@@ -258,15 +168,14 @@ function groupTasks(tasks: Task[], today: string): TimeGroup<Task>[] {
   for (const task of tasks) {
     const date = dateOf(task);
     let group: TimeGroup<Task>;
-    if (date < today) group = make("overdue", "tasksList.group.overdue", { tone: "warning" });
-    else if (date === today) group = make("today", "tasksList.group.today", { tone: "accent" });
+    if (date === today) group = make("today", "tasksList.group.today", { tone: "accent" });
     else if (date === tomorrow) group = make("tomorrow", "tasksList.group.tomorrow");
     else if (!dayjs(date).isAfter(sunday, "day"))
       group = make("restOfWeek", "tasksList.group.restOfWeek", { range: [todayD.add(2, "day"), sunday] as [Dayjs, Dayjs] });
     else group = make("later", "tasksList.group.later");
     group.items.push(task);
   }
-  return ["overdue", "today", "tomorrow", "restOfWeek", "later"].flatMap((key) => (groups[key] ? [groups[key]] : []));
+  return ["today", "tomorrow", "restOfWeek", "later"].flatMap((key) => (groups[key] ? [groups[key]] : []));
 }
 
 function TaskRow({
@@ -282,20 +191,16 @@ function TaskRow({
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language?.startsWith("es") ? "es" : "en";
-  const status = taskStatus(task, today, t);
   const date = dateOf(task);
-  const overdue = isOverdue(task, today);
   const duration = durationLabel(task, t);
-  const completed = task.status === "completed";
 
   return (
     <ListRow onOpen={onOpen} label={`${typeLabel(task, t)} · ${task.property?.name ?? ""}`}>
-      <DateTile date={dayjs(date)} tone={overdue ? "warning" : date === today ? "accent" : undefined} lang={lang} />
+      <DateTile date={dayjs(date)} tone={date === today ? "accent" : undefined} lang={lang} />
       <div className={classes.main}>
         <div className={classes.titleLine}>
           <TypeIcon type={task.task_type} />
           <span className={classes.rowTitle}>{typeLabel(task, t)}</span>
-          <StatusPill tone={status.tone}>{status.label}</StatusPill>
         </div>
         <div className={classes.meta}>
           <PropertyTag name={task.property?.name ?? t("tasks.unknownProperty")} color={color} />
@@ -317,10 +222,8 @@ function TaskRow({
         )}
       </div>
       <div className={classes.actions}>
-        {/* Reassignment lives in the task details panel (crew assignment section), as in the Agenda.
-            TODO(tasks): add "Marcar como hecha" once the API can complete a task that hasn't
-            been started (POST /tasks/{id}/complete requires status in_progress today). */}
-        {!completed && <RowAction onClick={onOpen}>{t("timeline.actions.reassign")}</RowAction>}
+        {/* Reassignment lives in the task details panel (crew assignment section), as in the Agenda. */}
+        <RowAction onClick={onOpen}>{t("timeline.actions.reassign")}</RowAction>
         <RowAction onClick={onOpen}>
           {t("timeline.actions.viewTask")}
           <IconChevronRight size={14} stroke={2} />
@@ -354,13 +257,10 @@ function TasksTableView({
               <th>{t("tasksList.col.type")}</th>
               <th>{t("tasksList.col.property")}</th>
               <th>{t("tasksList.col.assignedTo")}</th>
-              <th>{t("tasksList.col.status")}</th>
             </tr>
           </thead>
           <tbody>
-            {tasks.map((task) => {
-              const status = taskStatus(task, today, t);
-              return (
+            {tasks.map((task) => (
                 <tr
                   key={task.id}
                   tabIndex={0}
@@ -392,12 +292,8 @@ function TasksTableView({
                     </span>
                   </td>
                   <td>{task.assigned_to_name || <span className={classes.muted}>{t("timeline.unassigned")}</span>}</td>
-                  <td>
-                    <StatusPill tone={status.tone}>{status.label}</StatusPill>
-                  </td>
                 </tr>
-              );
-            })}
+            ))}
           </tbody>
         </table>
       </div>
@@ -445,7 +341,7 @@ function GroupedRows({
 }
 
 export default function TasksList() {
-  const { tasks, total, counts, tab, period, overdue, today, page, hasProperties, properties, error } =
+  const { tasks, total, period, today, page, hasProperties, properties, error } =
     useLoaderData<typeof loader>();
   const { t, i18n } = useTranslation();
   const lang = i18n.language?.startsWith("es") ? "es" : "en";
@@ -484,7 +380,6 @@ export default function TasksList() {
     setPanelOpened(true);
   };
 
-  const statusOptions = TABS.map((key) => ({ value: key, label: t(`tasksList.tab.${key}`), count: counts[key] ?? null }));
   const propertyOptions = [
     { value: "", label: t("bookingsList.allProperties") },
     ...properties.map((p) => ({ value: p.id, label: p.name, color: colorOf(p.id) })),
@@ -498,29 +393,14 @@ export default function TasksList() {
     ...TASK_TYPES.map((type) => ({ value: type, label: t(`tasks.type.${type}`) })),
   ];
   const selectedProperty = searchParams.get("property_id");
-  const assignedTo = searchParams.get("assigned_to");
-  const assigneeName = assignedTo ? tasks.find((task) => task.assigned_to === assignedTo)?.assigned_to_name : null;
 
-  // Summary: "12 tareas · 2 vencidas".
-  const overdueCount = tab === "pending" ? tasks.filter((task) => isOverdue(task, today)).length : 0;
-  const summaryParts = [t("tasksList.count", { count: total })];
-  if (overdueCount > 0) summaryParts.push(t("tasksList.overdueCount", { count: overdueCount }));
+  const groups = [
+    // Chronological, as the API pages them: earlier days by month, then Hoy, Mañana…
+    ...groupByMonth(tasks.filter((task) => dateOf(task) < today), dateOf, "asc", "earlier-"),
+    ...groupTasks(tasks.filter((task) => dateOf(task) >= today), today),
+  ];
 
-  const groups =
-    tab === "done"
-      ? groupByMonthDesc(tasks, dateOf)
-      : tab === "all"
-        ? [
-            // Chronological, as the API pages them: earlier days by month, then Hoy, Mañana…
-            ...groupByMonth(tasks.filter((task) => dateOf(task) < today), dateOf, "asc", "earlier-"),
-            ...groupTasks(tasks.filter((task) => dateOf(task) >= today), today),
-          ]
-        : groupTasks(tasks, today);
-  // Newest first in the table too when looking back.
-  const tableTasks = tab === "done" ? [...tasks].sort((a, b) => b.from.localeCompare(a.from)) : tasks;
-
-  const hasFilters = ["property_id", "task_type", "assigned_to"].some((k) => searchParams.has(k));
-  const nothingAtAll = tab === "pending" && total === 0 && !hasFilters && !counts.today && !counts.done && !counts.all;
+  const hasFilters = ["property_id", "task_type"].some((k) => searchParams.has(k));
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
   return (
@@ -528,7 +408,7 @@ export default function TasksList() {
       <ListPage actionsWidth={220}>
         <ListHeader
           title={t("tasks.title")}
-          summary={hasProperties ? summaryParts.join(" · ") : undefined}
+          summary={hasProperties ? t("tasksList.count", { count: total }) : undefined}
           action={hasProperties ? { label: t("tasks.create"), to: "/tasks/new" } : undefined}
         />
 
@@ -543,8 +423,7 @@ export default function TasksList() {
           <>
             <div className={classes.filters}>
               <div className={classes.filterRow}>
-                {tab !== "today" && (
-                  <PillMenu
+                <PillMenu
                     label={t("bookingsList.period.label")}
                     value={period}
                     options={periodOptions}
@@ -555,14 +434,6 @@ export default function TasksList() {
                     icon={<IconCalendarEvent size={15} stroke={2} />}
                     active={period !== DEFAULT_PERIOD}
                   />
-                )}
-                <PillMenu
-                  label={t("tasksList.tabsLabel")}
-                  value={tab}
-                  options={statusOptions}
-                  // Switching status keeps the period and the other filters (the counts are for that period).
-                  onChange={(value) => go({ tab: value === "pending" ? null : value })}
-                />
                 {properties.length > 1 && (
                   <PillMenu
                     label={t("bookingsList.propertiesLabel")}
@@ -583,19 +454,6 @@ export default function TasksList() {
                   icon={<IconCategory size={15} stroke={2} />}
                   active={!!taskType}
                 />
-                {assignedTo && (
-                  <Link
-                    to={hrefWith({ assigned_to: null })}
-                    className={classes.pill}
-                    data-active
-                    preventScrollReset
-                    aria-label={t("tasksList.clearAssignee")}
-                  >
-                    <IconUser size={15} stroke={2} />
-                    {assigneeName ?? t("tasksList.assignee")}
-                    <IconX size={14} stroke={2} />
-                  </Link>
-                )}
                 <span className={classes.spacer} />
                 <ViewToggle
                   value={view}
@@ -607,36 +465,17 @@ export default function TasksList() {
               </div>
             </div>
 
-            {overdue > 0 && (tab === "pending" || tab === "all") && (
-              <p className={classes.notice} role="status">
-                <IconAlertTriangle size={16} stroke={2} aria-hidden="true" />
-                {t("tasksList.overdueNotice", { count: overdue })}
-                <Link to={hrefWith({ tab: null, period: "last7d" })} preventScrollReset>
-                  {t("tasksList.overdueNoticeAction")}
-                  <IconChevronRight size={14} stroke={2.2} aria-hidden="true" />
-                </Link>
-              </p>
-            )}
-
             {tasks.length === 0 ? (
-              nothingAtAll ? (
-                <ListEmpty
-                  icon={<IconChecklist size={26} stroke={1.75} />}
-                  title={t("tasksList.empty.none.title")}
-                  text={t("tasksList.empty.none.text")}
-                  action={{ label: t("tasks.create"), to: "/tasks/new" }}
-                />
-              ) : (
-                <ListEmpty
-                  icon={<IconChecklist size={26} stroke={1.75} />}
-                  title={t(`tasksList.empty.${tab}.title`)}
-                  text={hasFilters ? t("tasksList.empty.filtered") : t(`tasksList.empty.${tab}.text`)}
-                />
-              )
+              <ListEmpty
+                icon={<IconChecklist size={26} stroke={1.75} />}
+                title={t("tasksList.empty.title")}
+                text={hasFilters ? t("tasksList.empty.filtered") : t("tasksList.empty.text")}
+                action={{ label: t("tasks.create"), to: "/tasks/new" }}
+              />
             ) : view === "table" ? (
               <>
                 <div className={classes.hideOnPhone}>
-                  <TasksTableView tasks={tableTasks} today={today} colorOf={colorOf} onOpen={openTask} />
+                  <TasksTableView tasks={tasks} today={today} colorOf={colorOf} onOpen={openTask} />
                 </div>
                 <div className={classes.phoneOnly}>
                   <GroupedRows groups={groups} today={today} lang={lang} colorOf={colorOf} onOpen={openTask} />
