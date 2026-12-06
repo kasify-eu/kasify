@@ -2,9 +2,11 @@ package eu.kasify.db
 import eu.kasify.db.model.PropertiesTable
 import eu.kasify.db.model.PropertyAccessTable
 import eu.kasify.db.model.PropertySmartlocksTable
+import eu.kasify.db.model.ProvincesTable
 import eu.kasify.db.model.SmartlockVendor
 import eu.kasify.db.model.UsersTable
 import eu.kasify.model.AdminPropertyListItem
+import eu.kasify.model.DEFAULT_CURRENCY
 import eu.kasify.model.Property
 import eu.kasify.model.api.requests.NewPropertyRequest
 import eu.kasify.model.api.requests.PropertyPatch
@@ -97,6 +99,10 @@ open class PropertiesRepository {
                     property.roomsCount?.let { rooms ->
                         it[PropertiesTable.roomsCount] = rooms
                     }
+                    property.providesHotelServices?.let { value ->
+                        it[PropertiesTable.providesHotelServices] = value
+                    }
+                    property.currency?.let { value -> it[PropertiesTable.currency] = value.uppercase() }
                 }[PropertiesTable.id]
         }
 
@@ -123,8 +129,29 @@ open class PropertiesRepository {
             coverImageUrl = null,
             provinceId = provinceId,
             cityId = cityId,
+            providesHotelServices = property.providesHotelServices ?: false,
+            currency = property.currency?.uppercase() ?: DEFAULT_CURRENCY,
+            taxRegionCode = dbQuery { taxRegionCodeOf(provinceId) },
         )
     }
+
+    /** Fiscal region (ES-CN, ES-CE, ES-ML) of a province; null for the rest. Call inside a transaction. */
+    private fun taxRegionCodeOf(provinceId: Uuid?): String? =
+        provinceId?.let { id ->
+            ProvincesTable
+                .select(ProvincesTable.taxRegionCode)
+                .where { ProvincesTable.id eq id }
+                .singleOrNull()
+                ?.get(ProvincesTable.taxRegionCode)
+        }
+
+    private fun propertiesWithProvince() =
+        PropertiesTable.join(
+            ProvincesTable,
+            JoinType.LEFT,
+            onColumn = PropertiesTable.provinceId,
+            otherColumn = ProvincesTable.id,
+        )
 
     /**
      * Get all properties the user has access to:
@@ -142,7 +169,7 @@ open class PropertiesRepository {
                     .select(PropertyAccessTable.propertyId)
                     .where { PropertyAccessTable.userId eq user.userId }
 
-            PropertiesTable
+            propertiesWithProvince()
                 .selectAll()
                 .where {
                     (PropertiesTable.deletedAt.isNull()) and
@@ -238,7 +265,7 @@ open class PropertiesRepository {
 
     open suspend fun getProperty(id: Uuid): Property? =
         dbQuery {
-            PropertiesTable
+            propertiesWithProvince()
                 .selectAll()
                 .where {
                     (PropertiesTable.id eq id) and (PropertiesTable.deletedAt.isNull())
@@ -311,8 +338,13 @@ open class PropertiesRepository {
                     property.roomsCount?.let { rooms ->
                         it[PropertiesTable.roomsCount] = rooms
                     }
+                    property.providesHotelServices?.let { value ->
+                        it[PropertiesTable.providesHotelServices] = value
+                    }
+                    property.currency?.let { value -> it[PropertiesTable.currency] = value.uppercase() }
                 }.singleOrNull()
                 ?.let { Property.from(it) }
+                ?.let { it.copy(taxRegionCode = taxRegionCodeOf(it.provinceId)) }
         }
 
     open suspend fun patchProperty(
@@ -355,6 +387,8 @@ open class PropertiesRepository {
                     }
                     patch.hasInternet?.let { value -> it[PropertiesTable.hasInternet] = value }
                     patch.roomsCount?.let { value -> it[PropertiesTable.roomsCount] = value }
+                    patch.providesHotelServices?.let { value -> it[PropertiesTable.providesHotelServices] = value }
+                    patch.currency?.let { value -> it[PropertiesTable.currency] = value.uppercase() }
                     patch.checkinTime?.let { value ->
                         parseTimeOfDay(value)?.let { time -> it[PropertiesTable.checkinTime] = time }
                     }
@@ -364,6 +398,7 @@ open class PropertiesRepository {
                     it[PropertiesTable.updatedAt] = now()
                 }.singleOrNull()
                 ?.let { Property.from(it) }
+                ?.let { it.copy(taxRegionCode = taxRegionCodeOf(it.provinceId)) }
         }
 
     /**

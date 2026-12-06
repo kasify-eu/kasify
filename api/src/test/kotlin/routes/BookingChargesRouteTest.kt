@@ -1,0 +1,521 @@
+package eu.kasify.routes
+
+import eu.kasify.TEST_ACCOUNT_1_PROPERTY_1
+import eu.kasify.TEST_ACCOUNT_1_USER_1
+import eu.kasify.TEST_ACCOUNT_2_USER_3
+import eu.kasify.TEST_SPAIN_COUNTRY_ID
+import eu.kasify.TestUser
+import eu.kasify.extensions.configureTestModules
+import eu.kasify.extensions.createClient
+import eu.kasify.helpers.grantCrewAccess
+import eu.kasify.helpers.insertBooking
+import io.ktor.client.HttpClient
+import io.ktor.client.request.delete
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.patch
+import io.ktor.client.request.post
+import io.ktor.client.request.put
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.server.testing.testApplication
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import org.junit.Test
+import java.time.LocalDateTime
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
+
+class BookingChargesRouteTest : BaseRouteDBTests() {
+    private val property = TEST_ACCOUNT_1_PROPERTY_1
+    private val owner = TEST_ACCOUNT_1_USER_1
+
+    // 3 nights after the reform (2026-12-01).
+    private val decemberBooking = Uuid.parse("40000000-0000-0000-0000-0000000000c1")
+
+    // 3 nights before the reform.
+    private val novemberBooking = Uuid.parse("40000000-0000-0000-0000-0000000000c2")
+
+    // 30 and 31 nights.
+    private val thirtyNightsBooking = Uuid.parse("40000000-0000-0000-0000-0000000000c3")
+    private val thirtyOneNightsBooking = Uuid.parse("40000000-0000-0000-0000-0000000000c4")
+
+    private val ownerStay = Uuid.parse("40000000-0000-0000-0000-0000000000c5")
+
+    private val canaryProperty = Uuid.parse("30000000-0000-0000-0000-0000000000c1")
+    private val canaryBooking = Uuid.parse("40000000-0000-0000-0000-0000000000c6")
+
+    private val example =
+        """
+        {"lines":[
+          {"type":"stay","amount_cents":30000},
+          {"type":"stay_cleaning","description":"Limpieza intermedia","amount_cents":3000},
+          {"type":"extra","description":"Alquiler bicicletas","amount_cents":6000}
+        ],"platform_commission_cents":4500}
+        """.trimIndent()
+
+    override fun setupData() {
+        // Spanish VAT rates (as in db/seed/V6__tax_rates_seed.sql; the seed doesn't run in tests).
+        testDBConnection.executeQuery(
+            "INSERT INTO tax_rates (country_id, region_code, regime, category, rate, valid_from, legal_reference) VALUES " +
+                "('$TEST_SPAIN_COUNTRY_ID', NULL, 'iva', 'accommodation_and_services', 10.00, '2026-12-01', 'RDL 29/2026')," +
+                "('$TEST_SPAIN_COUNTRY_ID', NULL, 'iva', 'standard', 21.00, '2012-09-01', 'Ley 37/1992 art. 90')," +
+                "('$TEST_SPAIN_COUNTRY_ID', NULL, 'iva', 'food_and_beverage', 10.00, '2012-09-01', NULL)," +
+                "('$TEST_SPAIN_COUNTRY_ID', NULL, 'iva', 'passenger_transport', 10.00, '2012-09-01', NULL)",
+        )
+        stay(decemberBooking, "2026-12-05", "2026-12-08")
+        stay(novemberBooking, "2026-11-10", "2026-11-13")
+        stay(thirtyNightsBooking, "2027-01-01", "2027-01-31")
+        stay(thirtyOneNightsBooking, "2027-03-01", "2027-04-01")
+        stay(ownerStay, "2027-05-01", "2027-05-04")
+        testDBConnection.executeQuery("UPDATE bookings SET channel = 'owner', payment_type = 'none' WHERE id = '$ownerStay'")
+
+        // A property in Las Palmas (Canary Islands): outside the VAT territory.
+        val laspalmas = Uuid.random()
+        testDBConnection.executeQuery(
+            "INSERT INTO provinces (id, country_id, name, code_iso_3166_2, ine_code_pro, tax_region_code) " +
+                "VALUES ('$laspalmas', '$TEST_SPAIN_COUNTRY_ID', 'Las Palmas', 'ES-GC', '35', 'ES-CN')",
+        )
+        testDBConnection.insertProperty(canaryProperty, property.accountId, "Casa canaria")
+        testDBConnection.executeQuery("UPDATE properties SET province_id = '$laspalmas' WHERE id = '$canaryProperty'")
+        stay(canaryBooking, "2026-12-10", "2026-12-12", propertyId = canaryProperty)
+    }
+
+    private fun stay(
+        id: Uuid,
+        from: String,
+        to: String,
+        propertyId: Uuid = property.id,
+    ) = testDBConnection.insertBooking(
+        bookingId = id,
+        propertyId = propertyId,
+        from = LocalDateTime.parse("${from}T17:00:00"),
+        to = LocalDateTime.parse("${to}T11:00:00"),
+        channelId = "ch-$id",
+    )
+
+    private suspend fun HttpClient.putCharges(
+        bookingId: Uuid,
+        body: String,
+        user: TestUser = owner,
+    ): HttpResponse =
+        put("/v1/bookings/$bookingId/charges") {
+            header(HttpHeaders.Authorization, "Bearer ${user.token}")
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+
+    private suspend fun HttpResponse.json(): JsonObject = Json.parseToJsonElement(bodyAsText()).jsonObject
+
+    private fun JsonObject.str(key: String) = this[key]?.jsonPrimitive?.content
+
+    private fun JsonObject.num(key: String) = this[key]!!.jsonPrimitive.long
+
+    private fun JsonObject.lines() = this["lines"]!!.jsonArray.map { it.jsonObject }
+
+    private suspend fun assertError(
+        response: HttpResponse,
+        status: HttpStatusCode,
+        code: String,
+    ) {
+        assertEquals(status, response.status, response.bodyAsText())
+        assertEquals(code, response.json().str("code"))
+    }
+
+    private fun bookingUpdatedAt(id: Uuid): String {
+        testDBConnection.createStatement().use { stmt ->
+            val rs = stmt.executeQuery("SELECT updated_at FROM bookings WHERE id = '$id'")
+            rs.next()
+            return rs.getString(1)
+        }
+    }
+
+    @Test
+    fun `saves lines with mixed rates and sums the header`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            val updatedAtBefore = bookingUpdatedAt(decemberBooking)
+
+            val response = client.putCharges(decemberBooking, example)
+
+            assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+            val body = response.json()
+            assertEquals(39000, body.num("total_cents"))
+            assertEquals(34959, body.num("base_cents"))
+            assertEquals(4041, body.num("tax_cents"))
+            assertEquals("2026-12-05", body.str("tax_point_date"))
+            assertEquals(34500, body.num("net_payout_cents"))
+
+            val lines = body.lines()
+            assertEquals(listOf("stay", "stay_cleaning", "extra"), lines.map { it.str("type") })
+            assertEquals(listOf("10.00", "10.00", "21.00"), lines.map { it.str("tax_rate") })
+            assertEquals(listOf(2727L, 273L, 1041L), lines.map { it.num("tax_cents") })
+            assertEquals(listOf("accommodation_and_services", "accommodation_and_services", "standard"), lines.map { it.str("tax_category") })
+
+            val summary = body["tax_summary"]!!.jsonArray.map { it.jsonObject }
+            assertEquals(listOf("10.00", "21.00"), summary.map { it.str("tax_rate") })
+            assertEquals(listOf(30000L, 4959L), summary.map { it.num("base_cents") })
+            assertEquals(listOf(3000L, 1041L), summary.map { it.num("tax_cents") })
+            assertEquals(
+                listOf("stay_cleaning_without_hotel_services"),
+                body["warnings"]!!.jsonArray.map { it.jsonPrimitive.content },
+            )
+
+            // Saving charges must not bump the SES retry watermark.
+            assertEquals(updatedAtBefore, bookingUpdatedAt(decemberBooking))
+        }
+
+    @Test
+    fun `a second save replaces all the lines`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            client.putCharges(decemberBooking, example)
+
+            val response = client.putCharges(decemberBooking, """{"lines":[{"type":"stay","amount_cents":33000}]}""")
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            val body = response.json()
+            assertEquals(1, body.lines().size)
+            assertEquals(33000, body.num("total_cents"))
+            assertEquals(3000, body.num("tax_cents"))
+            assertNull(body["platform_commission_cents"])
+        }
+
+    @Test
+    fun `before the reform the stay is exempt and extras keep 21 percent`() =
+        testApplication {
+            application { configureTestModules() }
+            val body = createClient().putCharges(novemberBooking, example).json()
+
+            val (stay, cleaning, extra) = body.lines()
+            assertEquals("exempt", stay.str("treatment"))
+            assertEquals("before_reform", stay.str("exemption_reason"))
+            assertEquals("0.00", stay.str("tax_rate"))
+            assertEquals("before_reform", cleaning.str("exemption_reason"))
+            assertEquals("taxable", extra.str("treatment"))
+            assertEquals(1041, extra.num("tax_cents"))
+            assertEquals(1041, body.num("tax_cents"))
+        }
+
+    @Test
+    fun `30 nights are taxable, 31 nights are exempt and warn about hotel services`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+
+            val thirty = client.putCharges(thirtyNightsBooking, example).json()
+            assertEquals("taxable", thirty.lines().first().str("treatment"))
+
+            val thirtyOne = client.putCharges(thirtyOneNightsBooking, example).json()
+            val (stay, cleaning, extra) = thirtyOne.lines()
+            assertEquals("long_stay", stay.str("exemption_reason"))
+            assertEquals("long_stay", cleaning.str("exemption_reason"))
+            assertEquals("21.00", extra.str("tax_rate"))
+            assertEquals(listOf("hotel_services_suggested"), thirtyOne["warnings"]!!.jsonArray.map { it.jsonPrimitive.content })
+        }
+
+    @Test
+    fun `hotel services make a long stay taxable`() =
+        testApplication {
+            application { configureTestModules() }
+            testDBConnection.executeQuery("UPDATE properties SET provides_hotel_services = true WHERE id = '${property.id}'")
+
+            val body = createClient().putCharges(thirtyOneNightsBooking, example).json()
+
+            assertEquals(listOf("taxable", "taxable", "taxable"), body.lines().map { it.str("treatment") })
+            assertTrue(body["warnings"]!!.jsonArray.isEmpty())
+        }
+
+    @Test
+    fun `extras and mid-stay cleanings can choose their category, the stay can't`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+
+            val breakfast =
+                client
+                    .putCharges(
+                        decemberBooking,
+                        """{"lines":[{"type":"stay","tax_category":"accommodation_and_services","amount_cents":30000},
+                           {"type":"extra","description":"Desayuno","tax_category":"food_and_beverage","amount_cents":4800}]}""",
+                    ).json()
+            assertEquals(listOf("10.00", "10.00"), breakfast.lines().map { it.str("tax_rate") })
+
+            assertError(
+                client.putCharges(decemberBooking, """{"lines":[{"type":"stay","tax_category":"standard","amount_cents":30000}]}"""),
+                HttpStatusCode.BadRequest,
+                "booking_charges.category_fixed_for_type",
+            )
+        }
+
+    @Test
+    fun `an owner-chosen exemption is kept and marked as overridden`() =
+        testApplication {
+            application { configureTestModules() }
+            val body =
+                createClient()
+                    .putCharges(
+                        decemberBooking,
+                        """{"lines":[{"type":"stay","treatment":"exempt","exemption_reason":"habitual_residence","amount_cents":30000}]}""",
+                    ).json()
+
+            val stay = body.lines().single()
+            assertEquals("habitual_residence", stay.str("exemption_reason"))
+            assertEquals("true", stay.str("overridden"))
+            assertEquals(0, body.num("tax_cents"))
+        }
+
+    @Test
+    fun `invalid charges are rejected with a specific code`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            val cases =
+                mapOf(
+                    """{"lines":[{"type":"extra","description":"Bici","amount_cents":100}]}""" to "booking_charges.stay_line_required",
+                    """{"lines":[{"type":"stay","amount_cents":1},{"type":"stay","amount_cents":1}]}""" to
+                        "booking_charges.stay_line_required",
+                    """{"lines":[{"type":"stay","amount_cents":1},{"type":"tourist_tax","amount_cents":1},{"type":"tourist_tax","amount_cents":1}]}""" to
+                        "booking_charges.duplicate_line_type",
+                    """{"lines":[{"type":"stay","amount_cents":1},{"type":"extra","amount_cents":1}]}""" to
+                        "booking_charges.description_required",
+                    """{"lines":[{"type":"stay","treatment":"exempt","amount_cents":1}]}""" to
+                        "booking_charges.exemption_reason_required",
+                    """{"lines":[{"type":"stay","treatment":"taxable","exemption_reason":"other","amount_cents":1}]}""" to
+                        "booking_charges.exemption_reason_required",
+                    """{"lines":[{"type":"stay","amount_cents":-1}]}""" to "booking_charges.invalid",
+                    """{"lines":[]}""" to "booking_charges.invalid",
+                    """{"lines":[{"type":"stay","amount_cents":1}],"tax_point_date":"2028-12-05"}""" to "booking_charges.invalid",
+                )
+            cases.forEach { (body, code) ->
+                assertError(client.putCharges(decemberBooking, body), HttpStatusCode.BadRequest, code)
+            }
+        }
+
+    @Test
+    fun `owner stays have no charges`() =
+        testApplication {
+            application { configureTestModules() }
+            assertError(
+                createClient().putCharges(ownerStay, example),
+                HttpStatusCode.Conflict,
+                "booking_charges.owner_stay",
+            )
+        }
+
+    @Test
+    fun `a Canary Islands property never gets Spanish VAT`() =
+        testApplication {
+            application { configureTestModules() }
+            assertError(
+                createClient().putCharges(canaryBooking, example),
+                HttpStatusCode.Conflict,
+                "booking_charges.no_tax_rate",
+            )
+        }
+
+    @Test
+    fun `only the owner can read and write charges`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            client.putCharges(decemberBooking, example)
+            testDBConnection.grantCrewAccess(TEST_ACCOUNT_2_USER_3.id, property.id, accessLevel = "manager")
+
+            assertEquals(HttpStatusCode.Forbidden, client.putCharges(decemberBooking, example, TEST_ACCOUNT_2_USER_3).status)
+
+            val asManager =
+                client
+                    .get("/v1/bookings/$decemberBooking") {
+                        header(HttpHeaders.Authorization, "Bearer ${TEST_ACCOUNT_2_USER_3.token}")
+                    }.json()
+            assertNull(asManager["charges"])
+
+            val asOwner =
+                client
+                    .get("/v1/bookings/$decemberBooking") {
+                        header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+                    }.json()
+            val charges = assertNotNull(asOwner["charges"]?.jsonObject)
+            assertEquals(3, charges.lines().size)
+        }
+
+    @Test
+    fun `booking lists carry the header only`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            client.putCharges(decemberBooking, example)
+
+            val bookings =
+                client
+                    .get("/v1/properties/${property.id}/bookings?size=50") {
+                        header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+                    }.json()["bookings"]!!
+                    .jsonArray
+                    .map { it.jsonObject }
+            val charges = bookings.first { it.str("id") == decemberBooking.toString() }["charges"]!!.jsonObject
+            assertEquals(39000, charges.num("total_cents"))
+            assertNull(charges["lines"])
+            assertNull(bookings.first { it.str("id") == novemberBooking.toString() }["charges"])
+        }
+
+    @Test
+    fun `preview computes without saving, delete removes the charges`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+
+            val preview =
+                client.post("/v1/bookings/$decemberBooking/charges/preview") {
+                    header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+                    contentType(ContentType.Application.Json)
+                    setBody(example)
+                }
+            assertEquals(4041, preview.json().num("tax_cents"))
+
+            val deleteNothing =
+                client.delete("/v1/bookings/$decemberBooking/charges") {
+                    header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+                }
+            assertError(deleteNothing, HttpStatusCode.NotFound, "booking_charges.not_found")
+
+            client.putCharges(decemberBooking, example)
+            val deleted =
+                client.delete("/v1/bookings/$decemberBooking/charges") {
+                    header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+                }
+            assertEquals(HttpStatusCode.NoContent, deleted.status)
+        }
+
+    @Test
+    fun `moving the dates recalculates the charges`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            testDBConnection.executeQuery("UPDATE bookings SET channel = 'direct' WHERE id = '$novemberBooking'")
+            assertEquals(0, client.putCharges(novemberBooking, """{"lines":[{"type":"stay","amount_cents":33000}]}""").json().num("tax_cents"))
+
+            val patched =
+                client.patch("/v1/bookings/$novemberBooking") {
+                    header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"from":"2026-12-10","to":"2026-12-13"}""")
+                }
+
+            assertEquals(HttpStatusCode.OK, patched.status, patched.bodyAsText())
+            val charges = patched.json()["charges"]!!.jsonObject
+            assertEquals("2026-12-10", charges.str("tax_point_date"))
+            assertEquals(3000, charges.num("tax_cents"))
+            assertFalse(
+                charges
+                    .lines()
+                    .single()
+                    .str("overridden")
+                    .toBoolean(),
+            )
+        }
+
+    @Test
+    fun `properties only accept euros`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+
+            assertError(
+                client.patch("/v1/properties/${property.id}") {
+                    header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"currency":"USD"}""")
+                },
+                HttpStatusCode.BadRequest,
+                "booking_charges.unsupported_currency",
+            )
+
+            val ok =
+                client.patch("/v1/properties/${property.id}") {
+                    header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"currency":"eur","provides_hotel_services":true}""")
+                }
+            assertEquals(HttpStatusCode.OK, ok.status, ok.bodyAsText())
+            val body = ok.json()
+            assertEquals("EUR", body.str("currency"))
+            assertEquals("true", body.str("provides_hotel_services"))
+        }
+
+    @Test
+    fun `tax rates in force`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+
+            fun categories(body: JsonObject) = body["tax_rates"]!!.jsonArray.map { it.jsonObject.str("category") }.toSet()
+
+            val november =
+                client
+                    .get("/v1/tax-rates?country=ES&date=2026-11-30") {
+                        header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+                    }.json()
+            assertFalse("accommodation_and_services" in categories(november))
+
+            val december =
+                client
+                    .get("/v1/tax-rates?country=ES&date=2026-12-01") {
+                        header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+                    }.json()
+            assertEquals(
+                setOf("accommodation_and_services", "food_and_beverage", "passenger_transport", "standard"),
+                categories(december),
+            )
+        }
+
+    @Test
+    fun `revenue report groups by month and rate`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            client.putCharges(decemberBooking, example)
+            client.putCharges(novemberBooking, example)
+
+            val response =
+                client.get("/v1/reports/revenue?from=2026-10-01&to=2026-12-31") {
+                    header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+                }
+
+            assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+            val report = response.json()
+            val months = report["months"]!!.jsonArray.map { it.jsonObject }
+            assertEquals(listOf("2026-11", "2026-12"), months.map { it.str("month") })
+            val december = months.last()
+            assertEquals(4041, december.num("tax_cents"))
+            assertEquals(6000, december.num("extras_total_cents"))
+            assertEquals(33000, months.first().num("exempt_total_cents"))
+            assertEquals(2, report["totals"]!!.jsonObject.num("bookings"))
+            // The Canary Islands booking starts in the period and has no charges.
+            assertEquals(1, report.num("missing_charges"))
+
+            assertError(
+                client.get("/v1/reports/revenue?from=2026-12-31&to=2026-10-01") {
+                    header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+                },
+                HttpStatusCode.BadRequest,
+                "reports.invalid_range",
+            )
+        }
+}

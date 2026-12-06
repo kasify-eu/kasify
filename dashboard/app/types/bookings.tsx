@@ -175,4 +175,6 @@ export type Booking = BookingBase & {
   access_codes: AccessCode[];
   guests?: Guest[];
   cleaning_task?: import("~/types/tasks").Task | null;
+  // What the guest was charged, with its VAT. Owner-only; lists carry the header only.
+  charges?: import("~/types/booking-charges").BookingCharges | null;
 };

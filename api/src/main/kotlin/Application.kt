@@ -7,6 +7,7 @@ import eu.kasify.routes.configureAdminOverviewRouting
 import eu.kasify.routes.configureAdminSesMonitoringRouting
 import eu.kasify.routes.configureApiTokensRouting
 import eu.kasify.routes.configureAuthRouting
+import eu.kasify.routes.configureBookingChargesRouting
 import eu.kasify.routes.configureBookingsRouting
 import eu.kasify.routes.configureCalendarRouting
 import eu.kasify.routes.configureCheckinRouting
@@ -17,8 +18,10 @@ import eu.kasify.routes.configureHealthRouting
 import eu.kasify.routes.configureMarketingRouting
 import eu.kasify.routes.configurePropertiesRouting
 import eu.kasify.routes.configurePropertyMembersRouting
+import eu.kasify.routes.configureReportsRouting
 import eu.kasify.routes.configureSmartLocksRouting
 import eu.kasify.routes.configureTasksRouting
+import eu.kasify.routes.configureTaxRatesRouting
 import eu.kasify.routes.configureTelegramRouting
 import eu.kasify.routes.configureTimelineRouting
 import eu.kasify.routes.integrations.configureIntegrationRoutes
@@ -83,6 +86,9 @@ fun Application.module() {
     configurePropertiesRouting()
     configureCalendarRouting()
     configureBookingsRouting()
+    configureBookingChargesRouting()
+    configureTaxRatesRouting()
+    configureReportsRouting()
     configureCheckinRouting()
     configureIntegrationRoutes()
     configureNukiSmartlockRoutes()

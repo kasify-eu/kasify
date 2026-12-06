@@ -9,6 +9,7 @@ import eu.kasify.db.TasksRepository
 import eu.kasify.db.model.PropertyAccessLevel
 import eu.kasify.model.Property
 import eu.kasify.model.api.Booking
+import eu.kasify.model.api.BookingCharges
 import eu.kasify.model.api.SecuritySerializer
 import eu.kasify.model.api.requests.BookingData
 import eu.kasify.model.api.requests.BookingsFilters
@@ -25,6 +26,7 @@ import eu.kasify.routes.extensions.getProperty
 import eu.kasify.security.getKasifyUser
 import eu.kasify.services.AuthorizationService
 import eu.kasify.services.BookingCancellationService
+import eu.kasify.services.BookingChargesService
 import eu.kasify.services.BookingService
 import eu.kasify.services.GuestHydrationService
 import eu.kasify.services.SmartlocksService
@@ -61,7 +63,14 @@ fun Application.configureBookingsRouting() {
     val tasksRepository by inject<TasksRepository>()
     val smartlocksService by inject<SmartlocksService>()
     val bookingCancellationService by inject<BookingCancellationService>()
+    val chargesService by inject<BookingChargesService>()
     val logger = KotlinLogging.logger {}
+
+    // Full charges (lines, tax summary, warnings) of one booking.
+    suspend fun fullCharges(bookingId: kotlin.uuid.Uuid): BookingCharges? = chargesService.get(bookingId)?.let { BookingCharges.from(it.charges, it.warnings) }
+
+    // Charges headers of the bookings the caller owns, in one query (owner-only field).
+    suspend fun chargeHeaders(bookingIds: List<kotlin.uuid.Uuid>): Map<kotlin.uuid.Uuid, BookingCharges> = chargesService.getHeaders(bookingIds).mapValues { BookingCharges.from(it.value, includeLines = false) }
 
     suspend fun ownerBooking(
         booking: DbBooking,
@@ -76,6 +85,7 @@ fun Application.configureBookingsRouting() {
             sesCommunications = communicationsRepository.listByBooking(booking.id),
             role = "owner",
             syncedByChannel = bookingService.isSyncedByChannel(booking),
+            charges = fullCharges(booking.id),
         )
 
     versionedRouting {
@@ -134,6 +144,12 @@ fun Application.configureBookingsRouting() {
                 val accessByProperty = authorizationService.getAccessForProperties(user, propertyIds)
                 val commsByBooking =
                     communicationsRepository.listByBookings(bookings.content.map { it.id })
+                val chargesByBooking =
+                    chargeHeaders(
+                        bookings.content
+                            .filter { accessByProperty[it.propertyId]?.isAccountMember == true }
+                            .map { it.id },
+                    )
 
                 val serializedBookings =
                     JsonArray(
@@ -144,6 +160,7 @@ fun Application.configureBookingsRouting() {
                                     dbBooking,
                                     role = access.role,
                                     sesCommunications = commsByBooking[dbBooking.id],
+                                    charges = chargesByBooking[dbBooking.id],
                                 )
                             SecuritySerializer.serialize(apiBooking, access)
                         },
@@ -198,7 +215,10 @@ fun Application.configureBookingsRouting() {
                 }
 
                 val bookings = service.getBookingsByProperty(property.id, access.toVisibility(), filters, pageable)
-                val apiBookings = bookings.content.map { Booking.from(it, role = access.role) }
+                val chargesByBooking =
+                    if (access.isAccountMember) chargeHeaders(bookings.content.map { it.id }) else emptyMap()
+                val apiBookings =
+                    bookings.content.map { Booking.from(it, role = access.role, charges = chargesByBooking[it.id]) }
                 val serializedBookings = SecuritySerializer.serialize(apiBookings, access)
 
                 call.respond(
@@ -319,6 +339,7 @@ fun Application.configureBookingsRouting() {
                         sesCommunications = sesCommunications,
                         role = access.role,
                         syncedByChannel = bookingService.isSyncedByChannel(booking),
+                        charges = if (access.isAccountMember) fullCharges(booking.id) else null,
                     )
                 call.respond(SecuritySerializer.serialize(apiBooking, access))
             }.describe {
@@ -399,6 +420,11 @@ fun Application.configureBookingsRouting() {
                         bookingRequest.to != null ||
                         bookingRequest.checkinTime != null ||
                         bookingRequest.checkoutTime != null
+                // The stay length and the default tax point date follow the dates (CHG-007).
+                if (updatedBooking.from != booking.from || updatedBooking.to != booking.to) {
+                    chargesService.recalculateAfterDateChange(updatedBooking.id)
+                }
+
                 if (datesChanged) {
                     try {
                         val fromUtc = createLocalTimeUtc(updatedBooking.from, updatedBooking.checkinTime, property.tzone)

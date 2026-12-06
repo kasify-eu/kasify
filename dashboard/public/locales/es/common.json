@@ -1774,5 +1774,20 @@
   "tasksList.col.assignedTo": "Asignada a",
   "tasksList.empty.title": "No hay tareas en este periodo",
   "tasksList.empty.text": "Prueba con un periodo más largo.",
-  "tasksList.empty.filtered": "Ninguna tarea coincide con los filtros. Prueba a quitar alguno."
+  "tasksList.empty.filtered": "Ninguna tarea coincide con los filtros. Prueba a quitar alguno.",
+
+  "bookingCharges.error.booking_charges.stay_line_required": "Añade exactamente una línea de alojamiento",
+  "bookingCharges.error.booking_charges.duplicate_line_type": "Solo puede haber una línea de tasa turística",
+  "bookingCharges.error.booking_charges.description_required": "Los extras necesitan una descripción",
+  "bookingCharges.error.booking_charges.exemption_reason_required": "Indica un motivo de exención solo cuando la línea está exenta",
+  "bookingCharges.error.booking_charges.category_fixed_for_type": "El alojamiento y la tasa turística siempre usan la categoría de IVA de alojamiento",
+  "bookingCharges.error.booking_charges.unsupported_currency": "Por ahora solo se admiten euros",
+  "bookingCharges.error.booking_charges.not_found": "Esta reserva no tiene importes",
+  "bookingCharges.error.booking_charges.owner_stay": "Las estancias del propietario no tienen importes",
+  "bookingCharges.error.booking_charges.no_tax_rate": "No hay tipo de IVA para esta línea donde está la propiedad. Canarias, Ceuta y Melilla aún no están soportadas",
+  "bookingCharges.error.booking_charges.locked": "Estos importes ya están facturados y no se pueden cambiar",
+  "bookingCharges.error.booking_charges.invalid": "Revisa los importes y las líneas: algún valor está fuera de rango",
+  "reports.error.reports.invalid_range": "Elige un periodo válido de como máximo un año",
+  "propertySettings.error.booking_charges.unsupported_currency": "Por ahora solo se admiten euros",
+  "propertiesNew.error.booking_charges.unsupported_currency": "Por ahora solo se admiten euros"
 }

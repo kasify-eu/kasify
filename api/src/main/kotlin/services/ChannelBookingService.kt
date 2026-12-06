@@ -14,7 +14,8 @@ private val logger = KotlinLogging.logger {}
 
 /**
  * Applies a channel's changes to an imported booking (BOOK-005) and carries moved dates and
- * reconfirmations over to what hangs off the stay: smart-lock access codes and the cleaning task.
+ * reconfirmations over to what hangs off the stay: smart-lock access codes, the cleaning task and
+ * the booking's charges (CHG-007).
  *
  * The carry-over is best-effort: the booking is already saved, so a failure is logged and never
  * aborts the sync.
@@ -24,6 +25,7 @@ class ChannelBookingService(
     private val tasksRepository: TasksRepository,
     private val propertiesRepository: PropertiesRepository,
     private val smartlocksService: SmartlocksService,
+    private val chargesService: BookingChargesService = BookingChargesService(bookingsRepository = bookingsRepository),
 ) {
     suspend fun applyUpdate(
         existing: Booking,
@@ -34,7 +36,11 @@ class ChannelBookingService(
         bookingsRepository.applyChannelUpdate(existing.id, update)
 
         if (existing.to != update.to) moveCleaningTasks(existing, update)
-        if (existing.from != update.from || existing.to != update.to) moveAccessCodes(existing, update)
+        if (existing.from != update.from || existing.to != update.to) {
+            moveAccessCodes(existing, update)
+            // Best-effort inside the service: a failure is logged, never thrown.
+            chargesService.recalculateAfterDateChange(existing.id)
+        }
     }
 
     private suspend fun restoreTasks(booking: Booking) {

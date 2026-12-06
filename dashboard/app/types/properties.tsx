@@ -104,6 +104,13 @@ export type Property = {
   ses_status?: SesPropertyStatus | null;
   /** SES's own error text when ses_status is `paused_config`; cleared when the code is re-saved. */
   ses_config_error_message?: string | null;
+  // Property provides hotel services (cleaning during the stay, linen change, reception…):
+  // stays of 31 nights or more are then taxable. Owners and managers only.
+  provides_hotel_services?: boolean | null;
+  // ISO 4217; only EUR is supported for now.
+  currency?: string | null;
+  // Read-only, from the province: ES-CN, ES-CE, ES-ML for special fiscal regions.
+  tax_region_code?: string | null;
 };
 
 export type SesPropertyStatus =
@@ -126,6 +133,8 @@ export type CreatePropertyRequest = {
   city_id?: string;
   has_internet?: boolean;
   rooms_count?: number;
+  provides_hotel_services?: boolean;
+  currency?: string;
 };
 
 export type UpdatePropertyRequest = {
@@ -148,6 +157,8 @@ export type UpdatePropertyRequest = {
   arrendador_nif?: string;
   has_internet?: boolean;
   rooms_count?: number;
+  provides_hotel_services?: boolean;
+  currency?: string;
 };
 
 /**
@@ -169,6 +180,8 @@ export type PropertyPatch = {
   rooms_count?: number;
   checkin_time?: string;
   checkout_time?: string;
+  provides_hotel_services?: boolean;
+  currency?: string;
 };
 
 export type PropertiesResponse = {

@@ -79,6 +79,20 @@ data class Property(
     @VisibleTo(Visibility.MANAGER)
     @SerialName("ses_config_error_message")
     val sesConfigErrorMessage: String? = null,
+    // Hotel services (cleaning during the stay, linen change, reception) make stays of more than
+    // 30 nights taxable. Set by the owner; Kasify only warns.
+    @VisibleTo(Visibility.MANAGER)
+    @SerialName("provides_hotel_services")
+    val providesHotelServices: Boolean? = null,
+    // ISO 4217 currency of the booking charges. Only EUR for now.
+    @VisibleTo(Visibility.MANAGER)
+    @SerialName("currency")
+    val currency: String? = null,
+    // Read-only fiscal region derived from the province: ES-CN (Canary Islands), ES-CE (Ceuta),
+    // ES-ML (Melilla); null on the peninsula and Balearic Islands.
+    @VisibleTo(Visibility.MANAGER)
+    @SerialName("tax_region_code")
+    val taxRegionCode: String? = null,
     @VisibleTo(Visibility.MANAGER)
     @SerialName("has_internet")
     val hasInternet: Boolean? = null,
@@ -144,6 +158,9 @@ data class Property(
                 // Like sesEnabled, only derived when the caller resolved SES info for the response.
                 sesStatus = sesIntegrationEnabled?.let { deriveSesStatus(property, assignedIntegrationState) },
                 sesConfigErrorMessage = property.sesConfigErrorMessage,
+                providesHotelServices = property.providesHotelServices,
+                currency = property.currency,
+                taxRegionCode = property.taxRegionCode,
                 hasInternet = property.hasInternet,
                 roomsCount = property.roomsCount,
                 coverImageUrl = property.coverImageUrl,

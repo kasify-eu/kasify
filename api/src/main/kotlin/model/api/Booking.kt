@@ -106,6 +106,10 @@ class Booking(
     @VisibleTo(Visibility.STAFF)
     @SerialName("cleaning_task")
     val cleaningTask: Task? = null,
+    // What the guest was charged, with its VAT (specs/booking-charges.md). Owner-only. Null when
+    // the booking has no charges. Lists carry the header only (no lines, tax_summary or warnings).
+    @VisibleTo(Visibility.OWNER)
+    val charges: BookingCharges? = null,
 ) {
     companion object {
         fun from(
@@ -117,6 +121,7 @@ class Booking(
             sesCommunications: List<eu.kasify.model.SesCommunication>? = null,
             role: String? = null,
             syncedByChannel: Boolean? = null,
+            charges: BookingCharges? = null,
         ): Booking =
             Booking(
                 id = booking.id,
@@ -166,6 +171,7 @@ class Booking(
                     } ?: listOf(),
                 guests = guests,
                 cleaningTask = cleaningTask?.let { Task.from(it) },
+                charges = charges,
             )
     }
 }
