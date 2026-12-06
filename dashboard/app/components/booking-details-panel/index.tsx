@@ -15,6 +15,7 @@ import { AccessCodesSection } from "./AccessCodesSection";
 import { BookingInfoSection } from "./BookingInfoSection";
 import { BookingPanelHeader } from "./BookingPanelHeader";
 import { CancelBookingModal } from "./CancelBookingModal";
+import { ChargesSection } from "./ChargesSection";
 import { CheckinSection } from "./CheckinSection";
 import { CleaningTaskSection } from "./CleaningTaskSection";
 import { DeleteAccessCodeModal } from "./DeleteAccessCodeModal";
@@ -321,6 +322,8 @@ export function BookingDetailsPanel({
   // the payload and rejects PATCHes for everyone else, so don't render the
   // section at all for other roles (or in admin mode).
   const showStaySummary = propertyRole === PropertyAccessLevel.Owner && !admin;
+  // Charges are owner-only too (the API strips them for everyone else); owner stays have none.
+  const showCharges = propertyRole === PropertyAccessLevel.Owner && !admin && !isOwnerStay(booking?.channel);
   // Admins get the registered-guest / SES section too, but strictly read-only
   // (no edit callbacks below), so they can see who checked in without the
   // owner-only write actions.
@@ -353,6 +356,7 @@ export function BookingDetailsPanel({
 
   const bookingSectionNum = booking ? nextSectionNum() : "01";
   const guestSectionNum = booking ? nextSectionNum() : "02";
+  const chargesSectionNum = showCharges ? nextSectionNum() : "";
   const checkinSectionNum = showCheckin ? nextSectionNum() : "";
   const accessCodesSectionNum = smartLocks.length > 0 ? nextSectionNum() : "";
   const cleaningSectionNum = booking?.cleaning_task ? nextSectionNum() : "";
@@ -470,6 +474,18 @@ export function BookingDetailsPanel({
               contactRequired={(booking.channel ?? "").toLowerCase() === "direct"}
               paymentTypeLocked={ownerStay}
             />
+
+            {showCharges && (
+              <ChargesSection
+                sectionNum={chargesSectionNum}
+                bookingId={booking.id}
+                charges={booking.charges}
+                onChargesChanged={(charges) => {
+                  setBooking((prev) => (prev ? { ...prev, charges } : prev));
+                  onUpdate?.();
+                }}
+              />
+            )}
 
             {showCheckin && (
               <CheckinSection

@@ -9,6 +9,7 @@ import {
   IconHome,
   IconLanguage,
   IconLogout,
+  IconReportMoney,
   IconTicket,
   IconUsers,
   type Icon,
@@ -44,6 +45,7 @@ const MORE_SECTIONS: { labelKey: string; items: NavItem[] }[] = [
     items: [
       { labelKey: "nav.properties", icon: IconHome, path: "/properties" },
       { labelKey: "nav.guests", icon: IconUsers, path: "/guests" },
+      { labelKey: "nav.revenue", icon: IconReportMoney, path: "/reports/revenue" },
     ],
   },
   { labelKey: "nav.section.settings", items: [{ labelKey: "nav.integrations", icon: IconApps, path: "/integrations" }] },

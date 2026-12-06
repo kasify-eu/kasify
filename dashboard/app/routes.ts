@@ -32,6 +32,9 @@ export default [
     // Guests
     route("guests", "routes/dashboard/guests/index.tsx"),
 
+    // Reports
+    route("reports/revenue", "routes/dashboard/reports/revenue.tsx"),
+
       // Tasks
       route("tasks", "routes/dashboard/tasks/index.tsx"),
       route("tasks/new", "routes/dashboard/tasks/new.tsx"),

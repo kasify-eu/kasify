@@ -154,6 +154,7 @@ Routes are configured in `app/routes.ts` using React Router's route configuratio
 - `/properties/:id` - Property details and management
 - `/bookings` - Booking list and management
 - `/bookings/:id` - Booking details
+- `/reports/revenue` - Monthly revenue and VAT from the booking charges (own properties only)
 - `/account` - User account settings
 - `/kinde-auth/:action` - Authentication flow handlers
 - `/signup` - Registration page
