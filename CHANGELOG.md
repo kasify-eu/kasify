@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/kasify-eu/kasify/compare/kasify-v0.13.0...kasify-v0.14.0) (2026-12-06)
+
+
+### Features
+
+* **dashboard:** redesign the account page with form-kit sections ([#19](https://github.com/kasify-eu/kasify/issues/19)) ([eb5f48d](https://github.com/kasify-eu/kasify/commit/eb5f48d7c4e4a18f38d99adad2a2cf043dce8144))
+
 ## [0.13.0](https://github.com/kasify-eu/kasify/compare/kasify-v0.12.0...kasify-v0.13.0) (2026-12-05)
 
 
