@@ -1,0 +1,376 @@
+/* Account page: settings cards built on the form kit (profile, language, Telegram, API tokens). */
+
+.settings {
+  /* The form kit's palette, so its sections look the same outside a FormCard. */
+  --ink: var(--kasify-ink, #0F172A);
+  --ink-2: var(--kasify-ink-2, #334155);
+  --ink-3: var(--kasify-ink-3, #64748B);
+  --ink-4: var(--kasify-ink-4, #94A3B8);
+  --line: var(--kasify-line, #E2E8F0);
+  --fill: var(--kasify-fill, #F8FAFC);
+  --fill-2: var(--kasify-line-2, #F1F5F9);
+  --indigo-50: var(--kasify-accent-soft, #EEF0FD);
+  --indigo-100: var(--kasify-accent-tint, #E0E7FF);
+  --indigo-200: #C7D2FE;
+  --indigo-600: var(--kasify-accent, #4F46E5);
+  --indigo-700: var(--kasify-accent-hover, #4338CA);
+  --rose-50: #FFF1F2;
+  --rose-200: #FECDD3;
+  --rose-600: #E11D48;
+  --rose-700: #BE123C;
+  --green-50: #ECFDF5;
+  --green-700: #047857;
+  --red-600: #DC2626;
+
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 720px;
+}
+
+/* "CUENTA", "CONEXIONES" above a group of cards. */
+.groupLabel {
+  margin: 12px 0 -4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.groupLabel:first-child {
+  margin-top: 0;
+}
+
+/* ── Buttons ──────────────────────────────────────────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #FFFFFF;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 150ms, border-color 150ms, color 150ms;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--indigo-200);
+  color: var(--indigo-700);
+  background: var(--indigo-50);
+}
+
+.btn[data-variant="primary"] {
+  border-color: var(--indigo-600);
+  background: var(--indigo-600);
+  color: #FFFFFF;
+}
+
+.btn[data-variant="primary"]:hover:not(:disabled) {
+  border-color: var(--indigo-700);
+  background: var(--indigo-700);
+  color: #FFFFFF;
+}
+
+.btn[data-variant="danger"] {
+  border-color: var(--rose-200);
+  background: var(--rose-50);
+  color: var(--rose-600);
+}
+
+.btn[data-variant="danger"]:hover:not(:disabled) {
+  border-color: var(--rose-600);
+  background: var(--rose-600);
+  color: #FFFFFF;
+}
+
+.btn[data-variant="ghost"] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-3);
+}
+
+.btn[data-variant="ghost"]:hover:not(:disabled) {
+  background: var(--fill-2);
+  color: var(--ink);
+}
+
+.btn[data-size="sm"] {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.btn:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.btn:focus-visible,
+.iconButton:focus-visible {
+  outline: 2px solid var(--indigo-600);
+  outline-offset: 2px;
+}
+
+/* Save row at the end of the profile form. */
+.formActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.formActions .btn {
+  height: 44px;
+  padding: 0 22px;
+}
+
+/* ── Status pill ──────────────────────────────────────── */
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--green-50);
+  color: var(--green-700);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.statusPill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* ── Telegram ─────────────────────────────────────────── */
+
+.linked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--fill);
+}
+
+.linkedName {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.linkedMeta {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.waiting {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.qrBox {
+  padding: 14px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  line-height: 0;
+}
+
+.qrCaption {
+  max-width: 170px;
+  font-size: 12px;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.waitingText {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.waitingTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.muted {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.inlineActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: -10px;
+}
+
+/* ── API tokens ───────────────────────────────────────── */
+
+.tokens {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.token {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 12px 14px 16px;
+}
+
+.token + .token {
+  border-top: 1px solid var(--line);
+}
+
+.tokenIcon {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--indigo-50);
+  color: var(--indigo-600);
+}
+
+.tokenText {
+  flex: 1;
+  min-width: 0;
+}
+
+.tokenName {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tokenMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.prefix {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--ink-2);
+  background: var(--fill-2);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+
+.iconButton {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-4);
+  cursor: pointer;
+  transition: background 150ms, color 150ms;
+}
+
+.iconButton:hover {
+  background: var(--rose-50);
+  color: var(--rose-600);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 28px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  text-align: center;
+}
+
+.empty .tokenIcon {
+  margin-bottom: 4px;
+}
+
+@media (max-width: 640px) {
+  .formActions .btn {
+    flex: 1;
+  }
+
+  .waiting {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .waitingText .btn[data-variant="primary"] {
+    align-self: stretch;
+  }
+
+  /* More room for the name and dates; the separator dot goes as the meta wraps. */
+  .token .tokenIcon,
+  .tokenMeta [aria-hidden="true"] {
+    display: none;
+  }
+
+  .token {
+    padding-left: 14px;
+  }
+}

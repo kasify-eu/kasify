@@ -50,8 +50,25 @@
 }
 
 .sectionHeadText {
+  flex: 1 1 220px;
   min-width: 0;
   padding-top: 1px;
+}
+
+.sectionHead:has(.sectionAction) {
+  flex-wrap: wrap;
+}
+
+.sectionAction {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/* Under the title on phones, lined up with the text. */
+@media (max-width: 640px) {
+  .sectionAction {
+    margin-left: 54px;
+  }
 }
 
 .sectionTitle {
