@@ -77,10 +77,12 @@ interface FormSectionProps {
   description?: string;
   /** Small "Opcional" tag next to the title. */
   optionalLabel?: string;
+  /** A button or status next to the title, e.g. "Nuevo token". Drops below it on narrow screens. */
+  action?: ReactNode;
   children: ReactNode;
 }
 
-export function FormSection({ icon: SectionIcon, title, description, optionalLabel, children }: FormSectionProps) {
+export function FormSection({ icon: SectionIcon, title, description, optionalLabel, action, children }: FormSectionProps) {
   const titleId = useId();
   return (
     <section className={classes.section} aria-labelledby={titleId}>
@@ -95,6 +97,7 @@ export function FormSection({ icon: SectionIcon, title, description, optionalLab
           </h2>
           {description && <p className={classes.sectionDescription}>{description}</p>}
         </div>
+        {action && <div className={classes.sectionAction}>{action}</div>}
       </header>
       <div className={classes.sectionBody}>{children}</div>
     </section>

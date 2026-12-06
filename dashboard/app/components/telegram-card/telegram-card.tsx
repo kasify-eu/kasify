@@ -1,24 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Badge,
-  Box,
-  Button,
-  Card,
-  CopyButton,
-  Group,
-  Loader,
-  Stack,
-  Text,
-} from "@mantine/core";
+import { CopyButton, Loader } from "@mantine/core";
 import {
   IconBrandTelegram,
   IconCheck,
   IconCopy,
   IconExternalLink,
+  IconRefresh,
 } from "@tabler/icons-react";
 import QRCode from "react-qr-code";
 import { useTranslation } from "react-i18next";
-import { MainButton } from "~/components/main-button/main-button";
+import classes from "~/components/account-settings/account.module.css";
+import { FormSection } from "~/components/form-kit";
 import {
   ApiClient,
   ApiClientError,
@@ -120,53 +112,41 @@ export function TelegramCard({ status, onChanged }: TelegramCardProps) {
   };
 
   return (
-    <Card withBorder p="xl" maw={900} radius="lg" mt="lg">
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-start" wrap="nowrap">
-          <Group align="flex-start" gap="md" wrap="nowrap">
-            <IconBrandTelegram size={22} className="text-sky-500 mt-1" />
-            <div>
-              <Text fw={600} size="lg">
-                {t("telegram.title")}
-              </Text>
-              <Text size="sm" c="dimmed" mt={4}>
-                {t("telegram.description")}
-              </Text>
-            </div>
-          </Group>
-          {isLinked && (
-            <Badge color="teal" variant="light" radius="sm" size="lg">
-              {t("telegram.connectedTitle")}
-            </Badge>
-          )}
-        </Group>
-
-        {isLinked ? (
-          <LinkedView
-            username={status.telegram_username ?? null}
-            linkedAt={status.linked_at ?? null}
-            dateFormatter={dateFormatter}
-            onDisconnectClick={() => setDisconnectOpen(true)}
-          />
-        ) : linkData ? (
-          <WaitingView
-            deepLink={linkData.deep_link}
-            timedOut={timedOut}
-            onCancel={cancelLinking}
-            onRetry={handleConnect}
-          />
-        ) : (
-          <Group>
-            <MainButton
-              leftSection={<IconBrandTelegram size={16} />}
-              loading={connecting}
-              onClick={handleConnect}
-            >
-              {t("telegram.connect")}
-            </MainButton>
-          </Group>
-        )}
-      </Stack>
+    <FormSection
+      icon={IconBrandTelegram}
+      title={t("telegram.title")}
+      description={t("telegram.description")}
+      action={isLinked ? <span className={classes.statusPill}>{t("telegram.connectedTitle")}</span> : undefined}
+    >
+      {isLinked ? (
+        <LinkedView
+          username={status.telegram_username ?? null}
+          linkedAt={status.linked_at ?? null}
+          dateFormatter={dateFormatter}
+          onDisconnectClick={() => setDisconnectOpen(true)}
+        />
+      ) : linkData ? (
+        <WaitingView
+          deepLink={linkData.deep_link}
+          timedOut={timedOut}
+          onCancel={cancelLinking}
+          onRetry={handleConnect}
+        />
+      ) : (
+        <div>
+          <button
+            type="button"
+            className={classes.btn}
+            data-variant="primary"
+            onClick={handleConnect}
+            disabled={connecting}
+            aria-busy={connecting || undefined}
+          >
+            {connecting ? <Loader size={16} color="white" /> : <IconBrandTelegram size={18} stroke={1.75} />}
+            {t("telegram.connect")}
+          </button>
+        </div>
+      )}
 
       <DisconnectTelegramModal
         opened={disconnectOpen}
@@ -176,7 +156,7 @@ export function TelegramCard({ status, onChanged }: TelegramCardProps) {
           onChanged();
         }}
       />
-    </Card>
+    </FormSection>
   );
 }
 
@@ -193,30 +173,21 @@ function LinkedView({
 }) {
   const { t } = useTranslation();
   return (
-    <Group justify="space-between" align="center" wrap="wrap">
-      <Stack gap={2}>
-        <Text fw={600}>
-          {username
-            ? t("telegram.connectedAs", { username })
-            : t("telegram.connectedTitle")}
-        </Text>
+    <div className={classes.linked}>
+      <div>
+        <p className={classes.linkedName}>
+          {username ? t("telegram.connectedAs", { username }) : t("telegram.connectedTitle")}
+        </p>
         {linkedAt && (
-          <Text size="xs" c="dimmed">
-            {t("telegram.connectedSince", {
-              date: dateFormatter.format(new Date(linkedAt)),
-            })}
-          </Text>
+          <p className={classes.linkedMeta}>
+            {t("telegram.connectedSince", { date: dateFormatter.format(new Date(linkedAt)) })}
+          </p>
         )}
-      </Stack>
-      <Button
-        variant="light"
-        color="red"
-        radius="md"
-        onClick={onDisconnectClick}
-      >
+      </div>
+      <button type="button" className={classes.btn} data-variant="danger" data-size="sm" onClick={onDisconnectClick}>
         {t("telegram.disconnect")}
-      </Button>
-    </Group>
+      </button>
+    </div>
   );
 }
 
@@ -233,78 +204,55 @@ function WaitingView({
 }) {
   const { t } = useTranslation();
   return (
-    <Group align="flex-start" gap="xl" wrap="wrap">
-      <Stack gap="xs" align="center">
-        <Box
-          p="md"
-          bg="white"
-          style={{ borderRadius: 16, border: "1px solid var(--mantine-color-gray-3)" }}
-        >
+    <div className={classes.waiting}>
+      <figure className={classes.qr}>
+        <div className={classes.qrBox}>
           <QRCode value={deepLink} size={170} />
-        </Box>
-        <Text size="xs" c="dimmed" ta="center" maw={170}>
-          {t("telegram.scanWithPhone")}
-        </Text>
-      </Stack>
+        </div>
+        <figcaption className={classes.qrCaption}>{t("telegram.scanWithPhone")}</figcaption>
+      </figure>
 
-      <Stack gap="sm" style={{ flex: 1, minWidth: 260 }}>
+      <div className={classes.waitingText}>
         {timedOut ? (
-          <Text size="sm" c="dimmed">
-            {t("telegram.timedOut")}
-          </Text>
+          <p className={classes.muted}>{t("telegram.timedOut")}</p>
         ) : (
-          <Group gap="xs">
-            <Loader size="xs" />
-            <Text fw={600}>{t("telegram.waitingTitle")}</Text>
-          </Group>
+          <p className={classes.waitingTitle} role="status">
+            <Loader size="xs" color="var(--indigo-600)" />
+            {t("telegram.waitingTitle")}
+          </p>
         )}
-        <Text size="sm" c="dimmed">
-          {t("telegram.waitingBody")}
-        </Text>
+        <p className={classes.muted}>{t("telegram.waitingBody")}</p>
 
-        <MainButton
-          variant="primary"
-          leftSection={<IconExternalLink size={16} />}
-          onClick={() =>
-            window.open(deepLink, "_blank", "noopener,noreferrer")
-          }
+        <button
+          type="button"
+          className={classes.btn}
+          data-variant="primary"
+          onClick={() => window.open(deepLink, "_blank", "noopener,noreferrer")}
         >
+          <IconExternalLink size={16} stroke={2} />
           {t("telegram.openOnThisDevice")}
-        </MainButton>
+        </button>
 
-        <Group gap="sm" mt="xs">
+        <div className={classes.inlineActions}>
           <CopyButton value={deepLink}>
             {({ copied, copy }) => (
-              <Button
-                variant="subtle"
-                color="gray"
-                size="sm"
-                radius="md"
-                leftSection={
-                  copied ? <IconCheck size={16} /> : <IconCopy size={16} />
-                }
-                onClick={copy}
-              >
+              <button type="button" className={classes.btn} data-variant="ghost" data-size="sm" onClick={copy}>
+                {copied ? <IconCheck size={16} stroke={2} /> : <IconCopy size={16} stroke={2} />}
                 {copied ? t("telegram.copied") : t("telegram.copyLink")}
-              </Button>
+              </button>
             )}
           </CopyButton>
           {timedOut && (
-            <Button variant="subtle" size="sm" radius="md" onClick={onRetry}>
+            <button type="button" className={classes.btn} data-variant="ghost" data-size="sm" onClick={onRetry}>
+              <IconRefresh size={16} stroke={2} />
               {t("telegram.tryAgain")}
-            </Button>
+            </button>
           )}
-          <Button
-            variant="subtle"
-            color="gray"
-            size="sm"
-            radius="md"
-            onClick={onCancel}
-          >
+          <button type="button" className={classes.btn} data-variant="ghost" data-size="sm" onClick={onCancel}>
             {t("common.cancel")}
-          </Button>
-        </Group>
-      </Stack>
-    </Group>
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

@@ -1,22 +1,22 @@
-import { Card, Container, Group, Select, SimpleGrid, Stack, TextInput } from "@mantine/core";
+import { Container, Loader, TextInput } from "@mantine/core";
 import type { Route } from "./+types/index";
-import { ContentHeader } from "~/components/content-header";
-import { MainButton } from "~/components/main-button/main-button";
-import { IconCheck } from "@tabler/icons-react";
+import { IconCheck, IconLanguage, IconUserCircle } from "@tabler/icons-react";
 import { ApiClient, createApiConfig, handleApiError } from "~/lib/api-client";
 import {
   data,
-  Form,
   useActionData,
   useLoaderData,
   useNavigation,
   useRevalidator,
 } from "react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { showErrorToast, showSuccessToast } from "~/lib/toast";
 import { ApiTokensCard } from "~/components/api-tokens-card";
 import { TelegramCard } from "~/components/telegram-card";
+import { ChoiceGroup, FieldRow, FormCard, FormSection } from "~/components/form-kit";
+import { ListHeader, ListPage } from "~/components/list-kit";
+import classes from "~/components/account-settings/account.module.css";
 import type { ApiToken } from "~/types/api-tokens";
 import type { Locale } from "~/types/account";
 import type { TelegramStatusResponse } from "~/types/telegram";
@@ -97,6 +97,7 @@ export default function AccountDetails() {
     const revalidator = useRevalidator();
     const { t, i18n } = useTranslation();
     const isSubmitting = navigation.state === "submitting";
+    const [locale, setLocale] = useState<Locale>(account?.locale ?? "es");
 
     useEffect(() => {
         if (actionData?.success) {
@@ -118,72 +119,87 @@ export default function AccountDetails() {
 
     return (
         <Container fluid={true}>
-            <ContentHeader
-                title={t("account.title")}
-                subtitle={t("account.subtitle")}
-            />
+            <ListPage>
+                <ListHeader title={t("account.title")} summary={t("account.subtitle")} />
 
-            <Card withBorder p="xl" maw={900} radius="lg">
-                <Form method="post">
-                    <Stack gap="lg">
+                <div className={classes.settings}>
+                    <h2 className={classes.groupLabel}>{t("account.group.account")}</h2>
 
-                        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                    <FormCard method="post">
+                        <FormSection
+                            icon={IconUserCircle}
+                            title={t("account.section.profile")}
+                            description={t("account.section.profileDescription")}
+                        >
+                            <FieldRow>
+                                <TextInput
+                                    label={t("account.firstName")}
+                                    name="name"
+                                    defaultValue={account?.name ?? ""}
+                                    autoComplete="given-name"
+                                    required
+                                />
+                                <TextInput
+                                    label={t("account.lastName")}
+                                    name="last_name"
+                                    defaultValue={account?.last_name ?? ""}
+                                    autoComplete="family-name"
+                                    required
+                                />
+                            </FieldRow>
                             <TextInput
-                                label={t("account.firstName")}
-                                name="name"
-                                defaultValue={account?.name ?? ""}
-                                required
+                                label={t("account.email")}
+                                value={account?.email ?? ""}
+                                disabled
+                                description={t("account.emailDescription")}
+                                inputWrapperOrder={["label", "input", "description"]}
                             />
-                            <TextInput
-                                label={t("account.lastName")}
-                                name="last_name"
-                                defaultValue={account?.last_name ?? ""}
-                                required
-                            />
-                        </SimpleGrid>
+                        </FormSection>
 
-                        <TextInput
-                            label={t("account.email")}
-                            value={account?.email ?? ""}
-                            disabled
-                            description={t("account.emailDescription")}
-                        />
-
-                        <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                            <Select
+                        <FormSection
+                            icon={IconLanguage}
+                            title={t("account.section.preferences")}
+                            description={t("account.languageDescription")}
+                        >
+                            <ChoiceGroup
                                 label={t("account.language")}
-                                description={t("account.languageDescription")}
                                 name="locale"
-                                defaultValue={account?.locale ?? "es"}
-                                allowDeselect={false}
-                                data={[
-                                    { value: "en", label: "English" },
+                                value={locale}
+                                onChange={(value) => setLocale(value as Locale)}
+                                options={[
                                     { value: "es", label: "Español" },
+                                    { value: "en", label: "English" },
                                 ]}
                             />
-                        </SimpleGrid>
-                        <Group justify="flex-end" mt="md">
-                            <MainButton
+                        </FormSection>
+
+                        <div className={classes.formActions}>
+                            <button
                                 type="submit"
-                                loading={isSubmitting}
-                                leftSection={<IconCheck size={16} />}
+                                className={classes.btn}
+                                data-variant="primary"
+                                disabled={isSubmitting}
+                                aria-busy={isSubmitting || undefined}
                             >
+                                {isSubmitting ? <Loader size={16} color="white" /> : <IconCheck size={18} stroke={2.25} />}
                                 {t("account.save")}
-                            </MainButton>
-                        </Group>
-                    </Stack>
-                </Form>
-            </Card>
+                            </button>
+                        </div>
+                    </FormCard>
 
-            <TelegramCard
-                status={telegram}
-                onChanged={() => revalidator.revalidate()}
-            />
+                    <h2 className={classes.groupLabel}>{t("account.group.connections")}</h2>
 
-            <ApiTokensCard
-                tokens={apiTokens}
-                onChanged={() => revalidator.revalidate()}
-            />
+                    <TelegramCard
+                        status={telegram}
+                        onChanged={() => revalidator.revalidate()}
+                    />
+
+                    <ApiTokensCard
+                        tokens={apiTokens}
+                        onChanged={() => revalidator.revalidate()}
+                    />
+                </div>
+            </ListPage>
         </Container>
     );
 }
