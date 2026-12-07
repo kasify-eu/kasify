@@ -56,7 +56,10 @@ export function ListHeader({
       <div className={classes.headerText}>
         {eyebrow && <p className={classes.eyebrow}>{eyebrow}</p>}
         <h1 className={classes.title}>{title}</h1>
-        {summary && <p className={classes.summary}>{summary}</p>}
+        {/* Always rendered, so every header is as tall as one with a summary and titles line up across pages. */}
+        <p className={classes.summary} aria-hidden={summary ? undefined : true}>
+          {summary || "\u00a0"}
+        </p>
       </div>
       <div className={classes.headerActions}>
         {onSearchClick && (
