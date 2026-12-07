@@ -714,9 +714,6 @@
 .side .card {
   border: 1px solid #C7D2FE;
   border-top: 4px solid var(--kasify-accent, #4F46E5);
-  box-shadow:
-    0 18px 40px -18px rgba(79, 70, 229, 0.35),
-    0 2px 6px rgba(15, 23, 42, 0.05);
 }
 
 .side .cardTitle {
