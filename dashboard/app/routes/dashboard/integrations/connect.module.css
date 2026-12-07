@@ -52,6 +52,13 @@
   letter-spacing: 0.02em;
 }
 
+.logoMark[data-brand="unifi"] {
+  width: 48px;
+  background: #006FFF;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
 .headerText {
   display: flex;
   flex-direction: column;
@@ -718,4 +725,10 @@
 
 .side .cardTitle {
   font-size: 19px;
+}
+
+.stepBody .mapping {
+  margin: 4px 0 0;
+  width: 100%;
+  max-width: 560px;
 }

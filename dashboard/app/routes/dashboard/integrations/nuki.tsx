@@ -14,7 +14,7 @@ import {
 } from "@tabler/icons-react";
 import { ApiClient, ApiClientError, createApiConfig } from "~/lib/api-client";
 import { ListPage } from "~/components/list-kit";
-import classes from "./connect.module.css";
+import { connectClasses as classes, Step } from "./connect-kit";
 
 export function meta() {
   return [{ title: "Kasify | Nuki" }];
@@ -22,20 +22,6 @@ export function meta() {
 
 const NUKI_WEB_URL = "https://web.nuki.io";
 const SCOPES = ["smartlock", "smartlock.action", "smartlock.auth"] as const;
-
-function Step({ n, title, children }: { n: number; title: string; children?: React.ReactNode }) {
-  return (
-    <li className={classes.step}>
-      <span className={classes.stepNumber} aria-hidden="true">
-        {n}
-      </span>
-      <div className={classes.stepBody}>
-        <h3 className={classes.stepTitle}>{title}</h3>
-        {children}
-      </div>
-    </li>
-  );
-}
 
 export default function NukiIntegration() {
   const { t } = useTranslation();

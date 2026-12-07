@@ -18,47 +18,16 @@ import { ApiClient, createApiConfig } from "~/lib/api-client";
 import { ListPage } from "~/components/list-kit";
 import { translateSesHospedajesError } from "~/components/ses-hospedajes-credentials-card";
 import { showSuccessToast } from "~/lib/toast";
-import classes from "./connect.module.css";
+import { connectClasses as classes, Field, Step } from "./connect-kit";
 
 export function meta() {
   return [{ title: "Kasify | SES Hospedajes" }];
 }
 
-const GUIDE_URL = "https://docs.kasify.eu/es/setup/ses-hospedajes/registration";
-
-function Field({
-  id,
-  label,
-  hint,
-  warning,
-  children,
-}: {
-  id: string;
-  label: string;
-  hint?: string;
-  warning?: string | null;
-  children: ReactNode;
-}) {
-  return (
-    <div className={classes.field}>
-      <label className={classes.label} htmlFor={id}>
-        {label}
-      </label>
-      {children}
-      {warning ? (
-        <p className={classes.fieldWarning}>
-          <IconAlertTriangle size={14} stroke={2} />
-          {warning}
-        </p>
-      ) : (
-        hint && <p className={classes.fieldHint}>{hint}</p>
-      )}
-    </div>
-  );
-}
 
 export default function SesHospedajesIntegrationNew() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const guideUrl = `https://docs.kasify.eu/${i18n.language === "es" ? "es" : "en"}/setup/ses-hospedajes/registration`;
   const navigate = useNavigate();
   const [arrendadorCode, setArrendadorCode] = useState("");
   const [username, setUsername] = useState("");
@@ -163,7 +132,7 @@ export default function SesHospedajesIntegrationNew() {
             </p>
           </section>
 
-          <a href={GUIDE_URL} target="_blank" rel="noreferrer" className={classes.guideLink}>
+          <a href={guideUrl} target="_blank" rel="noreferrer" className={classes.guideLink}>
             <IconBook size={18} stroke={1.75} />
             <span>
               <strong>{t("sesConnect.register.guide.title")}</strong>
