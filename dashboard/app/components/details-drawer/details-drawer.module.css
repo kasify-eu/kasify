@@ -496,15 +496,16 @@
   color: #64748b;
   font-weight: 600;
 }
+/* Editable: white with a visible border. Read-only (below): flat grey, no border. */
 .bm .fieldInput {
-  background: #f7f8fc;
-  border: 1px solid #e7e9f2;
+  background: #fff;
+  border: 1px solid #d9deea;
   border-radius: 10px;
   padding: 9px 12px;
   min-height: 40px;
 }
 .bm .fieldInput:hover {
-  background: #f7f8fc;
+  background: #fff;
   border-color: #c7d2fe;
 }
 .bm .fieldInput:focus {
@@ -512,8 +513,29 @@
   border-color: #4f46e5;
   box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.14);
 }
+/* Read-only: the same flat, muted box as ReadOnlyField. */
 .bm .fieldInput:disabled {
-  background: transparent;
+  background: #f1f3f8;
   border-color: transparent;
-  padding-left: 0;
+  color: #334155;
+  -webkit-text-fill-color: #334155;
+  opacity: 1;
+  appearance: none;
+}
+
+/* Textareas in the booking modal look like the other editable fields. */
+.bm textarea:not(:disabled) {
+  background: #fff;
+  border: 1px solid #d9deea;
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+.bm textarea:not(:disabled):hover {
+  background: #fff;
+  border-color: #c7d2fe;
+}
+.bm textarea:not(:disabled):focus {
+  background: #fff;
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.14);
 }

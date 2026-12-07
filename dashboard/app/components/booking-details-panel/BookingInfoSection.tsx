@@ -2,8 +2,7 @@ import type React from "react";
 import { useTranslation } from "react-i18next";
 import { Grid } from "@mantine/core";
 import { IconCopy } from "@tabler/icons-react";
-import { TextLabel } from "~/components/text-label";
-import textLabel from "~/components/text-label/index.module.css";
+import { ReadOnlyField } from "./ReadOnlyField";
 import { showErrorToast, showSuccessToast } from "~/lib/toast";
 import { isOwnerStay } from "~/types/bookings";
 import shared from "~/components/details-drawer/details-drawer.module.css";
@@ -21,6 +20,19 @@ import {
 } from "~/types/ses-monitoring";
 
 const classes = { ...shared, ...local };
+
+// "airbnb" → "Airbnb", "booking" → "Booking.com"…: the channel id is lowercase on the wire.
+const CHANNEL_NAMES: Record<string, string> = {
+  airbnb: "Airbnb",
+  booking: "Booking.com",
+  vrbo: "Vrbo",
+  google: "Google",
+  direct: "Direct",
+};
+function channelLabel(channel: string): string {
+  const key = channel.toLowerCase();
+  return CHANNEL_NAMES[key] ?? channel.charAt(0).toUpperCase() + channel.slice(1);
+}
 
 interface BookingInfoSectionProps {
   bookedAt: string;
@@ -57,16 +69,13 @@ export function BookingInfoSection({
       <Grid gutter={{ base: 14, sm: 20 }}>
         {bookedAt && (
           <Grid.Col span={6}>
-            <TextLabel
-              label={t("bookingDetails.bookedAt") as string}
-              text={bookedAt}
-            />
+            <ReadOnlyField label={t("bookingDetails.bookedAt") as string}>{bookedAt}</ReadOnlyField>
           </Grid.Col>
         )}
         {channelId && (
           <Grid.Col span={6}>
-            <div className={textLabel.wrapper}>
-              <div className={textLabel.label}>{t("bookingDetails.confirmationCode") as string}</div>
+            <ReadOnlyField label={t("bookingDetails.confirmationCode") as string} mono>
+              <span className={classes.readValueText}>{channelId}</span>
               <button
                 type="button"
                 className={classes.codeCopy}
@@ -80,29 +89,20 @@ export function BookingInfoSection({
                   }
                 }}
               >
-                <span>{channelId}</span>
-                <IconCopy size={13} stroke={2} />
+                <IconCopy size={15} stroke={2} />
               </button>
-            </div>
+            </ReadOnlyField>
           </Grid.Col>
         )}
         {channel && (
           <Grid.Col span={6}>
-            <TextLabel
-              label={t("bookingDetails.channel") as string}
-              text={
-                isOwnerStay(channel)
-                  ? (t("bookings.ownerStay") as string)
-                  : channel
-              }
-            />
+            <ReadOnlyField label={t("bookingDetails.channel") as string}>
+              {isOwnerStay(channel) ? (t("bookings.ownerStay") as string) : channelLabel(channel)}
+            </ReadOnlyField>
           </Grid.Col>
         )}
         <Grid.Col span={6}>
-          <TextLabel
-            label={t("bookingDetails.totalNights") as string}
-            text={String(totalNights)}
-          />
+          <ReadOnlyField label={t("bookingDetails.totalNights") as string}>{totalNights}</ReadOnlyField>
         </Grid.Col>
       </Grid>
     </div>

@@ -7,6 +7,7 @@ import { UnsavedChangesBar } from "~/components/unsaved-changes-bar/unsaved-chan
 import { useUnsavedEdit } from "./unsaved-edits";
 import classes from "~/components/details-drawer/details-drawer.module.css";
 import { PAYMENT_TYPES, type PaymentType } from "~/types/bookings";
+import { ReadOnlyField } from "./ReadOnlyField";
 import { paymentTypeLabel } from "~/lib/payment-types";
 
 interface GuestFormData {
@@ -225,6 +226,13 @@ export function GuestDetailsForm({
       </Grid>
       )}
 
+      {!canEdit ? (
+        <div style={{ marginTop: "14px" }}>
+          <ReadOnlyField label={t("bookingDetails.specialRequests") as string} multiline>
+            {formData.specialRequests || "—"}
+          </ReadOnlyField>
+        </div>
+      ) : (
       <EditableTextarea
           label={t("bookingDetails.specialRequests") as string}
           value={formData.specialRequests}
@@ -236,6 +244,7 @@ export function GuestDetailsForm({
           }}
           style={{ marginTop: '14px' }}
       />
+      )}
 
       {canEdit && dirty && !inModal && (
         <UnsavedChangesBar

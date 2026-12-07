@@ -69,3 +69,16 @@
   -webkit-appearance: none;
   margin: 0;
 }
+
+/* Read-only: a flat grey box with just the number, like other read-only fields. */
+.stepper[data-disabled] {
+  background: #f1f3f8;
+  border-color: transparent;
+}
+.stepper[data-disabled] button {
+  visibility: hidden;
+}
+.stepper[data-disabled] input {
+  color: #334155;
+  -webkit-text-fill-color: #334155;
+}

@@ -612,34 +612,53 @@
   border-top: 1px solid #a7f3d0;
 }
 
-/* Localizador with a copy button, in the booking card. */
+/* Copy button inside the read-only localizador box. */
 .codeCopy {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  max-width: 100%;
-  padding: 3px 10px;
-  border: 1px dashed #c7d2fe;
-  border-radius: 999px;
-  background: #fff;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 13px;
-  font-weight: 500;
-  color: oklch(0.18 0.01 270);
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px -4px 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
   cursor: pointer;
 }
-.codeCopy > span {
+.codeCopy:hover {
+  background: #e0e7ff;
+  color: #4f46e5;
+}
+
+/* ----- read-only values: a flat, muted box, so they still read as fields ----- */
+.readValue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #f1f3f8;
+  border: 1px solid transparent;
+  font-size: 14px;
+  font-weight: 500;
+  color: #334155;
+  min-width: 0;
+}
+.readValue[data-mono] {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+}
+.readValue[data-multiline] {
+  align-items: flex-start;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.readValueText {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.codeCopy svg {
-  flex-shrink: 0;
-  color: #64748b;
-}
-.codeCopy:hover {
-  border-color: #4f46e5;
-}
-.codeCopy:hover svg {
-  color: #4f46e5;
 }
