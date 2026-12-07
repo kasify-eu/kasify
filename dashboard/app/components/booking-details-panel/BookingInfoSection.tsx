@@ -74,7 +74,7 @@ export function BookingInfoSection({
         )}
         {channelId && (
           <Grid.Col span={6}>
-            <ReadOnlyField label={t("bookingDetails.confirmationCode") as string} mono>
+            <ReadOnlyField label={t("bookingDetails.confirmationCode") as string} mono locked={false}>
               <span className={classes.readValueText}>{channelId}</span>
               <button
                 type="button"
