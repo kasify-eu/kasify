@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.0](https://github.com/kasify-eu/kasify/compare/kasify-v0.13.0...kasify-v0.14.0) (2026-12-07)
+
+
+### Features
+
+* **dashboard:** redesign the account page with form-kit sections ([#19](https://github.com/kasify-eu/kasify/issues/19)) ([eb5f48d](https://github.com/kasify-eu/kasify/commit/eb5f48d7c4e4a18f38d99adad2a2cf043dce8144))
+* **dashboard:** welcome page and empty states in the new style, consistent page padding and header alignment ([#22](https://github.com/kasify-eu/kasify/issues/22)) ([319e423](https://github.com/kasify-eu/kasify/commit/319e42305d233059f7d091225a302a800324169c))
+
 ## [0.13.0](https://github.com/kasify-eu/kasify/compare/kasify-v0.12.0...kasify-v0.13.0) (2026-12-05)
 
 
