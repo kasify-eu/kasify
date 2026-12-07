@@ -546,7 +546,7 @@ function ChargeTotals({
             <dd>−{money(charges.platform_commission_cents)}</dd>
           </div>
           {charges.net_payout_cents != null && (
-            <div>
+            <div className={classes.chargeNetRow}>
               <dt>{t("bookingCharges.netPayout") as string}</dt>
               <dd>{money(charges.net_payout_cents)}</dd>
             </div>
