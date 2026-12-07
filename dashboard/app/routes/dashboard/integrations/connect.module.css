@@ -692,3 +692,33 @@
     gap: 6px;
   }
 }
+
+/* ── Emphasis: the guide is reference, the form is where to act ── */
+
+.layout > .card,
+.guide .card {
+  background: transparent;
+  border-color: #E2E8F0;
+}
+
+.layout > .card .mail,
+.guide .card .mail {
+  background: #FFFFFF;
+}
+
+.mapping,
+.scopes {
+  background: #FFFFFF;
+}
+
+.side .card {
+  border: 1px solid #C7D2FE;
+  border-top: 4px solid var(--kasify-accent, #4F46E5);
+  box-shadow:
+    0 18px 40px -18px rgba(79, 70, 229, 0.35),
+    0 2px 6px rgba(15, 23, 42, 0.05);
+}
+
+.side .cardTitle {
+  font-size: 19px;
+}
