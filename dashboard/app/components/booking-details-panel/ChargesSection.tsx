@@ -293,7 +293,6 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
       {formOpen && (
         <>
 
-          <div className={classes.chargesPanel}>
           <div className={classes.chargesTaxPoint}>
             <label className={classes.fieldLabel} htmlFor="charges-tax-point">
               {t("bookingCharges.taxPointDate") as string}
@@ -311,6 +310,7 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
             <span className={classes.chargesFieldHelp}>{t("bookingCharges.taxPointDateHelp") as string}</span>
           </div>
 
+          <div className={classes.chargesPanel}>
           <div className={classes.chargesForm} role="table" aria-label={t("bookingCharges.title") as string}>
             <div className={classes.chargeHeadRow} role="row">
               <span role="columnheader">{t("bookingCharges.concept") as string}</span>
