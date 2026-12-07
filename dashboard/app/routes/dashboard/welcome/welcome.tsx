@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Box, Group, Stack, Text } from "@mantine/core";
+import { Box, Group, Stack, Text, Container } from "@mantine/core";
 import { Link, redirect, useLoaderData, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -175,6 +175,7 @@ export default function Welcome() {
   };
 
   return (
+    <Container fluid={true}>
     <ListPage>
       <header className={classes.header}>
         <p className={classes.eyebrow}>{t("welcome.eyebrow")}</p>
@@ -337,5 +338,6 @@ export default function Welcome() {
         </div>
       </form>
     </ListPage>
+    </Container>
   );
 }
