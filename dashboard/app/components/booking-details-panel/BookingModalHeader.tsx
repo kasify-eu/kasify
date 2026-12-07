@@ -196,7 +196,7 @@ export function BookingModalHeader({
   };
 
   return (
-    <header className={classes.header} data-variant="a">
+    <header className={classes.header}>
       <div className={classes.headTop}>
         <div className={classes.avatar}>{initials(guestFullName)}</div>
         <div className={classes.identity}>
