@@ -4,6 +4,7 @@ import {
   IconBrandAirbnb,
   IconBrandBooking,
   IconClock,
+  IconCircleCheck,
   IconCopy,
   IconLink,
   IconHome,
@@ -239,7 +240,13 @@ export function BookingModalHeader({
               {channel.icon}
               {channel.name}
             </span>
-            {checkinLink && (
+            {checkinLink && booking.checkin_completed_at && (
+              <span className={classes.checkinDonePill}>
+                <IconCircleCheck size={14} stroke={2} />
+                {t("bookingDetails.checkinCompleted") as string}
+              </span>
+            )}
+            {checkinLink && !booking.checkin_completed_at && (
               <button
                 type="button"
                 className={classes.codePill}

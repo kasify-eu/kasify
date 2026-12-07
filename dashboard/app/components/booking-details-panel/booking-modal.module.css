@@ -706,3 +706,17 @@
   border-color: #fcd34d;
   box-shadow: 0 0 0 3px #fef3c7;
 }
+
+/* Shown in place of the check-in link once every guest has registered. */
+.checkinDonePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #d1fae5;
+  color: #065f46;
+}
