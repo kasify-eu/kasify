@@ -1,24 +1,20 @@
-import { useState } from "react";
-import {
-  Box,
-  Container,
-  Flex,
-  Group,
-  Paper,
-  Stack,
-  Text,
-  TextInput,
-} from "@mantine/core";
-import { redirect, useLoaderData, useNavigate } from "react-router";
+import { useState, type FormEvent } from "react";
+import { Box, Group, Stack, Text } from "@mantine/core";
+import { Link, redirect, useLoaderData, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
+  IconAlertCircle,
   IconArrowRight,
+  IconId,
+  IconKey,
   IconLogin,
+  IconLogout,
   IconPlus,
   IconSparkles,
   IconUser,
   IconUserPlus,
   IconUsers,
+  IconUsersGroup,
 } from "@tabler/icons-react";
 import tl from "~/components/activity-timeline/index.module.css";
 import {
@@ -28,10 +24,10 @@ import {
   handleApiError,
 } from "~/lib/api-client";
 import { userContext } from "~/context";
-import { ContentHeader } from "~/components/content-header";
 import { LoaderError } from "~/components/loader-error";
-import { MainButton } from "~/components/main-button/main-button";
+import { ListPage } from "~/components/list-kit";
 import { showSuccessToast } from "~/lib/toast";
+import classes from "./welcome.module.css";
 import type { Route } from "./+types/welcome";
 
 export function meta({}: Route.MetaArgs) {
@@ -126,6 +122,19 @@ function PreviewPropertyBlock({
   );
 }
 
+type NextStep = {
+  key: "ses" | "locks" | "team";
+  icon: React.ReactNode;
+  /** Missing: the step needs a property first. */
+  to?: string;
+};
+
+const NEXT_STEPS: NextStep[] = [
+  { key: "ses", icon: <IconId size={20} stroke={1.75} />, to: "/integrations/ses-hospedajes" },
+  { key: "locks", icon: <IconKey size={20} stroke={1.75} />, to: "/integrations" },
+  { key: "team", icon: <IconUsersGroup size={20} stroke={1.75} /> },
+];
+
 export default function Welcome() {
   const { givenName, error } = useLoaderData<typeof loader>();
   const { t } = useTranslation();
@@ -135,23 +144,20 @@ export default function Welcome() {
   const [loading, setLoading] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
 
-  const headerTitle = givenName
-    ? t("welcome.headerTitleNamed", { name: givenName })
-    : t("welcome.headerTitle");
+  const title = givenName ? t("welcome.titleNamed", { name: givenName }) : t("welcome.title");
 
   if (error) {
-    return <LoaderError title={headerTitle} />;
+    return <LoaderError title={title} />;
   }
 
-  const handleJoin = async () => {
+  const handleJoin = async (e: FormEvent) => {
+    e.preventDefault();
     if (!code.trim()) {
       setJoinError(t("welcome.codeError"));
       return;
     }
-
     setLoading(true);
     setJoinError(null);
-
     try {
       const apiClient = ApiClient.createFromBrowser(createApiConfig());
       const response = await apiClient.acceptInvitation(code.trim());
@@ -163,216 +169,173 @@ export default function Welcome() {
       navigate("/timeline");
     } catch (err) {
       const errorCode = err instanceof ApiClientError ? err.code : null;
-      const fallback = err instanceof Error ? err.message : "";
-      setJoinError(translateErrorCode(t, errorCode, fallback));
+      setJoinError(translateErrorCode(t, errorCode, ""));
       setLoading(false);
     }
   };
 
   return (
-    <Container fluid={true}>
-      <ContentHeader
-        title={headerTitle}
-        subtitle={t("welcome.headerSubtitle")}
-      />
+    <ListPage>
+      <header className={classes.header}>
+        <p className={classes.eyebrow}>{t("welcome.eyebrow")}</p>
+        <h1 className={classes.title}>{title}</h1>
+        <p className={classes.summary}>{t("welcome.summary")}</p>
+      </header>
 
-      <Paper withBorder radius="lg" p={{ base: "lg", sm: 36 }} maw={1600}>
-        <Flex
-          direction={{ base: "column", lg: "row" }}
-          gap={{ base: "xl", md: 32 }}
-          align="stretch"
-        >
-          {/* Left — hero + tucked invite */}
-          <Stack gap="md" style={{ flex: 1, minWidth: 0 }}>
-            <Group gap={6}>
-              <Box
-                w={6}
-                h={6}
-                bg="green.6"
-                style={{ borderRadius: "50%" }}
-              />
-              <Text
-                ff="monospace"
-                fw={700}
-                size="xs"
-                c="dimmed"
-                tt="uppercase"
-                style={{ letterSpacing: "0.14em" }}
-              >
-                {t("welcome.heroEyebrow")}
-              </Text>
-            </Group>
+      <section className={classes.hero}>
+        <div className={classes.heroText}>
+          <span className={classes.stepChip}>{t("welcome.hero.chip")}</span>
+          <h2 className={classes.heroTitle}>{t("welcome.hero.title")}</h2>
+          <p className={classes.heroLead}>{t("welcome.hero.lead")}</p>
+          <ul className={classes.heroList}>
+            {(["channels", "times", "later"] as const).map((k) => (
+              <li key={k}>
+                <span className={classes.tick} aria-hidden="true" />
+                {t(`welcome.hero.point.${k}`)}
+              </li>
+            ))}
+          </ul>
+          <div className={classes.heroActions}>
+            <Link to="/properties/new" className={classes.primary}>
+              <IconPlus size={18} stroke={2.25} />
+              {t("welcome.hero.cta")}
+            </Link>
+            <span className={classes.heroMeta}>{t("welcome.hero.time")}</span>
+          </div>
+        </div>
 
-            <Text
-              fz={{ base: 26, sm: 32 }}
-              fw={700}
-              style={{ letterSpacing: "-0.025em", lineHeight: 1.1 }}
-            >
-              {t("welcome.heroTitle")}
-            </Text>
-
-            <Text c="dimmed" size="sm" maw="80ch" style={{ lineHeight: 1.55 }}>
-              {t("welcome.heroLead")}
-            </Text>
-
-            <Box mt={4}>
-              <MainButton
-                size="lg"
-                leftSection={<IconPlus size={16} />}
-                onClick={() => navigate("/properties/new")}
-              >
-                {t("welcome.heroCta")}
-              </MainButton>
-            </Box>
-
-            <Paper
-              mt="sm"
-              p="md"
-              radius="md"
-              bg="gray.0"
-              style={{ border: "1px dashed var(--mantine-color-gray-3)" }}
-              maw={720}
-            >
-              <Stack gap="sm">
-                <Box>
-                  <Group gap={8}>
-                    <IconUserPlus
-                      size={14}
-                      color="var(--mantine-color-gray-7)"
-                    />
-                    <Text size="sm" fw={600}>
-                      {t("welcome.inviteTitle")}
-                    </Text>
-                  </Group>
-                  <Text size="xs" c="dimmed" mt={2}>
-                    {t("welcome.inviteSubtitle")}
-                  </Text>
-                </Box>
-                <TextInput
-                  value={code}
-                  onChange={(e) =>
-                    setCode(e.currentTarget.value.trim())
-                  }
-                  placeholder={t("welcome.invitePlaceholder")}
-                  disabled={loading}
-                  maw={360}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleJoin();
-                  }}
-                  styles={{
-                    input: {
-                      fontFamily: "monospace",
-                      letterSpacing: "0.08em",
-                    },
-                  }}
-                />
-                <Box>
-                  <MainButton
-                    onClick={handleJoin}
-                    loading={loading}
-                    rightSection={<IconArrowRight size={14} />}
-                  >
-                    {t("welcome.inviteButton")}
-                  </MainButton>
-                </Box>
-              </Stack>
-              {joinError && (
-                <Text c="red" size="sm" mt="xs">
-                  {joinError}
+        {/* Decorative preview mirroring the real Agenda (reuses its CSS). */}
+        <div className={classes.preview} aria-hidden="true">
+          <p className={classes.previewLabel}>{t("welcome.preview.label")}</p>
+          <Box className={tl.root} style={{ paddingBottom: 0 }}>
+            <Group className={tl.day} gap="md" wrap="nowrap" align="baseline" style={{ position: "static" }}>
+              <Group gap={6} align="baseline" wrap="nowrap">
+                <Text component="span" className={tl.dayRel}>
+                  {t("welcome.preview.day")}
                 </Text>
-              )}
-            </Paper>
-          </Stack>
-
-          {/* Right — decorative preview mirroring the real timeline */}
-          <Paper
-            radius="md"
-            p="md"
-            w={{ base: "100%", md: 380 }}
-            style={{
-              flexShrink: 0,
-              background: "#f8fafc",
-              border: "1px solid var(--mantine-color-gray-2)",
-            }}
-          >
-            <Text size="xs" fw={600} c="dimmed" mb="sm">
-              {t("welcome.previewHeading")}
-            </Text>
-            <Box className={tl.root} style={{ paddingBottom: 0 }}>
-              <Group
-                className={tl.day}
-                gap="md"
-                wrap="nowrap"
-                align="baseline"
-                style={{ position: "static" }}
-              >
-                <Group gap={6} align="baseline" wrap="nowrap">
-                  <Text component="span" className={tl.dayRel}>
-                    {t("timeline.inDays", { count: 3 })}
-                  </Text>
-                  <Text component="span" className={tl.dayDate}>
-                    <span className={tl.dayDateWkd}>Monday</span>, 21 May
-                  </Text>
-                </Group>
-                <Box className={tl.daySpacer} />
               </Group>
-
-              <Stack gap={10} className={tl.sectionBody}>
-                <PreviewPropertyBlock name="Lake House">
-                  <PreviewRow
-                    kind="cleaning"
-                    time="12:30"
-                    sub="– 14:00"
-                    icon={<IconSparkles size={18} stroke={2.25} />}
-                    title={t("timeline.cleaning")}
-                    meta={
+              <Box className={tl.daySpacer} />
+            </Group>
+            <Stack gap={10} className={tl.sectionBody}>
+              <PreviewPropertyBlock name={t("welcome.preview.property")}>
+                <PreviewRow
+                  kind="check_out"
+                  time="11:00"
+                  sub={t("timeline.checkOut")}
+                  icon={<IconLogout size={18} stroke={2.25} />}
+                  title="Tom Becker"
+                  meta={
+                    <span className={tl.channel}>
+                      <span className={tl.channelDot} data-brand="booking" />
+                      Booking.com
+                    </span>
+                  }
+                />
+                <PreviewRow
+                  kind="cleaning"
+                  time="12:30"
+                  sub="– 14:00"
+                  icon={<IconSparkles size={18} stroke={2.25} />}
+                  title={t("timeline.cleaning")}
+                  meta={
+                    <span className={tl.mk}>
+                      <IconUser size={12} />
+                      <span className={tl.mkVal}>Lucía</span>
+                    </span>
+                  }
+                />
+                <PreviewRow
+                  kind="check_in"
+                  time="16:00"
+                  sub={t("timeline.checkIn")}
+                  icon={<IconLogin size={18} stroke={2.25} />}
+                  title="María García"
+                  meta={
+                    <>
                       <span className={tl.mk}>
-                        <IconUser size={12} />
-                        <span className={tl.mkVal}>Lucía</span>
+                        <IconUsers size={12} />
+                        <span className={tl.mkVal}>{t("timeline.adults", { count: 2 })}</span>
                       </span>
-                    }
-                  />
-                  <PreviewRow
-                    kind="check_in"
-                    time="14:30"
-                    sub={t("timeline.checkIn")}
-                    icon={<IconLogin size={18} stroke={2.25} />}
-                    title="María García"
-                    meta={
-                      <>
-                        <span className={tl.mk}>
-                          <IconUsers size={12} />
-                          <span className={tl.mkVal}>
-                            {t("timeline.adults", { count: 2 })}
-                          </span>
-                        </span>
-                        <span className={tl.mkSep} />
-                        <span className={tl.channel}>
-                          <span
-                            className={tl.channelDot}
-                            data-brand="airbnb"
-                          />
-                          {t("timeline.channelAirbnb")}
-                        </span>
-                        <span className={tl.mkSep} />
-                        <span className={tl.mk}>
-                          <span
-                            className={tl.statusDot}
-                            data-state="pending"
-                          />
-                          <span className={tl.mkVal}>
-                            {t("timeline.checkinPending")}
-                          </span>
-                        </span>
-                      </>
-                    }
-                  />
-                </PreviewPropertyBlock>
-              </Stack>
-            </Box>
-          </Paper>
-        </Flex>
-      </Paper>
-    </Container>
+                      <span className={tl.mkSep} />
+                      <span className={tl.channel}>
+                        <span className={tl.channelDot} data-brand="airbnb" />
+                        {t("timeline.channelAirbnb")}
+                      </span>
+                      <span className={tl.mkSep} />
+                      <span className={tl.mk}>
+                        <span className={tl.statusDot} data-state="completed" />
+                        <span className={tl.mkVal}>{t("welcome.preview.checkinDone")}</span>
+                      </span>
+                    </>
+                  }
+                />
+              </PreviewPropertyBlock>
+            </Stack>
+          </Box>
+        </div>
+      </section>
+
+      <section aria-labelledby="welcome-next">
+        <h2 id="welcome-next" className={classes.sectionTitle}>
+          {t("welcome.next.title")}
+        </h2>
+        <ol className={classes.nextGrid}>
+          {NEXT_STEPS.map((step, i) => (
+            <li key={step.key} className={classes.nextCard}>
+              <div className={classes.nextHead}>
+                <span className={classes.nextIcon} aria-hidden="true">
+                  {step.icon}
+                </span>
+                <span className={classes.nextNumber}>{t("welcome.next.step", { n: i + 2 })}</span>
+              </div>
+              <h3 className={classes.nextTitle}>{t(`welcome.next.${step.key}.title`)}</h3>
+              <p className={classes.nextText}>{t(`welcome.next.${step.key}.text`)}</p>
+              {step.to ? (
+                <Link to={step.to} className={classes.nextLink}>
+                  {t(`welcome.next.${step.key}.cta`)}
+                  <IconArrowRight size={14} stroke={2} />
+                </Link>
+              ) : (
+                <span className={classes.nextLater}>{t(`welcome.next.${step.key}.cta`)}</span>
+              )}
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <form className={classes.invite} onSubmit={handleJoin} noValidate>
+        <span className={classes.inviteIcon} aria-hidden="true">
+          <IconUserPlus size={20} stroke={1.75} />
+        </span>
+        <div className={classes.inviteText}>
+          <h2 className={classes.inviteTitle}>{t("welcome.invite.title")}</h2>
+          <p className={classes.inviteSubtitle}>{t("welcome.invite.text")}</p>
+          {joinError && (
+            <p className={classes.inviteError} role="alert">
+              <IconAlertCircle size={15} stroke={2} />
+              {joinError}
+            </p>
+          )}
+        </div>
+        <div className={classes.inviteForm}>
+          <input
+            className={classes.inviteInput}
+            value={code}
+            onChange={(e) => {
+              setCode(e.currentTarget.value.trim());
+              if (joinError) setJoinError(null);
+            }}
+            placeholder={t("welcome.invitePlaceholder")}
+            aria-label={t("welcome.invite.label")}
+            disabled={loading}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <button type="submit" className={classes.secondary} disabled={loading || !code.trim()}>
+            {loading ? t("welcome.invite.joining") : t("welcome.inviteButton")}
+          </button>
+        </div>
+      </form>
+    </ListPage>
   );
 }
