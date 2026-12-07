@@ -140,9 +140,19 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
   // Leave the form when another booking is opened.
   useEffect(() => {
     setEditing(false);
+    setDraft(draftFrom(charges, language));
     setPreview(null);
     setPreviewError(null);
   }, [bookingId]);
+
+  // Without charges the form is shown straight away; it only counts as an edit once something is typed.
+  const formOpen = editing || !charges;
+  const hasInput =
+    draft.lines.some((l) => l.amount.trim() || l.description.trim()) ||
+    draft.lines.length > 1 ||
+    draft.commission.trim() !== "" ||
+    draft.taxPointDate !== "";
+  const dirty = editing || (!charges && hasInput);
 
   const translateError = (err: unknown, fallbackKey: string): string => {
     const code = err instanceof ApiClientError ? err.code : null;
@@ -150,12 +160,12 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
     return key && t(key) !== key ? (t(key) as string) : (t(fallbackKey) as string);
   };
 
-  const request = useMemo(() => (editing ? requestFrom(draft) : null), [editing, draft]);
+  const request = useMemo(() => (formOpen ? requestFrom(draft) : null), [formOpen, draft]);
   const requestJson = request ? JSON.stringify(request) : null;
 
   // Ask the API what the VAT would be while the owner types.
   useEffect(() => {
-    if (!editing) return;
+    if (!formOpen) return;
     if (!requestJson) {
       setPreview(null);
       setPreviewError(null);
@@ -175,7 +185,7 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
       }
     }, PREVIEW_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [editing, requestJson, bookingId, apiClient]);
+  }, [formOpen, requestJson, bookingId, apiClient]);
 
   const money = (cents: number) => formatCents(cents, charges?.currency ?? CURRENCY, language);
   const typeLabel = (line: { type: BookingLineType; description?: string | null }) =>
@@ -186,6 +196,13 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
           reason: t(`bookingCharges.exemptionReason.${line.exemption_reason ?? "other"}`),
         }) as string)
       : (t("bookingCharges.vatRate", { rate: formatRate(line.tax_rate, language) }) as string);
+
+  const stopEditing = () => {
+    setEditing(false);
+    setDraft(draftFrom(charges, language));
+    setPreview(null);
+    setPreviewError(null);
+  };
 
   const startEditing = () => {
     setDraft(draftFrom(charges, language));
@@ -219,6 +236,7 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
     try {
       await apiClient.deleteBookingCharges(bookingId);
       onChargesChanged(null);
+      setDraft(draftFrom(null, language));
       setDeleteOpened(false);
       showSuccessToast(t("bookingCharges.toast.deleted") as string);
     } catch (err) {
@@ -229,31 +247,22 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
   };
 
   const hasTouristTax = draft.lines.some((l) => l.type === "tourist_tax");
-  const invalidAmounts = editing && request === null;
+  const invalidAmounts = dirty && request === null;
 
   // Inside the booking modal the modal's single save bar takes over while editing.
   const inModal = useUnsavedEdit("charges", {
     label: t("bookingCharges.title") as string,
-    dirty: editing,
+    dirty,
     canSave: !saving && request !== null && previewError === null,
     saving,
     save: handleSave,
-    discard: () => setEditing(false),
+    discard: stopEditing,
   });
 
   return (
     <div className={classes.section}>
 
-      {!editing && !charges && (
-        <div className={classes.chargesEmpty}>
-          <p>{t("bookingCharges.empty") as string}</p>
-          <KitButton size="sm" variant="secondary" onClick={startEditing}>
-            <IconPlus size={14} /> {t("bookingCharges.add") as string}
-          </KitButton>
-        </div>
-      )}
-
-      {!editing && charges && (
+      {!formOpen && charges && (
         <>
           <ChargeLines lines={charges.lines ?? []} money={money} typeLabel={typeLabel} vatLabel={vatLabel} />
           <ChargeTotals charges={charges} money={money} language={language} />
@@ -271,15 +280,38 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
         </>
       )}
 
-      {editing && (
+      {formOpen && (
         <>
           <p className={classes.chargesHint}>{t("bookingCharges.hint") as string}</p>
-          <div className={classes.chargesForm}>
+
+          <div className={classes.chargesTaxPoint}>
+            <label className={classes.fieldLabel} htmlFor="charges-tax-point">
+              {t("bookingCharges.taxPointDate") as string}
+            </label>
+            <input
+              id="charges-tax-point"
+              type="date"
+              className={classes.fieldInput}
+              value={draft.taxPointDate}
+              onChange={(e) => {
+                const taxPointDate = e.currentTarget.value;
+                setDraft((d) => ({ ...d, taxPointDate }));
+              }}
+            />
+            <span className={classes.chargesFieldHelp}>{t("bookingCharges.taxPointDateHelp") as string}</span>
+          </div>
+
+          <div className={classes.chargesForm} role="table" aria-label={t("bookingCharges.title") as string}>
+            <div className={classes.chargeHeadRow} role="row">
+              <span role="columnheader">{t("bookingCharges.concept") as string}</span>
+              <span role="columnheader">{t("bookingCharges.treatmentLabel") as string}</span>
+              <span role="columnheader">{t("bookingCharges.amount") as string}</span>
+            </div>
             {draft.lines.map((line, index) => {
               const computed = preview?.lines?.[index];
               return (
-                <div key={line.key} className={classes.chargeEditRow}>
-                  <div className={classes.chargeEditMain}>
+                <div key={line.key} className={classes.chargeEditRow} role="row">
+                  <div className={classes.chargeEditConcept}>
                     {line.type === "extra" ? (
                       <input
                         className={classes.fieldInput}
@@ -292,16 +324,7 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
                     ) : (
                       <span className={classes.chargeEditType}>{t(`bookingCharges.type.${line.type}`) as string}</span>
                     )}
-                    <input
-                      className={`${classes.fieldInput} ${classes.chargeAmountInput}`}
-                      value={line.amount}
-                      inputMode="decimal"
-                      placeholder="0,00"
-                      aria-label={t("bookingCharges.amount") as string}
-                      aria-invalid={line.amount !== "" && parseAmountToCents(line.amount) === null}
-                      onChange={(e) => updateLine(line.key, { amount: e.currentTarget.value })}
-                    />
-                    {line.type !== "stay" ? (
+                    {line.type !== "stay" && (
                       <button
                         type="button"
                         className={`${classes.iconBtn} ${classes.iconBtnDangerGhost}`}
@@ -310,103 +333,92 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
                       >
                         <IconTrash />
                       </button>
-                    ) : (
-                      <span className={classes.chargeEditSpacer} />
                     )}
                   </div>
-                  <div className={classes.chargeEditMeta}>
-                    {line.type === "extra" && (
-                      <select
-                        className={classes.fieldInput}
-                        value={line.taxCategory ?? "standard"}
-                        aria-label={t("bookingCharges.categoryLabel") as string}
-                        onChange={(e) => updateLine(line.key, { taxCategory: e.currentTarget.value as TaxCategory })}
-                      >
-                        {EXTRA_CATEGORIES.map((c) => (
-                          <option key={c} value={c}>
-                            {t(`bookingCharges.category.${c}`) as string}
-                          </option>
-                        ))}
-                      </select>
-                    )}
+                  <select
+                    className={`${classes.fieldInput} ${classes.chargeEditVat}`}
+                    value={line.treatment}
+                    aria-label={t("bookingCharges.treatmentLabel") as string}
+                    onChange={(e) => updateLine(line.key, { treatment: e.currentTarget.value as TreatmentChoice })}
+                  >
+                    <option value="auto">{t("bookingCharges.treatmentAuto") as string}</option>
+                    <option value="taxable">{t("bookingCharges.treatmentTaxable") as string}</option>
+                    {EXEMPTION_REASONS.map((r) => (
+                      <option key={r} value={`exempt:${r}`}>
+                        {t("bookingCharges.exemptWithReason", {
+                          reason: t(`bookingCharges.exemptionReason.${r}`),
+                        }) as string}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    className={`${classes.fieldInput} ${classes.chargeAmountInput}`}
+                    value={line.amount}
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    aria-label={t("bookingCharges.amount") as string}
+                    aria-invalid={line.amount !== "" && parseAmountToCents(line.amount) === null}
+                    onChange={(e) => updateLine(line.key, { amount: e.currentTarget.value })}
+                  />
+                  {line.type === "extra" && (
                     <select
-                      className={classes.fieldInput}
-                      value={line.treatment}
-                      aria-label={t("bookingCharges.treatmentLabel") as string}
-                      onChange={(e) => updateLine(line.key, { treatment: e.currentTarget.value as TreatmentChoice })}
+                      className={`${classes.fieldInput} ${classes.chargeEditCategory}`}
+                      value={line.taxCategory ?? "standard"}
+                      aria-label={t("bookingCharges.categoryLabel") as string}
+                      onChange={(e) => updateLine(line.key, { taxCategory: e.currentTarget.value as TaxCategory })}
                     >
-                      <option value="auto">{t("bookingCharges.treatmentAuto") as string}</option>
-                      <option value="taxable">{t("bookingCharges.treatmentTaxable") as string}</option>
-                      {EXEMPTION_REASONS.map((r) => (
-                        <option key={r} value={`exempt:${r}`}>
-                          {t("bookingCharges.exemptWithReason", {
-                            reason: t(`bookingCharges.exemptionReason.${r}`),
-                          }) as string}
+                      {EXTRA_CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {t(`bookingCharges.category.${c}`) as string}
                         </option>
                       ))}
                     </select>
-                    {computed && (
-                      <span className={classes.chargeComputed}>
-                        {vatLabel(computed)}
-                        {computed.treatment === "taxable" &&
-                          ` · ${t("bookingCharges.baseAndTax", {
-                            base: money(computed.base_cents),
-                            tax: money(computed.tax_cents),
-                          })}`}
-                      </span>
-                    )}
-                  </div>
+                  )}
+                  {computed && (
+                    <span className={classes.chargeComputed}>
+                      {vatLabel(computed)}
+                      {computed.treatment === "taxable" &&
+                        ` · ${t("bookingCharges.baseAndTax", {
+                          base: money(computed.base_cents),
+                          tax: money(computed.tax_cents),
+                        })}`}
+                    </span>
+                  )}
                 </div>
               );
             })}
-          </div>
 
-          <div className={classes.chargesAddRow}>
-            <button type="button" className={classes.chargesAddBtn} onClick={() => addLine("stay_cleaning")}>
-              <IconPlus size={14} /> {t("bookingCharges.type.stay_cleaning") as string}
-            </button>
-            {!hasTouristTax && (
-              <button type="button" className={classes.chargesAddBtn} onClick={() => addLine("tourist_tax")}>
-                <IconPlus size={14} /> {t("bookingCharges.type.tourist_tax") as string}
+            <div className={classes.chargesAddRow}>
+              <button type="button" className={classes.chargesAddBtn} onClick={() => addLine("stay_cleaning")}>
+                <IconPlus size={14} /> {t("bookingCharges.type.stay_cleaning") as string}
               </button>
-            )}
-            <button type="button" className={classes.chargesAddBtn} onClick={() => addLine("extra")}>
-              <IconPlus size={14} /> {t("bookingCharges.type.extra") as string}
-            </button>
-          </div>
+              {!hasTouristTax && (
+                <button type="button" className={classes.chargesAddBtn} onClick={() => addLine("tourist_tax")}>
+                  <IconPlus size={14} /> {t("bookingCharges.type.tourist_tax") as string}
+                </button>
+              )}
+              <button type="button" className={classes.chargesAddBtn} onClick={() => addLine("extra")}>
+                <IconPlus size={14} /> {t("bookingCharges.type.extra") as string}
+              </button>
+            </div>
 
-          <div className={classes.chargesExtraFields}>
-            <div className={classes.field}>
-              <label className={classes.fieldLabel} htmlFor="charges-commission">
+            <div className={classes.chargeEditRow} role="row">
+              <label className={classes.chargeEditType} htmlFor="charges-commission">
                 {t("bookingCharges.commission") as string}
               </label>
+              <span className={classes.chargeEditVatNote}>{t("bookingCharges.optional") as string}</span>
               <input
                 id="charges-commission"
-                className={classes.fieldInput}
+                className={`${classes.fieldInput} ${classes.chargeAmountInput}`}
                 value={draft.commission}
                 inputMode="decimal"
-                placeholder={t("bookingCharges.optional") as string}
+                placeholder="0,00"
+                aria-invalid={draft.commission.trim() !== "" && parseAmountToCents(draft.commission) === null}
                 onChange={(e) => {
                   const commission = e.currentTarget.value;
                   setDraft((d) => ({ ...d, commission }));
                 }}
               />
-            </div>
-            <div className={classes.field}>
-              <label className={classes.fieldLabel} htmlFor="charges-tax-point">
-                {t("bookingCharges.taxPointDate") as string}
-              </label>
-              <input
-                id="charges-tax-point"
-                type="date"
-                className={classes.fieldInput}
-                value={draft.taxPointDate}
-                onChange={(e) => {
-                  const taxPointDate = e.currentTarget.value;
-                  setDraft((d) => ({ ...d, taxPointDate }));
-                }}
-              />
-              <span className={classes.chargesFieldHelp}>{t("bookingCharges.taxPointDateHelp") as string}</span>
             </div>
           </div>
 
@@ -419,10 +431,10 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
             </>
           )}
 
-          {!inModal && (
+          {!inModal && dirty && (
           <UnsavedChangesBar
             message={t("bookingCharges.editing") as string}
-            onCancel={() => setEditing(false)}
+            onCancel={stopEditing}
             onSave={handleSave}
             loading={saving}
             disabled={saving || request === null || previewError !== null}

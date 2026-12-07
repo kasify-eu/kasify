@@ -315,19 +315,6 @@
 }
 
 /* ----- charges (amounts and VAT) ----- */
-.chargesEmpty {
-  padding: 18px 20px;
-  border: 1px dashed var(--mantine-color-gray-3);
-  background: var(--mantine-color-gray-1);
-  border-radius: 12px;
-  text-align: center;
-}
-.chargesEmpty p {
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: var(--mantine-color-gray-6);
-}
-.chargesEmpty button,
 .chargesActions button {
   display: inline-flex;
   align-items: center;
@@ -426,29 +413,56 @@
   font-size: 12.5px;
   color: var(--mantine-color-gray-6);
 }
+/* One row per line: concept | VAT | amount. The amount column ends where the totals end. */
 .chargesForm {
+  --charge-cols: minmax(0, 1fr) minmax(170px, 230px) 130px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+}
+.chargeHeadRow,
+.chargeEditRow {
+  display: grid;
+  grid-template-columns: var(--charge-cols);
+  column-gap: 12px;
+  align-items: center;
+}
+.chargeHeadRow {
+  padding: 0 0 6px;
+  border-bottom: 1px solid var(--mantine-color-gray-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mantine-color-gray-6);
+}
+.chargeHeadRow > :last-child {
+  text-align: right;
 }
 .chargeEditRow {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--mantine-color-gray-2);
-  border-radius: 12px;
+  row-gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--mantine-color-gray-2);
 }
-.chargeEditMain {
-  display: grid;
-  grid-template-columns: 1fr 120px 36px;
-  gap: 8px;
+.chargeEditConcept {
+  display: flex;
   align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.chargeEditConcept > input {
+  flex: 1;
+  min-width: 0;
 }
 .chargeEditType {
   font-size: 14px;
   font-weight: 600;
-  padding: 6px 8px;
+}
+.chargeEditVat {
+  font-size: 13px;
+}
+.chargeEditVatNote {
+  font-size: 12.5px;
+  color: var(--mantine-color-gray-6);
 }
 .chargeAmountInput {
   text-align: right;
@@ -457,30 +471,59 @@
 .chargeAmountInput[aria-invalid="true"] {
   border-color: var(--mantine-color-red-6);
 }
-.chargeEditSpacer {
-  width: 36px;
-}
-.chargeEditMeta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-.chargeEditMeta select {
-  width: auto;
+.chargeEditCategory {
+  grid-column: 1;
   font-size: 12.5px;
 }
 .chargeComputed {
+  grid-column: 2 / 4;
+  justify-self: end;
   font-size: 12px;
   color: var(--mantine-color-gray-6);
   font-variant-numeric: tabular-nums;
+}
+
+.chargesTaxPoint {
+  display: grid;
+  grid-template-columns: auto 180px auto;
+  align-items: center;
+  justify-content: start;
+  column-gap: 12px;
+  margin: 0 0 16px;
+}
+.chargesTaxPoint > label {
+  margin: 0;
+}
+
+@media (max-width: 48em) {
+  .chargesForm {
+    --charge-cols: minmax(0, 1fr) 120px;
+  }
+  .chargeHeadRow > :nth-child(2) {
+    display: none;
+  }
+  .chargeEditVat,
+  .chargeEditVatNote {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .chargeEditCategory,
+  .chargeComputed {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .chargesTaxPoint {
+    grid-template-columns: 1fr;
+    row-gap: 4px;
+  }
 }
 
 .chargesAddRow {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--mantine-color-gray-2);
 }
 .chargesAddBtn {
   display: inline-flex;
@@ -499,12 +542,6 @@
   color: var(--mantine-color-dark-9);
 }
 
-.chargesExtraFields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-top: 16px;
-}
 .chargesFieldHelp {
   font-size: 11px;
   color: var(--mantine-color-gray-6);
