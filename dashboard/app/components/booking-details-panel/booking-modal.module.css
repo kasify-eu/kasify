@@ -580,3 +580,57 @@
   justify-content: flex-end;
   padding-top: 8px;
 }
+
+/* ---------- compact header variants (temporary, for comparison) ---------- */
+.timeShort {
+  display: none;
+}
+
+/* B: slim strip — same two rows, much lower */
+.header[data-variant="b"] { padding: 14px 22px 12px; }
+.header[data-variant="b"] .avatar { width: 40px; height: 40px; font-size: 15px; }
+.header[data-variant="b"] .name { font-size: 20px; }
+.header[data-variant="b"] .meta { margin-top: 3px; }
+.header[data-variant="b"] .closeBtn { width: 34px; height: 34px; }
+.header[data-variant="b"] .ticket { margin-top: 12px; padding: 6px 8px 6px 14px; border-radius: 14px; }
+.header[data-variant="b"] .timeBox { gap: 10px; }
+.header[data-variant="b"] .timeBox[data-align="end"] { padding-right: 0; }
+.header[data-variant="b"] .timeDate { flex-direction: row; align-items: baseline; gap: 8px; }
+.header[data-variant="b"] .timeDay,
+.header[data-variant="b"] .timeDaySub { display: none; }
+.header[data-variant="b"] .timeShort { display: inline; font-size: 14px; font-weight: 650; color: var(--ink); }
+.header[data-variant="b"] .timeField { height: 38px; padding: 0 10px; border-radius: 10px; gap: 6px; }
+.header[data-variant="b"] .timeField input,
+.header[data-variant="b"] .timeField span { font-size: 18px; width: 60px; }
+.header[data-variant="b"] .ticketMid { flex-direction: row; gap: 10px; }
+
+/* A: one row — name on the left, stay on the right (desktop only; phones keep the stacked layout) */
+@media (min-width: 48.0625em) {
+  .header[data-variant="a"] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: 14px;
+    padding: 14px 18px 14px 22px;
+  }
+  .header[data-variant="a"] .headTop { display: contents; }
+  .header[data-variant="a"] .avatar { grid-column: 1; grid-row: 1; width: 40px; height: 40px; font-size: 15px; }
+  .header[data-variant="a"] .identity { grid-column: 2; grid-row: 1; }
+  .header[data-variant="a"] .name { font-size: 20px; }
+  .header[data-variant="a"] .meta { margin-top: 3px; }
+  .header[data-variant="a"] .ticket { grid-column: 3; grid-row: 1; margin: 0; padding: 6px; gap: 6px; border-radius: 16px; grid-template-columns: auto auto auto; }
+  .header[data-variant="a"] .closeBtn { grid-column: 4; grid-row: 1; align-self: center; width: 34px; height: 34px; }
+  .header[data-variant="a"] .timeBox,
+  .header[data-variant="a"] .timeBox[data-align="end"] { flex-direction: row; text-align: left; gap: 8px; background: #fff; border-radius: 11px; padding: 4px 4px 4px 10px; border: 1px solid var(--accent-tint); }
+  .header[data-variant="a"] .timeDate { gap: 0; }
+  .header[data-variant="a"] .eyebrow { font-size: 9.5px; }
+  .header[data-variant="a"] .timeDay,
+  .header[data-variant="a"] .timeDaySub { display: none; }
+  .header[data-variant="a"] .timeShort { display: inline; font-size: 13px; font-weight: 650; color: var(--ink); white-space: nowrap; }
+  .header[data-variant="a"] .timeField { height: 36px; padding: 0 8px; border-radius: 9px; gap: 5px; background: var(--accent-soft); border-color: transparent; }
+  .header[data-variant="a"] .timeField input,
+  .header[data-variant="a"] .timeField span { font-size: 17px; width: 56px; }
+  .header[data-variant="a"] .ticketMid { gap: 2px; padding: 0 4px; }
+  .header[data-variant="a"] .nightsPill { padding: 4px 10px; font-size: 12px; }
+  .header[data-variant="a"] .peopleLine { font-size: 11px; }
+}

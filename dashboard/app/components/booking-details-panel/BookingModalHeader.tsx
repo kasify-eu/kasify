@@ -59,16 +59,17 @@ function parseDay(value: string): Date | null {
 function formatDay(
   value: string,
   lang: string,
-): { weekday: string; day: string } {
+): { weekday: string; day: string; short: string } {
   const d = parseDay(value);
-  if (!d) return { weekday: "", day: value };
+  if (!d) return { weekday: "", day: value, short: value };
   const weekday = d.toLocaleDateString(lang, { weekday: "long" });
+  const short = d.toLocaleDateString(lang, { weekday: "short", day: "numeric", month: "short" });
   const day = d.toLocaleDateString(lang, {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
-  return { weekday: weekday.charAt(0).toUpperCase() + weekday.slice(1), day };
+  return { weekday: weekday.charAt(0).toUpperCase() + weekday.slice(1), day, short };
 }
 
 function initials(name: string): string {
@@ -104,7 +105,7 @@ function TimeBox({
   const saved = normaliseTime(time);
   const [value, setValue] = useState(saved);
   useEffect(() => setValue(saved), [saved]);
-  const { weekday, day } = formatDay(date, i18n.language);
+  const { weekday, day, short } = formatDay(date, i18n.language);
 
   const commit = () => {
     if (value === saved) return;
@@ -122,6 +123,7 @@ function TimeBox({
         <span className={classes.eyebrow}>{label}</span>
         <span className={classes.timeDay}>{weekday}</span>
         <span className={classes.timeDaySub}>{day}</span>
+        <span className={classes.timeShort}>{short}</span>
       </div>
       {canEdit ? (
         <label className={classes.timeField}>
@@ -194,7 +196,7 @@ export function BookingModalHeader({
   };
 
   return (
-    <header className={classes.header}>
+    <header className={classes.header} data-variant="a">
       <div className={classes.headTop}>
         <div className={classes.avatar}>{initials(guestFullName)}</div>
         <div className={classes.identity}>
