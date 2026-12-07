@@ -50,6 +50,16 @@ interface Draft {
   taxPointDate: string;
 }
 
+const emptyCharges: BookingCharges = {
+  currency: CURRENCY,
+  total_cents: 0,
+  base_cents: 0,
+  tax_cents: 0,
+  tax_point_date: "",
+  tax_point_date_overridden: false,
+  locked: false,
+};
+
 let nextKey = 1;
 
 function newLine(type: BookingLineType): DraftLine {
@@ -424,12 +434,9 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
 
           {invalidAmounts && <p className={classes.chargesError}>{t("bookingCharges.invalidAmounts") as string}</p>}
           {previewError && <p className={classes.chargesError}>{previewError}</p>}
-          {preview && (
-            <>
-              <ChargeTotals charges={preview} money={money} language={language} />
-              <ChargeWarnings warnings={preview.warnings} />
-            </>
-          )}
+          {/* Totals always show: the live preview, else the saved charges, else zeros. */}
+          <ChargeTotals charges={preview ?? charges ?? emptyCharges} money={money} language={language} />
+          {preview && <ChargeWarnings warnings={preview.warnings} />}
 
           {!inModal && dirty && (
           <UnsavedChangesBar
