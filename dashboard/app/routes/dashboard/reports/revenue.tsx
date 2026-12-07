@@ -9,6 +9,7 @@ import { formatCents, formatRate } from "~/lib/money";
 import { propertyColor } from "~/lib/agenda";
 import { ListEmpty, ListHeader, ListPage, PillMenu, listClasses } from "~/components/list-kit";
 import type { RevenueMonth, RevenueReport } from "~/types/booking-charges";
+import { PropertyAccessLevel } from "~/types/properties";
 import classes from "./revenue.module.css";
 
 const FIRST_YEAR = 2024;
@@ -26,8 +27,11 @@ export async function loader({ request }: Route.LoaderArgs) {
   try {
     const apiClient = await ApiClient.createAuthenticated(request, createApiConfig());
     const propertiesResponse = await apiClient.getProperties();
-    // The report only covers the caller's own properties (a property shared with them has a role).
-    const properties = propertiesResponse.data.properties.filter((p) => !p.role);
+    // The report only covers the caller's own properties: the API returns role "owner" for those
+    // (a missing role is treated the same way, as elsewhere in the dashboard).
+    const properties = propertiesResponse.data.properties.filter(
+      (p) => (p.role ?? PropertyAccessLevel.Owner) === PropertyAccessLevel.Owner,
+    );
     const ownProperty = propertyId && properties.some((p) => p.id === propertyId) ? propertyId : undefined;
     const report =
       properties.length > 0
