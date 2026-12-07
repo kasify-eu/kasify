@@ -292,7 +292,6 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
 
       {formOpen && (
         <>
-          <p className={classes.chargesHint}>{t("bookingCharges.hint") as string}</p>
 
           <div className={classes.chargesPanel}>
           <div className={classes.chargesTaxPoint}>
@@ -333,7 +332,12 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
                         onChange={(e) => updateLine(line.key, { description: e.currentTarget.value })}
                       />
                     ) : (
-                      <span className={classes.chargeEditType}>{t(`bookingCharges.type.${line.type}`) as string}</span>
+                      <span className={classes.chargeEditLabel}>
+                        <span className={classes.chargeEditType}>{t(`bookingCharges.type.${line.type}`) as string}</span>
+                        {line.type === "stay" && (
+                          <span className={classes.chargeEditHint}>{t("bookingCharges.stayHint") as string}</span>
+                        )}
+                      </span>
                     )}
                     {line.type !== "stay" && (
                       <button
@@ -414,10 +418,13 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
             </div>
 
             <div className={classes.chargeEditRow} role="row">
-              <label className={classes.chargeEditType} htmlFor="charges-commission">
-                {t("bookingCharges.commission") as string}
-              </label>
-              <span className={classes.chargeEditVatNote}>{t("bookingCharges.optional") as string}</span>
+              <span className={classes.chargeEditLabel}>
+                <label className={classes.chargeEditType} htmlFor="charges-commission">
+                  {t("bookingCharges.commission") as string}
+                </label>
+                <span className={classes.chargeEditHint}>{t("bookingCharges.optional") as string}</span>
+              </span>
+              <span className={classes.chargeEditBlank} />
               <input
                 id="charges-commission"
                 className={`${classes.fieldInput} ${classes.chargeAmountInput}`}

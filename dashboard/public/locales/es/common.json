@@ -1798,7 +1798,7 @@
   "bookingCharges.add": "Añadir importes",
   "bookingCharges.edit": "Editar",
   "bookingCharges.delete": "Quitar importes",
-  "bookingCharges.hint": "Escribe lo que pagó el huésped, IVA incluido. Kasify calcula la base y el IVA de cada línea.",
+  "bookingCharges.stayHint": "Lo que pagó el huésped, IVA incluido",
   "bookingCharges.extraPlaceholder": "Qué se vendió (p. ej. alquiler de bicicletas)",
   "bookingCharges.concept": "Concepto",
   "bookingCharges.description": "Descripción",

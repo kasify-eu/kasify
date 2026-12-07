@@ -1796,7 +1796,7 @@
   "bookingCharges.add": "Add charges",
   "bookingCharges.edit": "Edit",
   "bookingCharges.delete": "Remove charges",
-  "bookingCharges.hint": "Enter what the guest paid, VAT included. Kasify works out the base and the VAT of each line.",
+  "bookingCharges.stayHint": "What the guest paid, VAT included",
   "bookingCharges.extraPlaceholder": "What was sold (e.g. bike rental)",
   "bookingCharges.concept": "Item",
   "bookingCharges.description": "Description",
