@@ -1,7 +1,10 @@
 import type React from "react";
 import { useTranslation } from "react-i18next";
 import { Grid } from "@mantine/core";
+import { IconCopy } from "@tabler/icons-react";
 import { TextLabel } from "~/components/text-label";
+import textLabel from "~/components/text-label/index.module.css";
+import { showErrorToast, showSuccessToast } from "~/lib/toast";
 import { isOwnerStay } from "~/types/bookings";
 import shared from "~/components/details-drawer/details-drawer.module.css";
 import local from "./booking-details-panel.module.css";
@@ -62,11 +65,25 @@ export function BookingInfoSection({
         )}
         {channelId && (
           <Grid.Col span={6}>
-            <TextLabel
-              label={t("bookingDetails.confirmationCode") as string}
-              text={channelId}
-              mono
-            />
+            <div className={textLabel.wrapper}>
+              <div className={textLabel.label}>{t("bookingDetails.confirmationCode") as string}</div>
+              <button
+                type="button"
+                className={classes.codeCopy}
+                title={t("bookingModal.copyCode") as string}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(channelId);
+                    showSuccessToast(t("bookingModal.codeCopied") as string);
+                  } catch {
+                    showErrorToast(t("bookingDetails.failedToCopy") as string);
+                  }
+                }}
+              >
+                <span>{channelId}</span>
+                <IconCopy size={13} stroke={2} />
+              </button>
+            </div>
           </Grid.Col>
         )}
         {channel && (

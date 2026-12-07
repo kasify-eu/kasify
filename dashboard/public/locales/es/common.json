@@ -1878,6 +1878,8 @@
   "bookingModal.section.ses": "Registro SES",
   "bookingModal.guestsCount_one": "{{count}} huésped",
   "bookingModal.guestsCount_other": "{{count}} huéspedes",
+  "bookingModal.checkinLink": "Enlace de registro",
+  "bookingModal.copyCheckinLink": "Copiar enlace de registro para huéspedes",
   "bookingModal.copyCode": "Copiar localizador",
   "bookingModal.codeCopied": "Localizador copiado",
   "bookingModal.summary.noContact": "Sin email ni teléfono",

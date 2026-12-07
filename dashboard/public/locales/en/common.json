@@ -1876,6 +1876,8 @@
   "bookingModal.section.ses": "SES registration",
   "bookingModal.guestsCount_one": "{{count}} guest",
   "bookingModal.guestsCount_other": "{{count}} guests",
+  "bookingModal.checkinLink": "Check-in link",
+  "bookingModal.copyCheckinLink": "Copy guest check-in link",
   "bookingModal.copyCode": "Copy confirmation code",
   "bookingModal.codeCopied": "Confirmation code copied",
   "bookingModal.summary.noContact": "No email or phone",

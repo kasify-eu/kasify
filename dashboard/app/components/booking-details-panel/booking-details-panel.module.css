@@ -611,3 +611,35 @@
   background: #d1fae5;
   border-top: 1px solid #a7f3d0;
 }
+
+/* Localizador with a copy button, in the booking card. */
+.codeCopy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 3px 10px;
+  border: 1px dashed #c7d2fe;
+  border-radius: 999px;
+  background: #fff;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  font-weight: 500;
+  color: oklch(0.18 0.01 270);
+  cursor: pointer;
+}
+.codeCopy > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.codeCopy svg {
+  flex-shrink: 0;
+  color: #64748b;
+}
+.codeCopy:hover {
+  border-color: #4f46e5;
+}
+.codeCopy:hover svg {
+  color: #4f46e5;
+}

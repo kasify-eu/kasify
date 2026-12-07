@@ -139,11 +139,6 @@
   font-weight: 500;
 }
 
-.codeValue {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--ink);
-  letter-spacing: 0.02em;
-}
 
 .closeBtn {
   width: 40px;

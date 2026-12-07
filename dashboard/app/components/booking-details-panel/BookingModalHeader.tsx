@@ -5,11 +5,13 @@ import {
   IconBrandBooking,
   IconClock,
   IconCopy,
+  IconLink,
   IconHome,
   IconUsers,
   IconWorld,
   IconX,
 } from "@tabler/icons-react";
+import { getPublicAppUrl } from "~/lib/public-url";
 import { showErrorToast, showSuccessToast } from "~/lib/toast";
 import { isOwnerStay, type Booking } from "~/types/bookings";
 import classes from "./booking-modal.module.css";
@@ -205,14 +207,17 @@ export function BookingModalHeader({
     booking.channel,
     t("bookings.ownerStay") as string,
   );
-  // Owner stays have a generated code that means nothing to anyone, so it isn't shown.
-  const code = isOwnerStay(booking.channel) ? null : booking.channel_id;
+  // Owner stays have no guest check-in, so there's no link to share.
+  const checkinLink =
+    !isOwnerStay(booking.channel) && booking.checkin_code
+      ? `${getPublicAppUrl()}/checkin/${booking.checkin_code}`
+      : null;
 
-  const copyCode = async () => {
-    if (!code) return;
+  const copyCheckinLink = async () => {
+    if (!checkinLink) return;
     try {
-      await navigator.clipboard.writeText(code);
-      showSuccessToast(t("bookingModal.codeCopied") as string);
+      await navigator.clipboard.writeText(checkinLink);
+      showSuccessToast(t("bookingDetails.toast.linkCopied") as string);
     } catch {
       showErrorToast(t("bookingDetails.failedToCopy") as string);
     }
@@ -234,17 +239,17 @@ export function BookingModalHeader({
               {channel.icon}
               {channel.name}
             </span>
-            {code && (
+            {checkinLink && (
               <button
                 type="button"
                 className={classes.codePill}
-                onClick={copyCode}
-                title={t("bookingModal.copyCode") as string}
+                onClick={copyCheckinLink}
+                title={t("bookingModal.copyCheckinLink") as string}
               >
+                <IconLink size={13} stroke={2} />
                 <span className={classes.codeLabel}>
-                  {t("bookingDetails.confirmationCode") as string}
+                  {t("bookingModal.checkinLink") as string}
                 </span>
-                <span className={classes.codeValue}>{code}</span>
                 <IconCopy size={13} stroke={2} />
               </button>
             )}
