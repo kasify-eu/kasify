@@ -6,12 +6,12 @@ import dayjs from "dayjs";
 import type { Route } from "./+types/index";
 import { LoaderError } from "~/components/loader-error";
 import { useEffect, useRef, useState } from "react";
-import { EmptyState } from "~/components/empty-state/empty-state";
 import { GuestCardList } from "~/components/guests/guest-card-list";
 import { GuestsEmpty, GuestsNoResults } from "~/components/guests/guests-empty";
 import { GuestsTable } from "~/components/guests/guests-table";
 import guestListClasses from "~/components/guests/guests.module.css";
-import { ListHeader, ListPage, PillMenu, SearchPill, listClasses as classes } from "~/components/list-kit";
+import { IconUsers } from "@tabler/icons-react";
+import { ListEmpty, ListHeader, ListPage, PillMenu, SearchPill, listClasses as classes } from "~/components/list-kit";
 import { propertyColor } from "~/lib/agenda";
 import { usePropertyMemory } from "~/lib/preferences";
 import { GuestContextStrip, GuestDetailsDrawer } from "~/components/guest-details-drawer";
@@ -184,11 +184,11 @@ export default function DashboardGuests() {
         />
 
         {!hasProperties ? (
-          <EmptyState
+          <ListEmpty
+            icon={<IconUsers size={26} stroke={1.75} />}
             title={t("guests.emptyNoPropertiesTitle")}
-            subtitle={t("guests.emptyNoPropertiesSubtitle")}
-            image="/icons/briefcase-metal.svg"
-            button={{ name: t("common.addFirstProperty"), url: "/properties/new" }}
+            text={t("guests.emptyNoPropertiesSubtitle")}
+            action={{ label: t("calendar.addProperty"), to: "/properties/new" }}
           />
         ) : guests.length === 0 && !hasActiveFilters ? (
           <GuestsEmpty />

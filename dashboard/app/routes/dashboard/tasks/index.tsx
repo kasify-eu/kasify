@@ -20,7 +20,6 @@ import {
 } from "@tabler/icons-react";
 import type { Dayjs } from "dayjs";
 import type { Route } from "./+types/index";
-import { EmptyState } from "~/components/empty-state/empty-state";
 import { LoaderError } from "~/components/loader-error";
 import { TaskDetailsPanel } from "~/components/task-details-panel";
 import {
@@ -411,11 +410,11 @@ export default function TasksList() {
         />
 
         {!hasProperties ? (
-          <EmptyState
+          <ListEmpty
+            icon={<IconChecklist size={26} stroke={1.75} />}
             title={t("tasks.emptyNoPropertiesTitle")}
-            subtitle={t("tasks.emptyNoPropertiesSubtitle")}
-            image="/icons/clipboard.svg"
-            button={{ name: t("common.addFirstProperty"), url: "/properties/new" }}
+            text={t("tasks.emptyNoPropertiesSubtitle")}
+            action={{ label: t("calendar.addProperty"), to: "/properties/new" }}
           />
         ) : (
           <>

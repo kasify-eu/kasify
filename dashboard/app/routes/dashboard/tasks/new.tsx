@@ -162,7 +162,7 @@ export default function NewTask() {
 
     if (loaderError) {
         return (
-            <div>
+            <Container fluid={true}>
                 <Link to="/tasks" className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-600">
                     <IconArrowLeft size={16}/>
                     {t("tasksNew.backToTasks")}
@@ -170,7 +170,7 @@ export default function NewTask() {
                 <div className="mt-4">
                     <FormError message={t("tasksNew.loadError")}/>
                 </div>
-            </div>
+            </Container>
         );
     }
 

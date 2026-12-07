@@ -1,3 +1,4 @@
+import { Container } from "@mantine/core";
 import { IconBuildingCommunity, IconCalendarMonth, IconLayoutRows } from "@tabler/icons-react";
 import dayjs from "dayjs";
 import "dayjs/locale/es";
@@ -104,6 +105,7 @@ export default function CalendarPage() {
 
   if (allRows.length === 0) {
     return (
+      <Container fluid={true}>
       <ListPage>
         <ListHeader title={t("calendar.title")} />
         <ListEmpty
@@ -113,6 +115,7 @@ export default function CalendarPage() {
           action={{ label: t("calendar.addProperty"), to: "/properties/new" }}
         />
       </ListPage>
+      </Container>
     );
   }
 
@@ -173,6 +176,7 @@ export default function CalendarPage() {
   const pickedProperty = pick ? (allRows.find((r) => r.id === pick.booking.propertyId)?.name ?? "") : "";
 
   return (
+    <Container fluid={true}>
     <ListPage>
       <CalendarRoot>
         <ListHeader
@@ -280,5 +284,6 @@ export default function CalendarPage() {
         onUpdate={() => revalidator.revalidate()}
       />
     </ListPage>
+    </Container>
   );
 }

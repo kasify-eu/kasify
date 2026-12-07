@@ -25,8 +25,11 @@
 /* ── Header ─────────────────────────────────────────── */
 
 .header {
+  /* The title line sets the height: actions are centred on it (they overflow it a little)
+     and the optional summary goes below, so titles sit at the same height on every page. */
+  --title-line: calc(28px * 1.2);
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
   padding-bottom: 8px;
@@ -64,6 +67,7 @@
 }
 
 .headerActions {
+  height: var(--title-line);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -893,7 +897,7 @@
   }
 
   .header {
-    align-items: center;
+    --title-line: calc(24px * 1.2);
   }
 
   .title {

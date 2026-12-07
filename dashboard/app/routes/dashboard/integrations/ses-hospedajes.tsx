@@ -1,3 +1,4 @@
+import { Container } from "@mantine/core";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -78,6 +79,7 @@ export default function SesHospedajesIntegrationNew() {
   ] as const;
 
   return (
+    <Container fluid={true}>
     <ListPage>
       <Link to="/integrations" className={classes.back}>
         <IconArrowLeft size={16} stroke={2} />
@@ -254,5 +256,6 @@ export default function SesHospedajesIntegrationNew() {
         </aside>
       </div>
     </ListPage>
+    </Container>
   );
 }

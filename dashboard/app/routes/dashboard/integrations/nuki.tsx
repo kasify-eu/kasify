@@ -1,3 +1,4 @@
+import { Container } from "@mantine/core";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -53,6 +54,7 @@ export default function NukiIntegration() {
   };
 
   return (
+    <Container fluid={true}>
     <ListPage>
       <Link to="/integrations" className={classes.back}>
         <IconArrowLeft size={16} stroke={2} />
@@ -193,5 +195,6 @@ export default function NukiIntegration() {
         </aside>
       </div>
     </ListPage>
+    </Container>
   );
 }
