@@ -1,0 +1,474 @@
+/* Nuki connect page: a step-by-step guide next to the token form (list-kit look). */
+
+.back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #64748B;
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--kasify-accent, #4F46E5);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-bottom: 8px;
+}
+
+.logo {
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+}
+
+.logo img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+
+.headerText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--kasify-accent, #4F46E5);
+}
+
+.title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: #0F172A;
+}
+
+.summary {
+  margin: 0;
+  font-size: 14px;
+  color: #64748B;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 20px;
+  align-items: start;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 24px;
+}
+
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.cardMeta {
+  font-size: 13px;
+  color: #94A3B8;
+}
+
+/* ── Steps ──────────────────────────────────────────── */
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 20px 0 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 16px;
+  padding-bottom: 24px;
+}
+
+.step:last-child {
+  padding-bottom: 0;
+}
+
+/* The line joining the numbers. */
+.step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 36px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 2px;
+  background: #E0E7FF;
+}
+
+.stepNumber {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #EEF2FF;
+  color: var(--kasify-accent, #4F46E5);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.stepBody {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 5px;
+  min-width: 0;
+}
+
+.stepTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: #0F172A;
+}
+
+.stepText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #475569;
+  text-wrap: pretty;
+}
+
+.stepText strong {
+  color: #0F172A;
+}
+
+.external {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #C7D2FE;
+  background: #EEF2FF;
+  color: var(--kasify-accent, #4F46E5);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.external:hover {
+  background: #E0E7FF;
+}
+
+.shot {
+  margin: 4px 0 0;
+  width: 100%;
+  max-width: 400px;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #F8FAFC;
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.scopes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 520px;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.scope {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #475569;
+}
+
+.scope + .scope {
+  border-top: 1px solid #F1F5F9;
+}
+
+.scope code {
+  justify-self: start;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #F1F5F9;
+  color: #0F172A;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ── Form ───────────────────────────────────────────── */
+
+.side {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.formIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 14px;
+  background: #EEF2FF;
+  color: var(--kasify-accent, #4F46E5);
+}
+
+.formText {
+  margin: 6px 0 20px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #64748B;
+}
+
+.label {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.inputWrap {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  border: 1px solid #D9DEEA;
+  border-radius: 12px;
+  background: #FFFFFF;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+
+.inputWrap:focus-within {
+  border-color: var(--kasify-accent, #4F46E5);
+  box-shadow: 0 0 0 3px #EEF2FF;
+}
+
+.inputWrap[data-error] {
+  border-color: #DC2626;
+  box-shadow: 0 0 0 3px #FEE2E2;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0 0 14px;
+  border: none;
+  outline: none;
+  background: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  color: #0F172A;
+}
+
+.input::placeholder {
+  font-family: inherit;
+  color: #94A3B8;
+}
+
+.reveal {
+  width: 40px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border: none;
+  background: none;
+  color: #64748B;
+  cursor: pointer;
+}
+
+.reveal:hover {
+  color: #0F172A;
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #B91C1C;
+}
+
+.error svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.submit {
+  margin-top: 20px;
+  height: 44px;
+  border: none;
+  border-radius: 999px;
+  background: var(--kasify-accent, #4F46E5);
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms, opacity 150ms;
+}
+
+.submit:hover:not(:disabled) {
+  background: var(--kasify-accent-hover, #4338CA);
+}
+
+.submit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cancel {
+  margin-top: 10px;
+  align-self: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: #64748B;
+  text-decoration: none;
+}
+
+.cancel:hover {
+  color: #0F172A;
+}
+
+/* ── Notes ──────────────────────────────────────────── */
+
+.notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.note {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  color: #64748B;
+}
+
+.note svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.note div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.note strong {
+  color: #0F172A;
+  font-weight: 600;
+}
+
+.note[data-tone="warning"] {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  color: #B45309;
+}
+
+@media (max-width: 62em) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* On one column the form comes first: the guide is for reference. */
+  .side {
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 48em) {
+  .header {
+    align-items: flex-start;
+  }
+
+  .logo {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+  }
+
+  .title {
+    font-size: 22px;
+  }
+
+  .card {
+    padding: 20px;
+  }
+
+  .scope {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
