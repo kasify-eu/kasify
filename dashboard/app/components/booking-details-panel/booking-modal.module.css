@@ -602,7 +602,20 @@
   .header .timeField { height: 38px; padding: 0 10px; border-radius: 10px; gap: 6px; }
   .header .timeField input,
   .header .timeField span { font-size: 18px; width: 60px; }
-  .header .ticketMid { flex-direction: row; gap: 10px; }
+  /* Check-out mirrors check-in: time · date · label. */
+  .header .timeBox[data-align="end"] .timeDate { flex-direction: row-reverse; }
+  /* Nights and guests share one pill. */
+  .header .ticketMid {
+    flex-direction: row;
+    gap: 8px;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 999px;
+    padding: 6px 14px;
+  }
+  .header .nightsPill { background: transparent; padding: 0; }
+  .header .peopleLine { color: #fff; font-size: 12.5px; font-weight: 600; }
+  .header .peopleLine::before { content: "·"; margin-right: 3px; opacity: 0.7; }
 }
 
 /* ---------- one save bar for every section ---------- */
