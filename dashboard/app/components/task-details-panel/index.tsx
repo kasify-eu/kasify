@@ -101,7 +101,7 @@ export function TaskDetailsPanel({
     if (!taskId) return;
     await apiClient.patch(`/tasks/${taskId}`, { job_report: checkoutNotes });
     setTask((prev) => (prev ? { ...prev, job_report: checkoutNotes } : prev));
-    showSuccessToast(t("cleaningDetails.toast.checkoutReportSaved"), "✓");
+    showSuccessToast(t("cleaningDetails.toast.checkoutReportSaved"));
     onUpdate?.();
   }, [taskId, apiClient, checkoutNotes, t, onUpdate]);
 
@@ -129,7 +129,6 @@ export function TaskDetailsPanel({
           ? "cleaningDetails.toast.notesSaved"
           : "cleaningDetails.toast.cleanerSaved",
       ),
-      "✓",
     );
     onUpdate?.();
   }, [task, taskId, apiClient, assignedTo, ownerNotes, t, onUpdate]);
@@ -159,7 +158,7 @@ export function TaskDetailsPanel({
       setTask(response.data);
       setScheduleFrom(response.data.from);
       setScheduleTo(response.data.to);
-      showSuccessToast(t("cleaningDetails.toast.scheduleSaved"), "✓");
+      showSuccessToast(t("cleaningDetails.toast.scheduleSaved"));
       onUpdate?.();
     } catch (err) {
       const code = err instanceof ApiClientError ? err.code : null;
@@ -187,7 +186,7 @@ export function TaskDetailsPanel({
     setLoading(true);
     try {
       await apiClient.deleteTask(taskId);
-      showSuccessToast(t("cleaningDetails.toast.taskDeleted"), "✓");
+      showSuccessToast(t("cleaningDetails.toast.taskDeleted"));
       setDeleteConfirmOpened(false);
       onClose();
       onUpdate?.();

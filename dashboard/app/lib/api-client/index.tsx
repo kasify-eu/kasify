@@ -946,7 +946,7 @@ export class ApiClient {
     try {
       // Dynamic import to avoid errors if toast is not available
       import("~/lib/toast").then(({ showInfoToast }) => {
-        showInfoToast("Session expired. Refreshing authentication...", "🔄");
+        showInfoToast("Session expired. Refreshing authentication...");
       });
     } catch {
       // Toast not available, continue with redirect

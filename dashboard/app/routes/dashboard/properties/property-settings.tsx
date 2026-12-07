@@ -245,7 +245,7 @@ export default function PropertySettings() {
         file,
       );
       setCoverImageUrl(response.data.url);
-      showSuccessToast(t("propertySettings.coverImageSuccess"), "✓");
+      showSuccessToast(t("propertySettings.coverImageSuccess"));
     } catch {
       showErrorToast(t("propertySettings.coverImageError"));
     } finally {
@@ -262,7 +262,7 @@ export default function PropertySettings() {
       const apiClient = ApiClient.createFromBrowser(createApiConfig());
       await apiClient.deletePropertyCoverImage(property.id);
       setCoverImageUrl(null);
-      showSuccessToast(t("propertySettings.coverImageRemoved"), "✓");
+      showSuccessToast(t("propertySettings.coverImageRemoved"));
     } catch {
       showErrorToast(t("propertySettings.coverImageRemoveError"));
     } finally {
@@ -317,7 +317,7 @@ export default function PropertySettings() {
         payload.city = values.cityText;
       }
       await apiClient.updateProperty(property.id, payload);
-      showSuccessToast(t("propertySettings.saveSuccess"), "✓");
+      showSuccessToast(t("propertySettings.saveSuccess"));
       navigate(`/properties/${property.id}`);
     } catch (err) {
       // Translate the stable error code; never show the backend's English message.

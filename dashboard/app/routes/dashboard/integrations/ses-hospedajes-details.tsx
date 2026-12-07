@@ -83,7 +83,7 @@ export default function SesHospedajesDetails() {
             setProperties((prev) =>
                 prev.map((p) => (p.id === propertyId ? response.data : p)),
             );
-            showSuccessToast(t("sesEstablishmentCodeCard.toast.saved"), "🏨");
+            showSuccessToast(t("sesEstablishmentCodeCard.toast.saved"));
         } catch (err) {
             console.error("Error saving establishment code:", err);
             const errorCode = err instanceof ApiClientError ? err.code : null;

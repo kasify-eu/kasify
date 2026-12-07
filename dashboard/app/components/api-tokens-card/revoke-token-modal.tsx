@@ -30,7 +30,6 @@ export function RevokeTokenModal({
       await apiClient.revokeApiToken(token.id);
       showSuccessToast(
         t("account.apiTokens.revokeSuccess", { name: token.name }),
-        "🗝️",
       );
       onRevoked();
     } catch (err) {

@@ -44,7 +44,7 @@ export function AccessCodesSection({
                 aria-label={t("bookingDetails.copyToClipboard") as string}
                 onClick={async () => {
                   await navigator.clipboard.writeText(code.access_code);
-                  showSuccessToast(t("bookingDetails.toast.accessCodeCopied"), "📋");
+                  showSuccessToast(t("bookingDetails.toast.accessCodeCopied"));
                 }}
               >
                 <IconCopy />

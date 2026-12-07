@@ -87,7 +87,7 @@ export function NukiSmartlockCard({
     try {
       await onAssign(lock, selectedPropertyId);
       setSelectedPropertyId(null);
-      showSuccessToast(t("nukiSmartlockCard.toast.assigned"), "🔐");
+      showSuccessToast(t("nukiSmartlockCard.toast.assigned"));
     } finally {
       setIsAssigning(false);
     }
@@ -98,7 +98,7 @@ export function NukiSmartlockCard({
     try {
       await onUnassign(lock);
       closeUnassignModal();
-      showSuccessToast(t("nukiSmartlockCard.toast.unassigned"), "🔓");
+      showSuccessToast(t("nukiSmartlockCard.toast.unassigned"));
     } finally {
       setIsUnassigning(false);
     }

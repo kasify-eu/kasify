@@ -72,7 +72,7 @@ export function TelegramCard({ status, onChanged }: TelegramCardProps) {
         if (!cancelled && res.data.status === "linked") {
           clearInterval(interval);
           setLinkData(null);
-          showSuccessToast(t("telegram.connectedToast"), "✅");
+          showSuccessToast(t("telegram.connectedToast"));
           onChangedRef.current();
         }
       } catch {
