@@ -9,7 +9,6 @@ import local from "./booking-details-panel.module.css";
 const classes = { ...shared, ...local };
 
 interface AccessCodesSectionProps {
-  sectionNum: string;
   accessCodes: AccessCode[];
   onCreateAccessCode: () => void;
   onDeleteAccessCode: (codeId: string) => void;
@@ -18,7 +17,6 @@ interface AccessCodesSectionProps {
 }
 
 export function AccessCodesSection({
-  sectionNum,
   accessCodes,
   onCreateAccessCode,
   onDeleteAccessCode,
@@ -30,17 +28,6 @@ export function AccessCodesSection({
 
   return (
     <div className={classes.section}>
-      <div className={classes.sectionHead}>
-        <div className={classes.sectionLabel}>
-          <span className={classes.num}>{sectionNum}</span>
-          {t("bookingDetails.accessCodes") as string}
-        </div>
-        {hasCodes && (
-          <span className={classes.pill}>
-            {t("bookingDetails.codesActive", { count: accessCodes.length }) as string}
-          </span>
-        )}
-      </div>
 
       {hasCodes ? (
         accessCodes.map((code) => (

@@ -1,0 +1,272 @@
+import { useEffect, useState, type ReactElement } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  IconBrandAirbnb,
+  IconBrandBooking,
+  IconClock,
+  IconCopy,
+  IconHome,
+  IconUsers,
+  IconWorld,
+  IconX,
+} from "@tabler/icons-react";
+import { showErrorToast, showSuccessToast } from "~/lib/toast";
+import { isOwnerStay, type Booking } from "~/types/bookings";
+import classes from "./booking-modal.module.css";
+
+interface ChannelVisual {
+  icon: ReactElement;
+  name: string;
+}
+
+function getChannelVisual(
+  channel: string | null,
+  ownerStayLabel: string,
+): ChannelVisual {
+  const ch = (channel || "").toLowerCase();
+  if (ch.includes("airbnb")) {
+    return {
+      icon: (
+        <IconBrandAirbnb size={14} color="var(--brand-airbnb)" stroke={2} />
+      ),
+      name: "Airbnb",
+    };
+  }
+  if (ch.includes("booking")) {
+    return {
+      icon: (
+        <IconBrandBooking size={14} color="var(--brand-booking)" stroke={2} />
+      ),
+      name: "Booking.com",
+    };
+  }
+  if (ch === "owner") {
+    return { icon: <IconHome size={14} stroke={2} />, name: ownerStayLabel };
+  }
+  return {
+    icon: <IconWorld size={14} stroke={2} />,
+    name: channel || "Direct",
+  };
+}
+
+/** "YYYY-MM-DD" (or an ISO timestamp) read as a local calendar day. */
+function parseDay(value: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+function formatDay(
+  value: string,
+  lang: string,
+): { weekday: string; day: string } {
+  const d = parseDay(value);
+  if (!d) return { weekday: "", day: value };
+  const weekday = d.toLocaleDateString(lang, { weekday: "long" });
+  const day = d.toLocaleDateString(lang, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  return { weekday: weekday.charAt(0).toUpperCase() + weekday.slice(1), day };
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "—";
+}
+
+function normaliseTime(value: string | null): string {
+  if (!value) return "";
+  const [h = "", m = ""] = value.split(":");
+  if (!h || !m) return "";
+  return `${h.padStart(2, "0")}:${m.padStart(2, "0")}`;
+}
+
+interface TimeBoxProps {
+  label: string;
+  date: string;
+  time: string | null;
+  canEdit: boolean;
+  align?: "start" | "end";
+  onCommit: (value: string | null) => void;
+}
+
+function TimeBox({
+  label,
+  date,
+  time,
+  canEdit,
+  align = "start",
+  onCommit,
+}: TimeBoxProps) {
+  const { t, i18n } = useTranslation();
+  const saved = normaliseTime(time);
+  const [value, setValue] = useState(saved);
+  useEffect(() => setValue(saved), [saved]);
+  const { weekday, day } = formatDay(date, i18n.language);
+
+  const commit = () => {
+    if (value === saved) return;
+    // An empty field can't clear the time (the API ignores nulls), so restore it.
+    if (!value) {
+      setValue(saved);
+      return;
+    }
+    onCommit(value);
+  };
+
+  return (
+    <div className={classes.timeBox} data-align={align}>
+      <div className={classes.timeDate}>
+        <span className={classes.eyebrow}>{label}</span>
+        <span className={classes.timeDay}>{weekday}</span>
+        <span className={classes.timeDaySub}>{day}</span>
+      </div>
+      {canEdit ? (
+        <label className={classes.timeField}>
+          <IconClock size={18} stroke={2} />
+          <input
+            type="time"
+            value={value}
+            aria-label={`${label} · ${t("bookingDetails.editTime") as string}`}
+            onChange={(e) => setValue(e.currentTarget.value)}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                setValue(saved);
+              }
+            }}
+          />
+        </label>
+      ) : (
+        saved && (
+          <span className={classes.timeField} data-readonly>
+            <IconClock size={18} stroke={2} />
+            <span>{saved}</span>
+          </span>
+        )
+      )}
+    </div>
+  );
+}
+
+interface BookingModalHeaderProps {
+  booking: Booking;
+  guestFullName: string;
+  totalNights: number;
+  totalGuests: number;
+  canEditTimes: boolean;
+  onSaveTimes: (
+    checkinTime: string | null,
+    checkoutTime: string | null,
+  ) => void;
+  onClose: () => void;
+}
+
+export function BookingModalHeader({
+  booking,
+  guestFullName,
+  totalNights,
+  totalGuests,
+  canEditTimes,
+  onSaveTimes,
+  onClose,
+}: BookingModalHeaderProps) {
+  const { t } = useTranslation();
+  const channel = getChannelVisual(
+    booking.channel,
+    t("bookings.ownerStay") as string,
+  );
+  // Owner stays have a generated code that means nothing to anyone, so it isn't shown.
+  const code = isOwnerStay(booking.channel) ? null : booking.channel_id;
+
+  const copyCode = async () => {
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      showSuccessToast(t("bookingModal.codeCopied") as string);
+    } catch {
+      showErrorToast(t("bookingDetails.failedToCopy") as string);
+    }
+  };
+
+  return (
+    <header className={classes.header}>
+      <div className={classes.headTop}>
+        <div className={classes.avatar}>{initials(guestFullName)}</div>
+        <div className={classes.identity}>
+          <h2 className={classes.name} title={guestFullName}>
+            {guestFullName}
+          </h2>
+          <div className={classes.meta}>
+            {booking.property?.name && (
+              <span className={classes.property}>{booking.property.name}</span>
+            )}
+            <span className={classes.channelPill}>
+              {channel.icon}
+              {channel.name}
+            </span>
+            {code && (
+              <button
+                type="button"
+                className={classes.codePill}
+                onClick={copyCode}
+                title={t("bookingModal.copyCode") as string}
+              >
+                <span className={classes.codeLabel}>
+                  {t("bookingDetails.confirmationCode") as string}
+                </span>
+                <span className={classes.codeValue}>{code}</span>
+                <IconCopy size={13} stroke={2} />
+              </button>
+            )}
+          </div>
+        </div>
+        <button
+          type="button"
+          className={classes.closeBtn}
+          onClick={onClose}
+          aria-label={t("bookingDetails.close") as string}
+        >
+          <IconX size={18} stroke={2.2} />
+        </button>
+      </div>
+
+      <div className={classes.ticket}>
+        <TimeBox
+          label={t("bookingDetails.checkIn") as string}
+          date={booking.from}
+          time={booking.checkin_time}
+          canEdit={canEditTimes}
+          onCommit={(v) =>
+            onSaveTimes(v, normaliseTime(booking.checkout_time) || null)
+          }
+        />
+        <div className={classes.ticketMid}>
+          <span className={classes.nightsPill}>
+            {totalNights} {t("bookingDetails.nights") as string}
+          </span>
+          {totalGuests > 0 && (
+            <span className={classes.peopleLine}>
+              <IconUsers size={14} stroke={2} />
+              {t("bookingModal.guestsCount", { count: totalGuests }) as string}
+            </span>
+          )}
+        </div>
+        <TimeBox
+          label={t("bookingDetails.checkOut") as string}
+          date={booking.to}
+          time={booking.checkout_time}
+          canEdit={canEditTimes}
+          align="end"
+          onCommit={(v) =>
+            onSaveTimes(normaliseTime(booking.checkin_time) || null, v)
+          }
+        />
+      </div>
+    </header>
+  );
+}

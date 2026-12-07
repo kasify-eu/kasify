@@ -11,7 +11,6 @@ export interface StaySummaryData {
 }
 
 interface GuestStaySummarySectionProps {
-  sectionNum: string;
   initialData: StaySummaryData;
   /** Job report from the linked cleaning task; null when there is no task or no report yet. */
   checkoutReport: string | null;
@@ -29,7 +28,6 @@ function toOption(value: boolean | null): WouldHostAgainOption {
 }
 
 export function GuestStaySummarySection({
-  sectionNum,
   initialData,
   checkoutReport,
   onSave,
@@ -67,12 +65,6 @@ export function GuestStaySummarySection({
 
   return (
     <div className={classes.section}>
-      <div className={classes.sectionHead}>
-        <div className={classes.sectionLabel}>
-          <span className={classes.num}>{sectionNum}</span>
-          {t("bookingDetails.staySummary") as string}
-        </div>
-      </div>
 
       <Grid gutter={{ base: 14, sm: 20 }}>
         <Grid.Col span={6}>

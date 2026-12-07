@@ -3,3 +3,4 @@ export type {
   GuestDetailsDrawerMode,
   GuestDetailsDrawerProps,
 } from "./guest-details-drawer";
+export { GuestContextStrip } from "./GuestContextStrip";

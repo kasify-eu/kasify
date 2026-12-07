@@ -19,7 +19,6 @@ import local from "./booking-details-panel.module.css";
 const classes = { ...shared, ...local };
 
 interface CleaningTaskSectionProps {
-  sectionNum: string;
   task: Task;
   team: PropertyMember[];
   defaultCleanerId: string | null;
@@ -28,7 +27,6 @@ interface CleaningTaskSectionProps {
 }
 
 export function CleaningTaskSection({
-  sectionNum,
   task,
   team,
   defaultCleanerId,
@@ -126,15 +124,6 @@ export function CleaningTaskSection({
 
   return (
     <div className={classes.section}>
-      <div className={classes.sectionHead}>
-        <div className={classes.sectionLabel}>
-          <span className={classes.num}>{sectionNum}</span>
-          {t("bookingDetails.cleaningTask") as string}
-        </div>
-        <span className={classes.pill}>
-          {t("bookingDetails.scheduled") as string}
-        </span>
-      </div>
 
       <ScheduleEditor
         from={from}

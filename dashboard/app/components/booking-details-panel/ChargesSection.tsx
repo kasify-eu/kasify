@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { IconAlertTriangle, IconLock, IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconAlertTriangle, IconPlus, IconTrash } from "@tabler/icons-react";
 import { ApiClient, ApiClientError, createApiConfig } from "~/lib/api-client";
 import { showErrorToast, showSuccessToast } from "~/lib/toast";
 import { centsToInput, formatCents, formatRate, parseAmountToCents } from "~/lib/money";
@@ -117,13 +117,12 @@ function requestFrom(draft: Draft): BookingChargesRequest | null {
 }
 
 interface ChargesSectionProps {
-  sectionNum: string;
   bookingId: string;
   charges: BookingCharges | null | undefined;
   onChargesChanged: (charges: BookingCharges | null) => void;
 }
 
-export function ChargesSection({ sectionNum, bookingId, charges, onChargesChanged }: ChargesSectionProps) {
+export function ChargesSection({ bookingId, charges, onChargesChanged }: ChargesSectionProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language || "es";
   const apiClient = useMemo(() => ApiClient.createFromBrowser(createApiConfig()), []);
@@ -233,18 +232,6 @@ export function ChargesSection({ sectionNum, bookingId, charges, onChargesChange
 
   return (
     <div className={classes.section}>
-      <div className={classes.sectionHead}>
-        <div className={classes.sectionLabel}>
-          <span className={classes.num}>{sectionNum}</span>
-          {t("bookingCharges.title") as string}
-        </div>
-        {charges?.locked && (
-          <span className={classes.pill}>
-            <IconLock />
-            {t("bookingCharges.locked") as string}
-          </span>
-        )}
-      </div>
 
       {!editing && !charges && (
         <div className={classes.chargesEmpty}>

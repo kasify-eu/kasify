@@ -14,7 +14,7 @@ import guestListClasses from "~/components/guests/guests.module.css";
 import { ListHeader, ListPage, PillMenu, SearchPill, listClasses as classes } from "~/components/list-kit";
 import { propertyColor } from "~/lib/agenda";
 import { usePropertyMemory } from "~/lib/preferences";
-import { GuestDetailsDrawer } from "~/components/guest-details-drawer";
+import { GuestContextStrip, GuestDetailsDrawer } from "~/components/guest-details-drawer";
 import { BookingDetailsPanel } from "~/components/booking-details-panel";
 import type { Guest } from "~/types/bookings";
 
@@ -59,13 +59,28 @@ export async function loader({ request }: Route.LoaderArgs) {
   }
 }
 
+/** "6 → 9 Dec" for two "YYYY-MM-DD" days. */
+function formatStayRange(from: string, to: string, lang: string): string {
+  const day = (value: string) => {
+    const [y, m, d] = value.split("-").map(Number);
+    return new Date(y, (m ?? 1) - 1, d ?? 1);
+  };
+  const a = day(from);
+  const b = day(to);
+  const sameMonth = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+  const start = sameMonth
+    ? String(a.getDate())
+    : a.toLocaleDateString(lang, { day: "numeric", month: "short" });
+  return `${start} → ${b.toLocaleDateString(lang, { day: "numeric", month: "short" })}`;
+}
+
 export function meta({}: Route.MetaArgs) {
   return [{ title: "Kasify | Guests" }];
 }
 
 export default function DashboardGuests() {
   const { guests, total, page, hasProperties, properties, error, today } = useLoaderData<typeof loader>();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [selectedGuest, setSelectedGuest] = useState<Guest | null>(null);
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
   const [bookingPanelOpened, setBookingPanelOpened] = useState(false);
@@ -234,6 +249,23 @@ export default function DashboardGuests() {
         guest={selectedGuest}
         opened={selectedGuest !== null}
         onClose={() => setSelectedGuest(null)}
+        context={
+          selectedGuest && (
+            <GuestContextStrip
+              actionLabel={t("guestDetailsDrawer.viewBooking") as string}
+              onAction={() => {
+                const bookingId = selectedGuest.booking_id;
+                setSelectedGuest(null);
+                handleBookingClick(bookingId);
+              }}
+            >
+              <span>{propertyName(selectedGuest.property_id)}</span>
+              {selectedGuest.check_in && selectedGuest.check_out && (
+                <> · {formatStayRange(selectedGuest.check_in, selectedGuest.check_out, i18n.language)}</>
+              )}
+            </GuestContextStrip>
+          )
+        }
       />
 
       <BookingDetailsPanel

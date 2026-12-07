@@ -1,0 +1,235 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useTranslation } from "react-i18next";
+import { LoadingOverlay, Modal } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
+import { IconChevronDown } from "@tabler/icons-react";
+import shared from "~/components/details-drawer/details-drawer.module.css";
+import classes from "./booking-modal.module.css";
+
+export type BookingCardTone =
+  | "res"
+  | "hue"
+  | "cob"
+  | "ses"
+  | "acc"
+  | "lim"
+  | "resu";
+
+export interface BookingCardSpec {
+  id: string;
+  title: string;
+  icon: ReactNode;
+  tone: BookingCardTone;
+  /** One line shown under the title while the card is closed. */
+  summary?: ReactNode;
+  /** Short neutral pill for something still to do ("1 guest missing"). */
+  pending?: string | null;
+  content: ReactNode;
+}
+
+interface BookingModalProps {
+  opened: boolean;
+  onClose: () => void;
+  loading?: boolean;
+  /** Header + stay ticket, pinned above the scrolling area. */
+  header?: ReactNode;
+  /** Alerts shown above the cards (errors, cancelled notice). */
+  notices?: ReactNode;
+  cards: BookingCardSpec[];
+  footer?: ReactNode;
+  /** True while a modal is stacked on top (guest detail): the booking steps back. */
+  behind?: boolean;
+  /** Changes whenever another booking is shown, to reset the open cards. */
+  resetKey?: string | null;
+}
+
+/**
+ * Large centered modal for a booking: pinned header, an index of anchor links on the
+ * left (scrolls to a section, never hides the others) and collapsible section cards.
+ * Full screen on phones, where the index is dropped.
+ */
+export function BookingModal({
+  opened,
+  onClose,
+  loading = false,
+  header,
+  notices,
+  cards,
+  footer,
+  behind = false,
+  resetKey,
+}: BookingModalProps) {
+  const { t } = useTranslation();
+  const isMobile = useMediaQuery("(max-width: 48em)") ?? false;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [openIds, setOpenIds] = useState<Set<string>>(new Set());
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  // Open the first card that still needs something (else the first one) for each booking.
+  // Cards can arrive in two steps (the property side-load adds some), so the choice is made
+  // again until the user opens or closes a card themselves.
+  const touched = useRef(false);
+  const cardKey = cards.map((c) => `${c.id}:${c.pending ? 1 : 0}`).join(",");
+  useEffect(() => {
+    touched.current = false;
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [resetKey, opened]);
+  useEffect(() => {
+    if (!opened || cards.length === 0 || touched.current) return;
+    const firstPending = cards.find((c) => c.pending);
+    setOpenIds(new Set([(firstPending ?? cards[0]).id]));
+    setActiveId(cards[0].id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opened, resetKey, cardKey]);
+
+  const toggle = (id: string) => {
+    touched.current = true;
+    setOpenIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  // While a jump scrolls smoothly, the index keeps the clicked link active.
+  const jumpLock = useRef(0);
+  const jumpTo = (id: string) => {
+    touched.current = true;
+    jumpLock.current = Date.now() + 800;
+    setOpenIds((prev) => new Set(prev).add(id));
+    setActiveId(id);
+    // Wait a frame so the card is open before measuring where to scroll.
+    requestAnimationFrame(() => {
+      const container = scrollRef.current;
+      const el = container?.querySelector<HTMLElement>(`[data-card="${id}"]`);
+      if (!container || !el) return;
+      container.scrollTo({ top: el.offsetTop - 16, behavior: "smooth" });
+    });
+  };
+
+  const handleScroll = useCallback(() => {
+    const container = scrollRef.current;
+    if (!container || Date.now() < jumpLock.current) return;
+    const els = Array.from(
+      container.querySelectorAll<HTMLElement>("[data-card]"),
+    );
+    let current = els[0]?.dataset.card ?? null;
+    for (const el of els) {
+      if (el.offsetTop - container.scrollTop <= 48)
+        current = el.dataset.card ?? current;
+    }
+    setActiveId(current);
+  }, []);
+
+  return (
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      withCloseButton={false}
+      centered
+      size={1140}
+      radius={isMobile ? 0 : 26}
+      fullScreen={isMobile}
+      padding={0}
+      transitionProps={{ transition: "pop", duration: 140 }}
+      overlayProps={{ backgroundOpacity: 0.32, blur: 2 }}
+      classNames={{ content: classes.content, body: classes.body }}
+    >
+      <div
+        className={`${shared.panel} ${shared.bm} ${classes.shell}`}
+        data-behind={behind || undefined}
+      >
+        <LoadingOverlay visible={loading} zIndex={10} />
+        {header}
+        <div className={classes.main}>
+          {!isMobile && cards.length > 1 && (
+            <nav
+              className={classes.nav}
+              aria-label={t("bookingModal.jumpTo") as string}
+            >
+              <div className={classes.navLabel}>
+                {t("bookingModal.jumpTo") as string}
+              </div>
+              {cards.map((card) => (
+                <button
+                  key={card.id}
+                  type="button"
+                  className={classes.navLink}
+                  data-active={activeId === card.id || undefined}
+                  onClick={() => jumpTo(card.id)}
+                >
+                  <span className={classes.navIcon}>{card.icon}</span>
+                  <span className={classes.navText}>{card.title}</span>
+                  {card.pending && (
+                    <span className={classes.navDot} aria-hidden />
+                  )}
+                </button>
+              ))}
+            </nav>
+          )}
+          <div
+            className={classes.scroll}
+            ref={scrollRef}
+            onScroll={handleScroll}
+          >
+            {notices}
+            {cards.map((card) => {
+              const open = openIds.has(card.id);
+              return (
+                <section
+                  key={card.id}
+                  data-card={card.id}
+                  className={classes.card}
+                  data-open={open || undefined}
+                >
+                  <button
+                    type="button"
+                    className={classes.cardHead}
+                    onClick={() => toggle(card.id)}
+                    aria-expanded={open}
+                  >
+                    <span className={classes.tile} data-tone={card.tone}>
+                      {card.icon}
+                    </span>
+                    <span className={classes.cardTitles}>
+                      <span className={classes.cardTitle}>{card.title}</span>
+                      {!open && card.summary && (
+                        <span className={classes.cardSummary}>
+                          {card.summary}
+                        </span>
+                      )}
+                      {card.pending && (
+                        <span className={classes.pendingInline}>
+                          {card.pending}
+                        </span>
+                      )}
+                    </span>
+                    {card.pending && (
+                      <span className={classes.pendingPill}>
+                        {card.pending}
+                      </span>
+                    )}
+                    <span className={classes.chev} aria-hidden>
+                      <IconChevronDown size={16} stroke={2.2} />
+                    </span>
+                  </button>
+                  {open && (
+                    <div className={classes.cardBody}>{card.content}</div>
+                  )}
+                </section>
+              );
+            })}
+            {footer}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}

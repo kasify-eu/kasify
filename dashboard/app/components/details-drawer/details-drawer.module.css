@@ -485,3 +485,35 @@
     font-size: 19px;
   }
 }
+
+/* ----- booking modal (bm): the same sections, restyled as filled fields inside cards ----- */
+.bm .section {
+  padding: 0;
+  border-bottom: 0;
+}
+.bm .fieldLabel {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 600;
+}
+.bm .fieldInput {
+  background: #f7f8fc;
+  border: 1px solid #e7e9f2;
+  border-radius: 10px;
+  padding: 9px 12px;
+  min-height: 40px;
+}
+.bm .fieldInput:hover {
+  background: #f7f8fc;
+  border-color: #c7d2fe;
+}
+.bm .fieldInput:focus {
+  background: #fff;
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.14);
+}
+.bm .fieldInput:disabled {
+  background: transparent;
+  border-color: transparent;
+  padding-left: 0;
+}

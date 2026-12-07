@@ -21,7 +21,6 @@ interface GuestFormData {
 }
 
 interface GuestDetailsFormProps {
-  sectionNum: string;
   initialData: GuestFormData;
   onSave: (data: GuestFormData) => Promise<void>;
   loading?: boolean;
@@ -34,7 +33,6 @@ interface GuestDetailsFormProps {
 }
 
 export function GuestDetailsForm({
-  sectionNum,
   initialData,
   onSave,
   loading = false,
@@ -83,18 +81,6 @@ export function GuestDetailsForm({
 
   return (
     <div className={classes.section}>
-      <div className={classes.sectionHead}>
-        <div className={classes.sectionLabel}>
-          <span className={classes.num}>{sectionNum}</span>
-          {t("bookingDetails.guestDetails") as string}
-        </div>
-        {!canEdit && (
-          <span className={classes.pill}>
-            <span className="dotp" />
-            {t("bookingDetails.readOnly") as string}
-          </span>
-        )}
-      </div>
 
       <Grid gutter={{ base: 14, sm: 20 }}>
         {showFirstName && (
