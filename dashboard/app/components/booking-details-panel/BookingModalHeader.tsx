@@ -236,10 +236,13 @@ export function BookingModalHeader({
             {booking.property?.name && (
               <span className={classes.property}>{booking.property.name}</span>
             )}
-            <span className={classes.channelPill}>
-              {channel.icon}
-              {channel.name}
-            </span>
+            {/* Staff don't get the channel from the API: show nothing rather than a guess. */}
+            {booking.channel != null && (
+              <span className={classes.channelPill}>
+                {channel.icon}
+                {channel.name}
+              </span>
+            )}
             {checkinLink && booking.checkin_completed_at && (
               <span className={classes.checkinDonePill}>
                 <IconCircleCheck size={14} stroke={2} />

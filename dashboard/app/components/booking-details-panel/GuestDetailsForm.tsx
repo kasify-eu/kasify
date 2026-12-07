@@ -31,6 +31,9 @@ interface GuestDetailsFormProps {
   contactRequired?: boolean;
   /** Owner stays have no cost: their payment type is always "none" and can't be changed. */
   paymentTypeLocked?: boolean;
+  /** False when the API left the field out for this role (staff, contractors). */
+  showContact?: boolean;
+  showPaymentType?: boolean;
 }
 
 export function GuestDetailsForm({
@@ -42,6 +45,8 @@ export function GuestDetailsForm({
   showLastName = true,
   contactRequired = false,
   paymentTypeLocked = false,
+  showContact = true,
+  showPaymentType = true,
 }: GuestDetailsFormProps) {
   const { t } = useTranslation();
   const [formData, setFormData] = useState(initialData);
@@ -130,6 +135,7 @@ export function GuestDetailsForm({
         )}
       </Grid>
 
+      {showContact && (
       <Grid gutter={{ base: 14, sm: 20 }} mt={14}>
         <Grid.Col span={6}>
           <div className={classes.field}>
@@ -165,6 +171,7 @@ export function GuestDetailsForm({
           </div>
         </Grid.Col>
       </Grid>
+      )}
 
       <Grid gutter={10} mt={14}>
         <Grid.Col span={4}>
@@ -193,6 +200,7 @@ export function GuestDetailsForm({
         </Grid.Col>
       </Grid>
 
+      {showPaymentType && (
       <Grid gutter={{ base: 14, sm: 20 }} mt={14}>
         <Grid.Col span={6}>
           <div className={classes.field}>
@@ -215,6 +223,7 @@ export function GuestDetailsForm({
           </div>
         </Grid.Col>
       </Grid>
+      )}
 
       <EditableTextarea
           label={t("bookingDetails.specialRequests") as string}

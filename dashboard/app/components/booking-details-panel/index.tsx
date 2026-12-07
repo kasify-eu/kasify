@@ -517,6 +517,8 @@ export function BookingDetailsPanel({
             showLastName={canEditGuest || booking.guest_last_name != null}
             contactRequired={(booking.channel ?? "").toLowerCase() === "direct"}
             paymentTypeLocked={ownerStay}
+            showContact={canEditGuest || booking.guest_email != null || booking.guest_phone != null}
+            showPaymentType={canEditGuest || booking.payment_type != null}
           />
         </>
       ),
