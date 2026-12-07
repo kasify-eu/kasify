@@ -10,7 +10,6 @@ import type { Route } from "./+types/index";
 import { BookingDetailsPanel } from "~/components/booking-details-panel";
 import { LoaderError } from "~/components/loader-error";
 import { useEffect, useRef, useState } from "react";
-import { EmptyState } from "~/components/empty-state/empty-state";
 import {
   DateTile,
   ListEmpty,
@@ -493,11 +492,11 @@ export default function DashboardBookings() {
         />
 
         {!hasProperties ? (
-          <EmptyState
+          <ListEmpty
+            icon={<IconCalendarEvent size={26} stroke={1.75} />}
             title={t("bookings.emptyNoPropertiesTitle")}
-            subtitle={t("bookings.emptyNoPropertiesSubtitle")}
-            image="/icons/briefcase-metal.svg"
-            button={{ name: t("common.addFirstProperty"), url: "/properties/new" }}
+            text={t("bookings.emptyNoPropertiesSubtitle")}
+            action={{ label: t("calendar.addProperty"), to: "/properties/new" }}
           />
         ) : (
           <>
