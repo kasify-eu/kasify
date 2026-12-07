@@ -16,11 +16,11 @@ CREATE TABLE tax_rates (
     valid_to        DATE          NULL CHECK (valid_to IS NULL OR valid_to >= valid_from),
     legal_reference TEXT          NULL,
     created_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
-    -- Never two rates in force at once for the same place, regime and category.
-    EXCLUDE USING gist (
+    -- Never two rates in force at once for the same place and category, whatever the regime: a
+    -- place has a single indirect tax (IVA, IGIC or IPSI) and the rate lookup can't choose.
+    CONSTRAINT tax_rates_no_overlap EXCLUDE USING gist (
         country_id WITH =,
         (coalesce(region_code, '')) WITH =,
-        regime WITH =,
         category WITH =,
         daterange(valid_from, valid_to, '[]') WITH &&
     )

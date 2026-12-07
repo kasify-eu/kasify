@@ -1910,6 +1910,7 @@
   "bookingCharges.error.booking_charges.not_found": "This booking has no charges",
   "bookingCharges.error.booking_charges.owner_stay": "Owner stays have no charges",
   "bookingCharges.error.booking_charges.no_tax_rate": "There is no VAT rate for this line where the property is. The Canary Islands, Ceuta and Melilla aren't supported yet",
+  "bookingCharges.error.booking_charges.not_taxed_on_date": "A line is set to \"With VAT\", but VAT doesn't apply yet on the tax point date (accommodation is taxed from 1 December 2026). Set it back to automatic or exempt",
   "bookingCharges.error.booking_charges.locked": "These charges are already invoiced and can't be changed",
   "bookingCharges.error.booking_charges.invalid": "Check the amounts and lines: some value is out of range",
   "reports.error.reports.invalid_range": "Choose a valid period of at most one year",

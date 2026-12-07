@@ -102,6 +102,11 @@ class BookingChargesService(
      * categories and owner-chosen treatments, rates looked up again for the new tax point date
      * (the new check-in unless the owner fixed it). Locked charges are left alone. Best-effort: a
      * failure is logged and never undoes the date change.
+     *
+     * What the owner chose for the old dates and no longer fits the new ones goes back to automatic,
+     * so the charges never keep the old dates' VAT: a fixed tax point date now more than
+     * [MAX_TAX_POINT_DAYS_FROM_CHECKIN] days from the check-in, and a line forced taxable whose
+     * category isn't taxed yet on the new tax point date.
      */
     suspend fun recalculateAfterDateChange(bookingId: Uuid) {
         try {
@@ -109,7 +114,15 @@ class BookingChargesService(
             if (existing.isLocked) return
             val booking = bookingsRepository.getBooking(bookingId) ?: return
             val property = propertiesRepository.getProperty(booking.propertyId) ?: return
-            val taxPointDate = if (existing.taxPointDateOverridden) existing.taxPointDate else booking.from
+            val keepTaxPointDate =
+                existing.taxPointDateOverridden && isTaxPointDateInRange(existing.taxPointDate, booking.from)
+            if (existing.taxPointDateOverridden && !keepTaxPointDate) {
+                logger.warn {
+                    "Booking $bookingId: tax point date ${existing.taxPointDate} is too far from the new check-in " +
+                        "${booking.from}; it follows the check-in again"
+                }
+            }
+            val taxPointDate = if (keepTaxPointDate) existing.taxPointDate else booking.from
             val lines =
                 computeLines(
                     specs =
@@ -126,8 +139,11 @@ class BookingChargesService(
                     booking = booking,
                     property = property,
                     taxPointDate = taxPointDate,
+                    dropUnappliableTaxable = true,
                 )
-            chargesRepository.replace(withTotals(existing.copy(taxPointDate = taxPointDate), lines))
+            chargesRepository.replace(
+                withTotals(existing.copy(taxPointDate = taxPointDate, taxPointDateOverridden = keepTaxPointDate), lines),
+            )
         } catch (e: Exception) {
             logger.error(e) { "Failed to recalculate the charges of booking $bookingId after a date change" }
         }
@@ -263,11 +279,17 @@ class BookingChargesService(
         val manualExemptionReason: TaxExemptionReason?,
     )
 
+    /**
+     * Decides the VAT of each line. With [dropUnappliableTaxable] (recalculations), a line forced
+     * taxable whose category isn't taxed yet on [taxPointDate] goes back to automatic instead of
+     * failing.
+     */
     private suspend fun computeLines(
         specs: List<LineSpec>,
         booking: Booking,
         property: Property,
         taxPointDate: LocalDate,
+        dropUnappliableTaxable: Boolean = false,
     ): List<BookingChargeLine> {
         val stay =
             StayFacts(
@@ -278,12 +300,22 @@ class BookingChargesService(
         for (category in specs.map { it.category }.distinct()) {
             lookups[category] = taxRatesRepository.findRate(property.countryId, property.taxRegionCode, category, taxPointDate)
         }
-        return specs.mapIndexed { index, spec ->
-            val decision =
+        return specs.mapIndexed { index, original ->
+            var spec = original
+            var decision =
                 TaxTreatmentResolver.resolve(
                     LineTaxInput(spec.type, spec.category, spec.manualTreatment, spec.manualExemptionReason),
                     stay,
                 ) { lookups.getValue(it) }
+            if (decision == LineTaxDecision.NotTaxedOnDate && dropUnappliableTaxable) {
+                logger.warn {
+                    "Booking ${booking.id}: line ${index + 1} was forced taxable, but ${spec.category.dbValue} isn't taxed " +
+                        "on $taxPointDate; it goes back to automatic"
+                }
+                spec = spec.copy(manualTreatment = null, manualExemptionReason = null)
+                decision =
+                    TaxTreatmentResolver.resolve(LineTaxInput(spec.type, spec.category), stay) { lookups.getValue(it) }
+            }
             when (decision) {
                 is LineTaxDecision.Taxable -> {
                     val split = TaxCalculator.split(spec.amountCents, decision.rate.rate)
@@ -327,6 +359,11 @@ class BookingChargesService(
                             Errors.ERROR_BOOKING_CHARGES_NO_TAX_RATE
                         },
                         code = Errors.CODE_BOOKING_CHARGES_NO_TAX_RATE,
+                    )
+                LineTaxDecision.NotTaxedOnDate ->
+                    throw ConflictException(
+                        Errors.ERROR_BOOKING_CHARGES_NOT_TAXED_ON_DATE,
+                        code = Errors.CODE_BOOKING_CHARGES_NOT_TAXED_ON_DATE,
                     )
             }
         }
@@ -405,11 +442,14 @@ class BookingChargesService(
             if (it !in 0..MAX_AMOUNT_CENTS) invalid("platform_commission_cents must be between 0 and $MAX_AMOUNT_CENTS")
         }
         request.taxPointDate?.let {
-            if (abs(ChronoUnit.DAYS.between(booking.from, it)) > MAX_TAX_POINT_DAYS_FROM_CHECKIN) {
-                invalid("tax_point_date must be within a year of the check-in date")
-            }
+            if (!isTaxPointDateInRange(it, booking.from)) invalid("tax_point_date must be within a year of the check-in date")
         }
     }
+
+    private fun isTaxPointDateInRange(
+        taxPointDate: LocalDate,
+        checkIn: LocalDate,
+    ): Boolean = abs(ChronoUnit.DAYS.between(checkIn, taxPointDate)) <= MAX_TAX_POINT_DAYS_FROM_CHECKIN
 
     companion object {
         const val MAX_LINES = 50

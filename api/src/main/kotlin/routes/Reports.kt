@@ -20,10 +20,7 @@ import io.ktor.utils.io.ExperimentalKtorApi
 import org.koin.ktor.ext.inject
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
-import java.time.temporal.ChronoUnit
 import kotlin.uuid.Uuid
-
-private const val MAX_REPORT_DAYS = 366L
 
 /** Revenue and VAT reports (CHG-008). Only the properties the caller owns. */
 @OptIn(ExperimentalKtorApi::class)
@@ -38,7 +35,7 @@ fun Application.configureReportsRouting() {
                 val user = call.getKasifyUser()
                 val from = call.request.queryParameters["from"]?.let(::parseDateOrNull)
                 val to = call.request.queryParameters["to"]?.let(::parseDateOrNull)
-                if (from == null || to == null || from.isAfter(to) || ChronoUnit.DAYS.between(from, to) >= MAX_REPORT_DAYS) {
+                if (from == null || to == null || from.isAfter(to) || to.isAfter(from.plusYears(1).minusDays(1))) {
                     throw BadParamRequestException(Errors.ERROR_REPORTS_INVALID_RANGE, code = Errors.CODE_REPORTS_INVALID_RANGE)
                 }
                 val propertyId =
@@ -61,7 +58,7 @@ fun Application.configureReportsRouting() {
                     "the caller owns. Cancelled bookings are reported apart."
                 parameters {
                     query("from") { description = "First day (ISO date), required" }
-                    query("to") { description = "Last day (ISO date), required. At most 366 days after `from`" }
+                    query("to") { description = "Last day (ISO date), required. At most one year after `from` (e.g. 2026-01-01 to 2026-12-31)" }
                     query("property_id") { description = "Only this property (must be owned by the caller)" }
                 }
                 responses {

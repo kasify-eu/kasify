@@ -1912,6 +1912,7 @@
   "bookingCharges.error.booking_charges.not_found": "Esta reserva no tiene importes",
   "bookingCharges.error.booking_charges.owner_stay": "Las estancias del propietario no tienen importes",
   "bookingCharges.error.booking_charges.no_tax_rate": "No hay tipo de IVA para esta línea donde está la propiedad. Canarias, Ceuta y Melilla aún no están soportadas",
+  "bookingCharges.error.booking_charges.not_taxed_on_date": "Una línea está marcada \"Con IVA\", pero en la fecha de devengo todavía no se aplica (el alojamiento tributa desde el 1 de diciembre de 2026). Vuelve a ponerla en automático o exenta",
   "bookingCharges.error.booking_charges.locked": "Estos importes ya están facturados y no se pueden cambiar",
   "bookingCharges.error.booking_charges.invalid": "Revisa los importes y las líneas: algún valor está fuera de rango",
   "reports.error.reports.invalid_range": "Elige un periodo válido de como máximo un año",

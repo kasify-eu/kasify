@@ -33,6 +33,11 @@ import kotlin.uuid.Uuid
  * `bookings.updated_at`, the SES retry watermark (CHG-001).
  */
 open class BookingChargesRepository {
+    private companion object {
+        // Keeps `IN (...)` lists well under Postgres' bind-parameter limit.
+        const val IN_LIST_CHUNK = 1000
+    }
+
     /** Header and lines of a booking, or null when it has no charges. */
     open suspend fun get(bookingId: Uuid): BookingCharges? = dbQuery { load(bookingId) }
 
@@ -95,8 +100,10 @@ open class BookingChargesRepository {
     open suspend fun delete(bookingId: Uuid): Boolean = dbQuery { BookingChargesTable.deleteWhere { BookingChargesTable.bookingId eq bookingId } > 0 }
 
     /**
-     * Charges with a tax point date in [from, to] of the non-deleted properties of [accountId]
-     * (optionally one property), with their lines and booking status: input of the revenue report.
+     * Charges with a tax point date in [from, to] of the properties of [accountId] (optionally one
+     * property), with their lines and booking status: input of the revenue report. Deleted
+     * properties are included: what was charged in a period is declared even if the property is
+     * gone by the time of the report.
      */
     open suspend fun listForRevenue(
         accountId: Uuid,
@@ -111,7 +118,7 @@ open class BookingChargesRepository {
                     .innerJoin(PropertiesTable, { BookingsTable.propertyId }, { PropertiesTable.id })
                     .selectAll()
                     .where {
-                        ownedProperties(accountId, propertyId) and
+                        ownedProperties(accountId, propertyId, includeDeleted = true) and
                             (BookingChargesTable.taxPointDate.between(from, to))
                     }.map { row -> row[BookingsTable.status] to BookingCharges.from(row) }
             val linesByBooking = linesOf(headers.map { it.second.bookingId })
@@ -132,44 +139,47 @@ open class BookingChargesRepository {
         to: LocalDate,
     ): List<RevenueBookingCandidate> =
         dbQuery {
-            val charged =
-                BookingChargesTable
-                    .innerJoin(BookingsTable, { BookingChargesTable.bookingId }, { BookingsTable.id })
+            val rows =
+                BookingsTable
+                    .innerJoin(CalendarEventsTable, { BookingsTable.calendarEventId }, { CalendarEventsTable.id })
                     .innerJoin(PropertiesTable, { BookingsTable.propertyId }, { PropertiesTable.id })
-                    .select(BookingChargesTable.bookingId)
-                    .where { ownedProperties(accountId, propertyId) }
-                    .map { it[BookingChargesTable.bookingId] }
-                    .toSet()
-            BookingsTable
-                .innerJoin(CalendarEventsTable, { BookingsTable.calendarEventId }, { CalendarEventsTable.id })
-                .innerJoin(PropertiesTable, { BookingsTable.propertyId }, { PropertiesTable.id })
-                .selectAll()
-                .where {
-                    ownedProperties(accountId, propertyId) and
-                        CalendarEventsTable.from.between(
-                            from.minusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC),
-                            to.plusDays(2).atStartOfDay().atOffset(ZoneOffset.UTC),
-                        )
-                }.map { row ->
-                    RevenueBookingCandidate(
-                        bookingId = row[BookingsTable.id],
-                        channel = row[BookingsTable.channel],
-                        status = row[BookingsTable.status],
-                        checkIn =
-                            row[CalendarEventsTable.from]
-                                .atZoneSameInstant(ZoneId.of(row[PropertiesTable.tzone]))
-                                .toLocalDate(),
-                        hasCharges = row[BookingsTable.id] in charged,
-                    )
+                    .selectAll()
+                    .where {
+                        ownedProperties(accountId, propertyId) and
+                            CalendarEventsTable.from.between(
+                                from.minusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC),
+                                to.plusDays(2).atStartOfDay().atOffset(ZoneOffset.UTC),
+                            )
+                    }.toList()
+            // Only the candidates' charges, not every charged booking of the account.
+            val charged =
+                rows.map { it[BookingsTable.id] }.chunked(IN_LIST_CHUNK).flatMapTo(mutableSetOf()) { ids ->
+                    BookingChargesTable
+                        .select(BookingChargesTable.bookingId)
+                        .where { BookingChargesTable.bookingId inList ids }
+                        .map { it[BookingChargesTable.bookingId] }
                 }
+            rows.map { row ->
+                RevenueBookingCandidate(
+                    bookingId = row[BookingsTable.id],
+                    channel = row[BookingsTable.channel],
+                    status = row[BookingsTable.status],
+                    checkIn =
+                        row[CalendarEventsTable.from]
+                            .atZoneSameInstant(ZoneId.of(row[PropertiesTable.tzone]))
+                            .toLocalDate(),
+                    hasCharges = row[BookingsTable.id] in charged,
+                )
+            }
         }
 
     private fun ownedProperties(
         accountId: Uuid,
         propertyId: Uuid?,
+        includeDeleted: Boolean = false,
     ): Op<Boolean> =
         (PropertiesTable.accountId eq accountId) and
-            PropertiesTable.deletedAt.isNull() and
+            (if (includeDeleted) Op.TRUE else PropertiesTable.deletedAt.isNull()) and
             (propertyId?.let { PropertiesTable.id eq it } ?: Op.TRUE)
 
     private fun load(bookingId: Uuid): BookingCharges? {

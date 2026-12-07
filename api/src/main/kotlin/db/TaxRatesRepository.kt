@@ -36,12 +36,12 @@ open class TaxRatesRepository {
     ): TaxRateLookup =
         dbQuery {
             val place = placeCondition(countryId, regionCode) and (TaxRatesTable.category eq category)
-            val inForce =
-                TaxRatesTable
-                    .selectAll()
-                    .where { place and inForceOn(date) }
-                    .singleOrNull()
-                    ?.let { TaxRate.from(it) }
+            val matches = TaxRatesTable.selectAll().where { place and inForceOn(date) }.map { TaxRate.from(it) }
+            // The tax_rates_no_overlap constraint (V5) makes this impossible; never pick one silently.
+            check(matches.size <= 1) {
+                "${matches.size} tax rates in force for $category on $date (country $countryId, region $regionCode)"
+            }
+            val inForce = matches.singleOrNull()
             when {
                 inForce != null -> TaxRateLookup.Found(inForce)
                 TaxRatesTable.selectAll().where { place and (TaxRatesTable.validFrom greater date) }.any() ->

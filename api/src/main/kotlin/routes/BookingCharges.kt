@@ -32,7 +32,8 @@ private const val CHARGES_BAD_REQUEST =
 private const val CHARGES_CONFLICT =
     "Owner stays have no charges (booking_charges.owner_stay), no tax rate exists for a line's category " +
         "where the property is (booking_charges.no_tax_rate; always so in the Canary Islands, Ceuta and " +
-        "Melilla for now), or the charges are invoiced (booking_charges.locked)"
+        "Melilla for now), a line forced taxable isn't taxed yet on the tax point date " +
+        "(booking_charges.not_taxed_on_date), or the charges are invoiced (booking_charges.locked)"
 
 /** Booking charges and their VAT (specs/booking-charges.md). Owner-only. */
 @OptIn(ExperimentalKtorApi::class)

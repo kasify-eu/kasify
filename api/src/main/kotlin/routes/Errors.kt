@@ -209,10 +209,13 @@ object Errors {
         "No tax rate is configured for this category in the property's country or region"
     const val ERROR_BOOKING_CHARGES_NO_TAX_RATE_SPECIAL_REGION =
         "The Canary Islands, Ceuta and Melilla are not supported yet"
+    const val CODE_BOOKING_CHARGES_NOT_TAXED_ON_DATE = "booking_charges.not_taxed_on_date"
+    const val ERROR_BOOKING_CHARGES_NOT_TAXED_ON_DATE =
+        "A line is set to taxable, but its category isn't taxed yet on the tax point date"
     const val CODE_BOOKING_CHARGES_LOCKED = "booking_charges.locked"
     const val ERROR_BOOKING_CHARGES_LOCKED = "These charges are already invoiced and can't be changed"
 
     // Reports
     const val CODE_REPORTS_INVALID_RANGE = "reports.invalid_range"
-    const val ERROR_REPORTS_INVALID_RANGE = "'from' and 'to' are required ISO dates, 'from' not after 'to' and at most 366 days apart"
+    const val ERROR_REPORTS_INVALID_RANGE = "'from' and 'to' are required ISO dates, 'from' not after 'to' and the range at most one year long"
 }

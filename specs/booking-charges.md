@@ -94,6 +94,8 @@ status: available
   - Owner stays have no charges: 409 `booking_charges.owner_stay`.
   - No rate for a line's category where the property is: 409 `booking_charges.no_tax_rate`
     (always so in the Canary Islands, Ceuta and Melilla for now, see CHG-004).
+  - A line forced `taxable` whose category isn't taxed yet on the tax point date: 409
+    `booking_charges.not_taxed_on_date` (CHG-004).
   - Invoiced charges (`locked`) can't be changed or deleted: 409 `booking_charges.locked`.
   - DELETE on a booking without charges: 404 `booking_charges.not_found`.
 - **Side effects**
@@ -118,8 +120,9 @@ Two steps: the type gives the category (code), then category + place + date give
 (`tax_rates`).
 
 - **Rules**, in order:
-  1. A treatment chosen by the owner wins (`overridden = true`). Forced `taxable` with no
-     rate in force → 409 `booking_charges.no_tax_rate`.
+  1. A treatment chosen by the owner wins (`overridden = true`). Forced `taxable` before the
+     category's first rate is in force (accommodation before 2026-12-01) → 409
+     `booking_charges.not_taxed_on_date`; with no rate at all → 409 `booking_charges.no_tax_rate`.
   2. **Long stay**: a line of category `accommodation_and_services` that follows the stay
      (`stay`, `stay_cleaning`, `tourist_tax`) is exempt (`long_stay`) when the stay is 31
      nights or more and the property has no hotel services. 30 nights is taxable.
@@ -128,6 +131,8 @@ Two steps: the type gives the category (code), then category + place + date give
      - **Before the reform**: no row in force yet but later ones exist → exempt
        (`before_reform`). `extra` lines keep their rate.
      - No row at all → 409 `booking_charges.no_tax_rate`.
+  - One rate per place, category and date, whatever the regime (`tax_rates_no_overlap`). If
+    two ever matched, the lookup fails with an error instead of picking one.
   - Place: a property whose province has a `tax_region_code` (ES-CN Canary Islands, ES-CE
     Ceuta, ES-ML Melilla) only looks up that region's rows, **never** falls back to Spain's.
   - Split: `tax = round_half_up(amount × rate / (100 + rate))`, `base = amount − tax`. The
@@ -157,6 +162,11 @@ status: available
 - **Rules**
   - Same lines, categories and owner-chosen treatments; rates looked up again.
   - `tax_point_date` follows the new check-in unless the owner set it.
+  - What the owner chose that no longer fits the new dates goes back to automatic (logged): a set
+    `tax_point_date` now more than 365 days from the check-in (it follows the check-in again,
+    `tax_point_date_overridden = false`), and a line forced `taxable` whose category isn't taxed
+    yet on the new tax point date (`overridden = false`). The charges never keep the old dates'
+    VAT.
   - Locked charges are left alone.
   - Best-effort: a failure is logged and never undoes the date change.
 
@@ -164,9 +174,12 @@ status: available
 status: available
 
 - API: `GET /v1/reports/revenue?from=&to=&property_id=` (both dates required, `to` ≥ `from`,
-  under 366 days apart, else 400 `reports.invalid_range`).
+  the range at most one year: `to` no later than `from` + 1 year − 1 day, else 400
+  `reports.invalid_range`).
 - **Rules**
   - Only the caller's account's properties; a `property_id` of another account → 403.
+  - Charges of properties deleted since are still reported: what was charged in a period is
+    declared. `missing_charges` leaves deleted properties out.
   - Months by `tax_point_date`, each with totals, `by_rate`, `exempt_total_cents`,
     `extras_total_cents` and the platform commission.
   - Cancelled bookings are reported apart (`cancelled`), not in the months.
@@ -176,5 +189,4 @@ status: available
 
 - Only EUR, and only Spanish IVA for mainland Spain + Balearics. IGIC (Canary Islands, models
   420/425) and IPSI (Ceuta, Melilla) aren't supported.
-- No dashboard UI yet: types and error translations only.
 - Invoices (`locked_at`) arrive in phase 2: nothing sets `locked_at` yet.

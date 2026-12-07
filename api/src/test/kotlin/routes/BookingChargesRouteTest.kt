@@ -3,12 +3,19 @@ package eu.kasify.routes
 import eu.kasify.TEST_ACCOUNT_1_PROPERTY_1
 import eu.kasify.TEST_ACCOUNT_1_USER_1
 import eu.kasify.TEST_ACCOUNT_2_USER_3
+import eu.kasify.TEST_ACCOUNT_ID_2
 import eu.kasify.TEST_SPAIN_COUNTRY_ID
 import eu.kasify.TestUser
+import eu.kasify.db.BookingsRepository
+import eu.kasify.db.PropertiesRepository
+import eu.kasify.db.TasksRepository
+import eu.kasify.db.model.BookingChannel
 import eu.kasify.extensions.configureTestModules
 import eu.kasify.extensions.createClient
 import eu.kasify.helpers.grantCrewAccess
 import eu.kasify.helpers.insertBooking
+import eu.kasify.model.ChannelBookingUpdate
+import eu.kasify.services.ChannelBookingService
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -24,6 +31,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
+import io.mockk.mockk
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -31,8 +39,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.Test
+import java.sql.SQLException
+import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -134,6 +145,32 @@ class BookingChargesRouteTest : BaseRouteDBTests() {
         assertEquals(status, response.status, response.bodyAsText())
         assertEquals(code, response.json().str("code"))
     }
+
+    private suspend fun HttpClient.patchDates(
+        bookingId: Uuid,
+        from: String,
+        to: String,
+    ): HttpResponse =
+        patch("/v1/bookings/$bookingId") {
+            header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+            contentType(ContentType.Application.Json)
+            setBody("""{"from":"$from","to":"$to"}""")
+        }
+
+    private suspend fun HttpClient.getCharges(bookingId: Uuid): JsonObject =
+        get("/v1/bookings/$bookingId") {
+            header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+        }.json()["charges"]!!.jsonObject
+
+    private suspend fun HttpClient.report(
+        query: String,
+        user: TestUser = owner,
+    ): HttpResponse =
+        get("/v1/reports/revenue?$query") {
+            header(HttpHeaders.Authorization, "Bearer ${user.token}")
+        }
+
+    private fun makeDirect(bookingId: Uuid) = testDBConnection.executeQuery("UPDATE bookings SET channel = 'direct' WHERE id = '$bookingId'")
 
     private fun bookingUpdatedAt(id: Uuid): String {
         testDBConnection.createStatement().use { stmt ->
@@ -517,5 +554,227 @@ class BookingChargesRouteTest : BaseRouteDBTests() {
                 HttpStatusCode.BadRequest,
                 "reports.invalid_range",
             )
+            // A whole year is allowed, one day more is not.
+            assertEquals(
+                HttpStatusCode.OK,
+                client
+                    .get("/v1/reports/revenue?from=2026-01-01&to=2026-12-31") {
+                        header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+                    }.status,
+            )
+            assertError(
+                client.get("/v1/reports/revenue?from=2026-01-01&to=2027-01-01") {
+                    header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+                },
+                HttpStatusCode.BadRequest,
+                "reports.invalid_range",
+            )
         }
+
+    @Test
+    fun `an owner-set tax point date is kept when the dates move, and follows the check-in again when too far`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            makeDirect(decemberBooking)
+            val saved = client.putCharges(decemberBooking, """{"lines":[{"type":"stay","amount_cents":33000}],"tax_point_date":"2026-12-20"}""").json()
+            assertEquals("true", saved.str("tax_point_date_overridden"))
+
+            assertEquals(HttpStatusCode.OK, client.patchDates(decemberBooking, "2026-12-10", "2026-12-13").status)
+            val kept = client.getCharges(decemberBooking)
+            assertEquals("2026-12-20", kept.str("tax_point_date"))
+            assertEquals("true", kept.str("tax_point_date_overridden"))
+
+            // 370 days from the set date: out of range, so it follows the new check-in.
+            assertEquals(HttpStatusCode.OK, client.patchDates(decemberBooking, "2027-12-25", "2027-12-28").status)
+            val reset = client.getCharges(decemberBooking)
+            assertEquals("2027-12-25", reset.str("tax_point_date"))
+            assertEquals("false", reset.str("tax_point_date_overridden"))
+        }
+
+    @Test
+    fun `a line forced taxable goes back to automatic when the stay moves before the reform`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            makeDirect(decemberBooking)
+            val saved = client.putCharges(decemberBooking, """{"lines":[{"type":"stay","treatment":"taxable","amount_cents":33000}]}""").json()
+            assertEquals(3000, saved.num("tax_cents"))
+
+            // Forcing taxable before the reform is refused on save...
+            assertError(
+                client.putCharges(
+                    decemberBooking,
+                    """{"lines":[{"type":"stay","treatment":"taxable","amount_cents":33000}],"tax_point_date":"2026-11-20"}""",
+                ),
+                HttpStatusCode.Conflict,
+                "booking_charges.not_taxed_on_date",
+            )
+
+            // ...and dropped when the dates move there.
+            assertEquals(HttpStatusCode.OK, client.patchDates(decemberBooking, "2026-11-20", "2026-11-23").status)
+            val charges = client.getCharges(decemberBooking)
+            assertEquals("2026-11-20", charges.str("tax_point_date"))
+            assertEquals(0, charges.num("tax_cents"))
+            val stay = charges.lines().single()
+            assertEquals("before_reform", stay.str("exemption_reason"))
+            assertEquals("false", stay.str("overridden"))
+        }
+
+    @Test
+    fun `the channel sync recalculates the charges when it moves the dates`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            assertEquals(0, client.putCharges(novemberBooking, """{"lines":[{"type":"stay","amount_cents":33000}]}""").json().num("tax_cents"))
+
+            val bookingsRepository = BookingsRepository()
+            val channelBookingService =
+                ChannelBookingService(bookingsRepository, TasksRepository(), PropertiesRepository(), mockk(relaxed = true))
+            channelBookingService.applyUpdate(
+                existing = assertNotNull(bookingsRepository.getBooking(novemberBooking)),
+                update =
+                    ChannelBookingUpdate(
+                        from = LocalDate.parse("2026-12-15"),
+                        to = LocalDate.parse("2026-12-18"),
+                        channel = BookingChannel.Airbnb,
+                        notes = "My notes",
+                    ),
+            )
+
+            val charges = client.getCharges(novemberBooking)
+            assertEquals("2026-12-15", charges.str("tax_point_date"))
+            assertEquals(3000, charges.num("tax_cents"))
+            assertEquals("taxable", charges.lines().single().str("treatment"))
+        }
+
+    @Test
+    fun `invoiced charges can't change and aren't recalculated`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            makeDirect(decemberBooking)
+            client.putCharges(decemberBooking, example)
+            testDBConnection.executeQuery("UPDATE booking_charges SET locked_at = now() WHERE booking_id = '$decemberBooking'")
+
+            assertError(client.putCharges(decemberBooking, example), HttpStatusCode.Conflict, "booking_charges.locked")
+            assertError(
+                client.post("/v1/bookings/$decemberBooking/charges/preview") {
+                    header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+                    contentType(ContentType.Application.Json)
+                    setBody(example)
+                },
+                HttpStatusCode.Conflict,
+                "booking_charges.locked",
+            )
+            assertError(
+                client.delete("/v1/bookings/$decemberBooking/charges") {
+                    header(HttpHeaders.Authorization, "Bearer ${owner.token}")
+                },
+                HttpStatusCode.Conflict,
+                "booking_charges.locked",
+            )
+
+            assertEquals(HttpStatusCode.OK, client.patchDates(decemberBooking, "2026-11-20", "2026-11-23").status)
+            val charges = client.getCharges(decemberBooking)
+            assertEquals("true", charges.str("locked"))
+            assertEquals("2026-12-05", charges.str("tax_point_date"))
+            assertEquals(4041, charges.num("tax_cents"))
+        }
+
+    @Test
+    fun `crew can't preview or delete charges`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            client.putCharges(decemberBooking, example)
+            testDBConnection.grantCrewAccess(TEST_ACCOUNT_2_USER_3.id, property.id, accessLevel = "manager")
+
+            val preview =
+                client.post("/v1/bookings/$decemberBooking/charges/preview") {
+                    header(HttpHeaders.Authorization, "Bearer ${TEST_ACCOUNT_2_USER_3.token}")
+                    contentType(ContentType.Application.Json)
+                    setBody(example)
+                }
+            assertEquals(HttpStatusCode.Forbidden, preview.status)
+            val delete =
+                client.delete("/v1/bookings/$decemberBooking/charges") {
+                    header(HttpHeaders.Authorization, "Bearer ${TEST_ACCOUNT_2_USER_3.token}")
+                }
+            assertEquals(HttpStatusCode.Forbidden, delete.status)
+            assertNotNull(client.getCharges(decemberBooking))
+        }
+
+    @Test
+    fun `the global booking list shows charges to the owner only`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            client.putCharges(decemberBooking, example)
+            testDBConnection.grantCrewAccess(TEST_ACCOUNT_2_USER_3.id, property.id, accessLevel = "manager")
+
+            suspend fun listedBooking(user: TestUser): JsonObject =
+                client
+                    .get("/v1/bookings?from=2026-12-01&to=2026-12-31&size=50") {
+                        header(HttpHeaders.Authorization, "Bearer ${user.token}")
+                    }.json()["bookings"]!!
+                    .jsonArray
+                    .map { it.jsonObject }
+                    .first { it.str("id") == decemberBooking.toString() }
+
+            val asOwner = assertNotNull(listedBooking(owner)["charges"]?.jsonObject)
+            assertEquals(39000, asOwner.num("total_cents"))
+            assertNull(asOwner["lines"])
+            assertNull(listedBooking(TEST_ACCOUNT_2_USER_3)["charges"])
+        }
+
+    @Test
+    fun `the revenue report keeps cancellations apart and only covers the caller's properties`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            client.putCharges(decemberBooking, example)
+            client.putCharges(novemberBooking, example)
+            testDBConnection.executeQuery("UPDATE bookings SET status = 'cancelled', cancelled_at = now() WHERE id = '$novemberBooking'")
+            // An owner stay in the period never counts as missing charges.
+            val ownerStayInPeriod = Uuid.random()
+            stay(ownerStayInPeriod, "2026-12-20", "2026-12-22")
+            testDBConnection.executeQuery("UPDATE bookings SET channel = 'owner', payment_type = 'none' WHERE id = '$ownerStayInPeriod'")
+            // Another account's property with charges.
+            val otherProperty = Uuid.random()
+            val otherBooking = Uuid.random()
+            testDBConnection.insertProperty(otherProperty, TEST_ACCOUNT_ID_2, "Casa ajena")
+            stay(otherBooking, "2026-12-01", "2026-12-04", propertyId = otherProperty)
+            assertEquals(HttpStatusCode.OK, client.putCharges(otherBooking, example, TEST_ACCOUNT_2_USER_3).status)
+
+            val all = client.report("from=2026-10-01&to=2026-12-31").json()
+            assertEquals(listOf("2026-12"), all["months"]!!.jsonArray.map { it.jsonObject.str("month") })
+            assertEquals(1, all["totals"]!!.jsonObject.num("bookings"))
+            assertEquals(39000, all["totals"]!!.jsonObject.num("total_cents"))
+            assertEquals(1, all["cancelled"]!!.jsonObject.num("bookings"))
+            // Only the Canary Islands booking: not the owner stay, nor the other account's booking.
+            assertEquals(1, all.num("missing_charges"))
+
+            val canaryOnly = client.report("from=2026-10-01&to=2026-12-31&property_id=$canaryProperty").json()
+            assertTrue(canaryOnly["months"]!!.jsonArray.isEmpty())
+            assertEquals(0, canaryOnly["totals"]!!.jsonObject.num("bookings"))
+            assertEquals(1, canaryOnly.num("missing_charges"))
+
+            assertEquals(HttpStatusCode.Forbidden, client.report("from=2026-10-01&to=2026-12-31&property_id=$otherProperty").status)
+
+            // A property deleted since is still reported.
+            testDBConnection.executeQuery("UPDATE properties SET deleted_at = now() WHERE id = '${property.id}'")
+            val afterDelete = client.report("from=2026-10-01&to=2026-12-31").json()
+            assertEquals(39000, afterDelete["totals"]!!.jsonObject.num("total_cents"))
+        }
+
+    @Test
+    fun `a place can't have two rates in force for the same category`() {
+        assertFailsWith<SQLException> {
+            testDBConnection.executeQuery(
+                "INSERT INTO tax_rates (country_id, region_code, regime, category, rate, valid_from) " +
+                    "VALUES ('$TEST_SPAIN_COUNTRY_ID', NULL, 'vat', 'standard', 20.00, '2026-01-01')",
+            )
+        }
+    }
 }

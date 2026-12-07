@@ -33,6 +33,12 @@ sealed interface LineTaxDecision {
 
     /** There's no rate for the line's category where the property is: the save must fail. */
     data object NoTaxRate : LineTaxDecision
+
+    /**
+     * The owner forced the line taxable, but its category isn't taxed yet on the tax point date
+     * (accommodation before 2026-12-01): the save must fail.
+     */
+    data object NotTaxedOnDate : LineTaxDecision
 }
 
 /**
@@ -40,7 +46,8 @@ sealed interface LineTaxDecision {
  * passed in, so the rules are tested without a database.
  *
  * 1. A treatment chosen by the owner is kept: exempt with their reason, or taxable at the rate in
- *    force for the line's category.
+ *    force for the line's category. Forced taxable when the category isn't taxed yet on that date:
+ *    [LineTaxDecision.NotTaxedOnDate].
  * 2. Lines that follow the accommodation (stay, mid-stay cleaning, tourist tax) in the
  *    accommodation_and_services category are exempt for stays of more than 30 nights, unless the
  *    property declares hotel services.
@@ -64,7 +71,8 @@ object TaxTreatmentResolver {
             TaxTreatment.Taxable ->
                 return when (val found = lookup(line.category)) {
                     is TaxRateLookup.Found -> LineTaxDecision.Taxable(found.rate)
-                    else -> LineTaxDecision.NoTaxRate
+                    TaxRateLookup.NotYetInForce -> LineTaxDecision.NotTaxedOnDate
+                    TaxRateLookup.NotConfigured -> LineTaxDecision.NoTaxRate
                 }
             null -> Unit
         }

@@ -141,9 +141,9 @@ class TaxTreatmentResolverTest {
                 afterReform,
             ),
         )
-        // Forced taxable before any rate is in force: there's nothing to apply.
+        // Forced taxable before any rate is in force: the category isn't taxed on that date.
         assertEquals(
-            LineTaxDecision.NoTaxRate,
+            LineTaxDecision.NotTaxedOnDate,
             TaxTreatmentResolver.resolve(line(BookingLineType.Stay, treatment = TaxTreatment.Taxable), shortStay, beforeReform),
         )
     }
