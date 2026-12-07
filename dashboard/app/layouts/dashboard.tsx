@@ -1,14 +1,13 @@
 import { useEffect, type ReactNode } from "react";
 import { Outlet, redirect, useLocation, useNavigate, useRouteLoaderData } from "react-router";
-import { AppShell, Box, Container } from "@mantine/core";
+import { AppShell, Box } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
 import { MainMenu } from "~/components/menu";
 import { MobileNav } from "~/components/mobile-nav";
 import { NavigationProgress } from "~/components/navigation-progress";
-import { ErrorMessage } from "~/components/error-message";
+import { LoaderError } from "~/components/loader-error";
 import { getRateLimitError, RateLimitNotice } from "~/components/rate-limit-notice";
 import { useLoaderData } from "react-router";
-import { useTranslation } from "react-i18next";
 import { userContext } from "~/context";
 import { authMiddleware } from "~/middleware/auth";
 import {
@@ -77,7 +76,6 @@ function useRestorePreferencesOnLoad(userId: string | null) {
  * menu stays usable. Before this the page went blank on the root boundary.
  */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  const { t } = useTranslation();
   const layoutData = useRouteLoaderData<typeof loader>("layouts/dashboard");
   const rateLimit = getRateLimitError(error);
   const details =
@@ -88,12 +86,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       {rateLimit ? (
         <RateLimitNotice retryAfter={rateLimit.retryAfter} />
       ) : (
-        <Container fluid={true}>
-          <ErrorMessage
-            title={t("common.loaderErrorTitle")}
-            message={details ?? t("common.loaderErrorMessage")}
-          />
-        </Container>
+        <LoaderError message={details} />
       )}
     </DashboardShell>
   );

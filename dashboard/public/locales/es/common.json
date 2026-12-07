@@ -600,6 +600,7 @@
   "common.errorLoading": "Error al cargar",
   "common.loaderErrorTitle": "Algo salió mal",
   "common.loaderErrorMessage": "No pudimos cargar esta página. Intenta recargar.",
+  "common.retry": "Reintentar",
   "common.rateLimitedTitle": "Demasiadas peticiones",
   "common.rateLimitedMessage_one": "Has hecho muchas peticiones en poco tiempo. Reintentando en {{count}} segundo…",
   "common.rateLimitedMessage_other": "Has hecho muchas peticiones en poco tiempo. Reintentando en {{count}} segundos…",

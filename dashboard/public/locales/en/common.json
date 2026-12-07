@@ -600,6 +600,7 @@
   "common.errorLoading": "Error loading",
   "common.loaderErrorTitle": "Something went wrong",
   "common.loaderErrorMessage": "We couldn't load this page. Try refreshing.",
+  "common.retry": "Retry",
   "common.rateLimitedTitle": "Too many requests",
   "common.rateLimitedMessage_one": "You've made a lot of requests in a short time. Retrying in {{count}} second…",
   "common.rateLimitedMessage_other": "You've made a lot of requests in a short time. Retrying in {{count}} seconds…",
