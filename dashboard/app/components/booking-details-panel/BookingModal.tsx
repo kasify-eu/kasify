@@ -191,7 +191,7 @@ export function BookingModal({
             <LoadingOverlay visible={loading} zIndex={10} />
             {typeof header === "function" ? header(requestClose) : header}
             <div className={classes.main}>
-              {!isMobile && cards.length > 1 && (
+              {!isMobile && cards.length > 0 && (
                 <nav
                   className={classes.nav}
                   aria-label={t("bookingModal.jumpTo") as string}
