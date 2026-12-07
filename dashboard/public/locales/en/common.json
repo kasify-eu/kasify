@@ -1857,6 +1857,8 @@
   "reports.revenue.commission": "Commissions",
   "reports.revenue.yearTotal": "Year total",
   "reports.revenue.emptyYear": "No bookings with charges this year.",
+  "reports.revenue.emptyNotOwnerTitle": "Revenue is only for owners",
+  "reports.revenue.emptyNotOwnerSubtitle": "This report shows the revenue and VAT of your own properties. The properties you help manage aren't included: their owner sees their revenue.",
   "reports.revenue.emptyNoPropertiesTitle": "You don't have any properties yet",
   "reports.revenue.emptyNoPropertiesSubtitle": "Once you add one and enter its booking charges, your revenue shows up here.",
   "reports.revenue.cancelledNote_one": "{{count}} cancelled booking with charges ({{total}}) isn't included.",

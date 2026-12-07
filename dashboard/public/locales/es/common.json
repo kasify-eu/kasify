@@ -1859,6 +1859,8 @@
   "reports.revenue.commission": "Comisiones",
   "reports.revenue.yearTotal": "Total del año",
   "reports.revenue.emptyYear": "No hay reservas con importes en este año.",
+  "reports.revenue.emptyNotOwnerTitle": "Los ingresos solo los ve el propietario",
+  "reports.revenue.emptyNotOwnerSubtitle": "Este informe muestra los ingresos y el IVA de tus propios alojamientos. Los alojamientos en los que colaboras no aparecen aquí: sus ingresos los ve su propietario.",
   "reports.revenue.emptyNoPropertiesTitle": "Aún no tienes alojamientos",
   "reports.revenue.emptyNoPropertiesSubtitle": "Cuando añadas uno y anotes los importes de sus reservas, verás aquí tus ingresos.",
   "reports.revenue.cancelledNote_one": "No se incluye {{count}} reserva cancelada con importes ({{total}}).",

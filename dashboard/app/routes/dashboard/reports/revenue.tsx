@@ -1,14 +1,13 @@
 import { useLoaderData, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Container } from "@mantine/core";
-import { IconAlertTriangle } from "@tabler/icons-react";
+import { IconAlertTriangle, IconBuildingCommunity, IconLock } from "@tabler/icons-react";
 import dayjs from "dayjs";
 import type { Route } from "./+types/revenue";
 import { ApiClient, ApiClientError, createApiConfig, handleApiError } from "~/lib/api-client";
 import { formatCents, formatRate } from "~/lib/money";
 import { propertyColor } from "~/lib/agenda";
-import { EmptyState } from "~/components/empty-state/empty-state";
-import { ListHeader, ListPage, PillMenu, listClasses } from "~/components/list-kit";
+import { ListEmpty, ListHeader, ListPage, PillMenu, listClasses } from "~/components/list-kit";
 import type { RevenueMonth, RevenueReport } from "~/types/booking-charges";
 import classes from "./revenue.module.css";
 
@@ -40,7 +39,18 @@ export async function loader({ request }: Route.LoaderArgs) {
             })
           ).data
         : null;
-    return { year, currentYear, propertyId: ownProperty ?? "", properties, report, error: null, errorCode: null };
+    // Crew on someone else's properties: they have properties, just none of their own to report on.
+    const hasSharedProperties = propertiesResponse.data.properties.length > properties.length;
+    return {
+      year,
+      currentYear,
+      propertyId: ownProperty ?? "",
+      properties,
+      hasSharedProperties,
+      report,
+      error: null,
+      errorCode: null,
+    };
   } catch (error) {
     const apiError = handleApiError(error);
     return {
@@ -48,6 +58,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       currentYear,
       propertyId: "",
       properties: [],
+      hasSharedProperties: false,
       report: null,
       error: apiError.message,
       errorCode: error instanceof ApiClientError ? error.code : null,
@@ -60,7 +71,8 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function RevenueReportPage() {
-  const { year, currentYear, propertyId, properties, report, error, errorCode } = useLoaderData<typeof loader>();
+  const { year, currentYear, propertyId, properties, hasSharedProperties, report, error, errorCode } =
+    useLoaderData<typeof loader>();
   const { t, i18n } = useTranslation();
   const language = i18n.language || "es";
   const navigate = useNavigate();
@@ -95,11 +107,20 @@ export default function RevenueReportPage() {
         <ListHeader title={t("reports.revenue.title")} summary={t("reports.revenue.subtitle")} />
 
         {properties.length === 0 || !report ? (
-          <EmptyState
-            title={t("reports.revenue.emptyNoPropertiesTitle")}
-            subtitle={t("reports.revenue.emptyNoPropertiesSubtitle")}
-            image="/icons/briefcase-metal.svg"
-          />
+          hasSharedProperties ? (
+            <ListEmpty
+              icon={<IconLock size={26} stroke={1.75} />}
+              title={t("reports.revenue.emptyNotOwnerTitle")}
+              text={t("reports.revenue.emptyNotOwnerSubtitle")}
+            />
+          ) : (
+            <ListEmpty
+              icon={<IconBuildingCommunity size={26} stroke={1.75} />}
+              title={t("reports.revenue.emptyNoPropertiesTitle")}
+              text={t("reports.revenue.emptyNoPropertiesSubtitle")}
+              action={{ label: t("calendar.addProperty"), to: "/properties/new" }}
+            />
+          )
         ) : (
           <>
             <div className={listClasses.filters}>
