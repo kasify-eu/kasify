@@ -1,6 +1,6 @@
-import { ActionIcon, Box, Text } from "@mantine/core";
-import { IconAlertCircle, IconX } from "@tabler/icons-react";
+import { IconAlertTriangle, IconRefresh } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import classes from "./index.module.css";
 
 type ErrorMessageProps = {
   title?: string;
@@ -9,47 +9,46 @@ type ErrorMessageProps = {
   mb?: string | number;
 };
 
-export function ErrorMessage({ title, message, children, mb = "lg" }: ErrorMessageProps) {
+/** Inline error banner, for a problem inside a page that still works (bad credentials, unreachable device…). */
+export function ErrorMessage({ title, message, children, mb = 24 }: ErrorMessageProps) {
   return (
-    <Box
-      mb={mb}
-      style={{
-        backgroundColor: "rgba(255, 218, 214, 0.5)",
-        borderLeft: "4px solid #ba1a1a",
-        borderRadius: 8,
-        padding: "20px 24px",
-        display: "flex",
-        alignItems: "flex-start",
-        gap: 16,
-        boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
-      }}
-    >
-      <Box
-        style={{
-          backgroundColor: "#ffdad6",
-          borderRadius: 9999,
-          padding: 8,
-          color: "#93000a",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          flexShrink: 0,
-          marginRight: 8,
-        }}
-      >
-        <IconAlertCircle size={24} />
-      </Box>
-      <Box style={{ flex: 1 }}>
-        {title && (
-          <Text fw={700} size="md" mb={4} style={{ color: "#93000a", lineHeight: 1 }}>
-            {title}
-          </Text>
-        )}
-        <Text size="sm" mt={title ? "sm" : undefined} style={{ color: "#45464d" }}>
-          {message}
-        </Text>
-        {children && <Box mt="md">{children}</Box>}
-      </Box>
-    </Box>
+    <div className={`${classes.root} ${classes.banner}`} style={{ marginBottom: mb }} role="alert">
+      <span className={classes.bannerIcon} aria-hidden="true">
+        <IconAlertTriangle size={20} stroke={1.9} />
+      </span>
+      <div className={classes.bannerBody}>
+        {title && <p className={classes.bannerTitle}>{title}</p>}
+        <p className={classes.bannerText}>{message}</p>
+        {children && <div className={classes.bannerExtra}>{children}</div>}
+      </div>
+    </div>
+  );
+}
+
+type PageErrorProps = {
+  title: string;
+  message: string;
+  /** Usually "Retry": reloads the page data. `busy` spins the icon while it runs. */
+  action?: { label: string; onClick: () => void; busy?: boolean };
+};
+
+/** Whole-page error state, for when the page could not load at all. Same shape as the list-kit empty state. */
+export function PageError({ title, message, action }: PageErrorProps) {
+  return (
+    <section className={`${classes.root} ${classes.page}`} role="alert">
+      <span className={classes.pageIcon} aria-hidden="true">
+        <IconAlertTriangle size={26} stroke={1.75} />
+      </span>
+      <h2 className={classes.pageTitle}>{title}</h2>
+      <p className={classes.pageText}>{message}</p>
+      {action && (
+        <div className={classes.pageActions}>
+          <button type="button" className={classes.button} onClick={action.onClick} disabled={action.busy}>
+            <IconRefresh size={18} stroke={2.25} className={action.busy ? classes.spinning : undefined} />
+            {action.label}
+          </button>
+        </div>
+      )}
+    </section>
   );
 }

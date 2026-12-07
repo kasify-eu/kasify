@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Button, Container } from "@mantine/core";
+import { Container } from "@mantine/core";
 import { isRouteErrorResponse, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ErrorMessage } from "~/components/error-message";
+import { PageError } from "~/components/error-message";
+import { ListPage } from "~/components/list-kit";
 import { RATE_LIMIT_CODE, type RateLimitErrorData } from "~/lib/api-client";
 
 /** The 429 route error thrown by `throwIfRateLimited`, or null for any other error. */
@@ -43,24 +44,17 @@ export function RateLimitNotice({ retryAfter }: { retryAfter: number }) {
 
   return (
     <Container fluid={true}>
-      <ErrorMessage
-        title={t("common.rateLimitedTitle")}
-        message={
-          retrying || secondsLeft <= 0
-            ? t("common.rateLimitedRetrying")
-            : t("common.rateLimitedMessage", { count: secondsLeft })
-        }
-      >
-        <Button
-          variant="light"
-          color="dark"
-          size="xs"
-          loading={retrying}
-          onClick={() => revalidator.revalidate()}
-        >
-          {t("common.retryNow")}
-        </Button>
-      </ErrorMessage>
+      <ListPage>
+        <PageError
+          title={t("common.rateLimitedTitle")}
+          message={
+            retrying || secondsLeft <= 0
+              ? t("common.rateLimitedRetrying")
+              : t("common.rateLimitedMessage", { count: secondsLeft })
+          }
+          action={{ label: t("common.retryNow"), onClick: () => revalidator.revalidate(), busy: retrying }}
+        />
+      </ListPage>
     </Container>
   );
 }
