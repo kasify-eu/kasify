@@ -294,6 +294,7 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
         <>
           <p className={classes.chargesHint}>{t("bookingCharges.hint") as string}</p>
 
+          <div className={classes.chargesPanel}>
           <div className={classes.chargesTaxPoint}>
             <label className={classes.fieldLabel} htmlFor="charges-tax-point">
               {t("bookingCharges.taxPointDate") as string}
@@ -432,6 +433,8 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
             </div>
           </div>
 
+          </div>
+
           {invalidAmounts && <p className={classes.chargesError}>{t("bookingCharges.invalidAmounts") as string}</p>}
           {previewError && <p className={classes.chargesError}>{previewError}</p>}
           {/* Totals always show: the live preview, else the saved charges, else zeros. */}
@@ -510,13 +513,13 @@ function ChargeTotals({
       </div>
       {summary.length > 1 ? (
         summary.map((entry) => (
-          <div key={`${entry.tax_regime}-${entry.tax_rate}`}>
+          <div key={`${entry.tax_regime}-${entry.tax_rate}`} className={classes.chargeVatRow}>
             <dt>{t("bookingCharges.vatAt", { rate: formatRate(entry.tax_rate, language) }) as string}</dt>
             <dd>{money(entry.tax_cents)}</dd>
           </div>
         ))
       ) : (
-        <div>
+        <div className={classes.chargeVatRow}>
           <dt>
             {summary.length === 1
               ? (t("bookingCharges.vatAt", { rate: formatRate(summary[0].tax_rate, language) }) as string)
@@ -531,7 +534,7 @@ function ChargeTotals({
       </div>
       {charges.platform_commission_cents != null && (
         <>
-          <div>
+          <div className={classes.chargeAfterTotal}>
             <dt>{t("bookingCharges.commission") as string}</dt>
             <dd>−{money(charges.platform_commission_cents)}</dd>
           </div>
