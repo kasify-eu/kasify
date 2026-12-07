@@ -1899,5 +1899,11 @@
   "guestDetailsDrawer.nextGuest": "Huésped siguiente",
   "guestDetailsDrawer.backToBooking": "Volver a la reserva",
   "guestDetailsDrawer.guestOf": "huésped {{n}} de {{total}}",
-  "guestDetailsDrawer.viewBooking": "Ver reserva"
+  "guestDetailsDrawer.viewBooking": "Ver reserva",
+  "bookingModal.stayTimes": "Horas de entrada y salida",
+  "bookingModal.unsavedPill": "Sin guardar",
+  "bookingModal.discard": "Descartar",
+  "bookingModal.closeConfirm.title": "¿Descartar los cambios?",
+  "bookingModal.closeConfirm.body": "Tienes cambios sin guardar en {{sections}}. Si cierras ahora se perderán.",
+  "bookingModal.closeConfirm.keep": "Seguir editando"
 }

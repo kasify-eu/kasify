@@ -13,6 +13,7 @@ import {
 import { showErrorToast, showSuccessToast } from "~/lib/toast";
 import { isOwnerStay, type Booking } from "~/types/bookings";
 import classes from "./booking-modal.module.css";
+import { useUnsavedEdit } from "./unsaved-edits";
 
 interface ChannelVisual {
   icon: ReactElement;
@@ -63,13 +64,21 @@ function formatDay(
   const d = parseDay(value);
   if (!d) return { weekday: "", day: value, short: value };
   const weekday = d.toLocaleDateString(lang, { weekday: "long" });
-  const short = d.toLocaleDateString(lang, { weekday: "short", day: "numeric", month: "short" });
+  const short = d.toLocaleDateString(lang, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
   const day = d.toLocaleDateString(lang, {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
-  return { weekday: weekday.charAt(0).toUpperCase() + weekday.slice(1), day, short };
+  return {
+    weekday: weekday.charAt(0).toUpperCase() + weekday.slice(1),
+    day,
+    short,
+  };
 }
 
 function initials(name: string): string {
@@ -87,35 +96,26 @@ function normaliseTime(value: string | null): string {
 interface TimeBoxProps {
   label: string;
   date: string;
-  time: string | null;
+  /** Current (possibly unsaved) value, "HH:MM" or "". */
+  value: string;
+  /** Saved value, "HH:MM" or "". */
+  saved: string;
   canEdit: boolean;
   align?: "start" | "end";
-  onCommit: (value: string | null) => void;
+  onChange: (value: string) => void;
 }
 
 function TimeBox({
   label,
   date,
-  time,
+  value,
+  saved,
   canEdit,
   align = "start",
-  onCommit,
+  onChange,
 }: TimeBoxProps) {
   const { t, i18n } = useTranslation();
-  const saved = normaliseTime(time);
-  const [value, setValue] = useState(saved);
-  useEffect(() => setValue(saved), [saved]);
   const { weekday, day, short } = formatDay(date, i18n.language);
-
-  const commit = () => {
-    if (value === saved) return;
-    // An empty field can't clear the time (the API ignores nulls), so restore it.
-    if (!value) {
-      setValue(saved);
-      return;
-    }
-    onCommit(value);
-  };
 
   return (
     <div className={classes.timeBox} data-align={align}>
@@ -132,15 +132,8 @@ function TimeBox({
             type="time"
             value={value}
             aria-label={`${label} · ${t("bookingDetails.editTime") as string}`}
-            onChange={(e) => setValue(e.currentTarget.value)}
-            onBlur={commit}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-              if (e.key === "Escape") {
-                e.stopPropagation();
-                setValue(saved);
-              }
-            }}
+            data-changed={value !== saved || undefined}
+            onChange={(e) => onChange(e.currentTarget.value)}
           />
         </label>
       ) : (
@@ -164,7 +157,7 @@ interface BookingModalHeaderProps {
   onSaveTimes: (
     checkinTime: string | null,
     checkoutTime: string | null,
-  ) => void;
+  ) => Promise<void> | void;
   onClose: () => void;
 }
 
@@ -178,6 +171,36 @@ export function BookingModalHeader({
   onClose,
 }: BookingModalHeaderProps) {
   const { t } = useTranslation();
+  const savedIn = normaliseTime(booking.checkin_time);
+  const savedOut = normaliseTime(booking.checkout_time);
+  const [arrival, setArrival] = useState(savedIn);
+  const [departure, setDeparture] = useState(savedOut);
+  useEffect(() => setArrival(savedIn), [savedIn]);
+  useEffect(() => setDeparture(savedOut), [savedOut]);
+  const [savingTimes, setSavingTimes] = useState(false);
+  const timesDirty = arrival !== savedIn || departure !== savedOut;
+  // A saved time can't be cleared (the API ignores nulls).
+  const timesValid = (!savedIn || !!arrival) && (!savedOut || !!departure);
+
+  // Times are saved with the modal's single save bar, like every other field.
+  useUnsavedEdit("times", {
+    label: t("bookingModal.stayTimes") as string,
+    dirty: canEditTimes && timesDirty,
+    canSave: timesValid && !savingTimes,
+    saving: savingTimes,
+    save: async () => {
+      setSavingTimes(true);
+      try {
+        await onSaveTimes(arrival || null, departure || null);
+      } finally {
+        setSavingTimes(false);
+      }
+    },
+    discard: () => {
+      setArrival(savedIn);
+      setDeparture(savedOut);
+    },
+  });
   const channel = getChannelVisual(
     booking.channel,
     t("bookings.ownerStay") as string,
@@ -241,11 +264,10 @@ export function BookingModalHeader({
         <TimeBox
           label={t("bookingDetails.checkIn") as string}
           date={booking.from}
-          time={booking.checkin_time}
+          value={arrival}
+          saved={savedIn}
           canEdit={canEditTimes}
-          onCommit={(v) =>
-            onSaveTimes(v, normaliseTime(booking.checkout_time) || null)
-          }
+          onChange={setArrival}
         />
         <div className={classes.ticketMid}>
           <span className={classes.nightsPill}>
@@ -261,12 +283,11 @@ export function BookingModalHeader({
         <TimeBox
           label={t("bookingDetails.checkOut") as string}
           date={booking.to}
-          time={booking.checkout_time}
+          value={departure}
+          saved={savedOut}
           canEdit={canEditTimes}
           align="end"
-          onCommit={(v) =>
-            onSaveTimes(normaliseTime(booking.checkin_time) || null, v)
-          }
+          onChange={setDeparture}
         />
       </div>
     </header>

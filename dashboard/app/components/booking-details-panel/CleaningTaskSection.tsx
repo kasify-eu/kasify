@@ -11,6 +11,7 @@ import { CleanerSelect } from "~/components/cleaner-select";
 import { EditableTextarea } from "~/components/editable-textarea";
 import { ScheduleEditor } from "~/components/schedule-editor/schedule-editor";
 import { UnsavedChangesBar } from "~/components/unsaved-changes-bar/unsaved-changes-bar";
+import { useUnsavedEdit } from "./unsaved-edits";
 import type { PropertyMember } from "~/types/properties";
 import type { Task, UpdateTaskRequest } from "~/types/tasks";
 import shared from "~/components/details-drawer/details-drawer.module.css";
@@ -122,6 +123,16 @@ export function CleaningTaskSection({
       ? (t("bookingDetails.error.task.invalid_schedule") as string)
       : undefined;
 
+  // Inside the booking modal the modal's single save bar takes over.
+  const inModal = useUnsavedEdit("cleaning", {
+    label: t("bookingDetails.cleaningTask") as string,
+    dirty,
+    canSave,
+    saving,
+    save: handleSave,
+    discard: handleCancel,
+  });
+
   return (
     <div className={classes.section}>
 
@@ -154,7 +165,7 @@ export function CleaningTaskSection({
         onChange={(e) => setNotes(e.currentTarget.value)}
         style={{ marginTop: 14 }}
       />
-      {dirty && (
+      {dirty && !inModal && (
         <UnsavedChangesBar
           onCancel={handleCancel}
           onSave={handleSave}

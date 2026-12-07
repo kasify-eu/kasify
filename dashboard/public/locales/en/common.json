@@ -1897,5 +1897,11 @@
   "guestDetailsDrawer.nextGuest": "Next guest",
   "guestDetailsDrawer.backToBooking": "Back to booking",
   "guestDetailsDrawer.guestOf": "guest {{n}} of {{total}}",
-  "guestDetailsDrawer.viewBooking": "View booking"
+  "guestDetailsDrawer.viewBooking": "View booking",
+  "bookingModal.stayTimes": "Check-in and check-out times",
+  "bookingModal.unsavedPill": "Unsaved",
+  "bookingModal.discard": "Discard",
+  "bookingModal.closeConfirm.title": "Discard your changes?",
+  "bookingModal.closeConfirm.body": "You have unsaved changes in {{sections}}. They'll be lost if you close now.",
+  "bookingModal.closeConfirm.keep": "Keep editing"
 }

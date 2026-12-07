@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Grid } from "@mantine/core";
 import { EditableTextarea } from "~/components/editable-textarea";
 import { UnsavedChangesBar } from "~/components/unsaved-changes-bar/unsaved-changes-bar";
+import { useUnsavedEdit } from "./unsaved-edits";
 import classes from "~/components/details-drawer/details-drawer.module.css";
 
 export interface StaySummaryData {
@@ -63,6 +64,16 @@ export function GuestStaySummarySection({
     setReviewNotes(initialData.reviewNotes);
   };
 
+  // Inside the booking modal the modal's single save bar takes over.
+  const inModal = useUnsavedEdit("summary", {
+    label: t("bookingDetails.staySummary") as string,
+    dirty,
+    canSave: !loading,
+    saving: loading,
+    save: handleSave,
+    discard: handleCancel,
+  });
+
   return (
     <div className={classes.section}>
 
@@ -111,7 +122,7 @@ export function GuestStaySummarySection({
         style={{ marginTop: 14 }}
       />
 
-      {dirty && (
+      {dirty && !inModal && (
         <UnsavedChangesBar
           onCancel={handleCancel}
           onSave={handleSave}

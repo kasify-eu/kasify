@@ -604,3 +604,97 @@
   .header .timeField span { font-size: 18px; width: 60px; }
   .header .ticketMid { flex-direction: row; gap: 10px; }
 }
+
+/* ---------- one save bar for every section ---------- */
+.saveBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 22px;
+  background: #fff;
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -10px 30px -18px rgba(15, 23, 42, 0.35);
+  animation: saveBarIn 160ms ease;
+}
+
+@keyframes saveBarIn {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.saveDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #f59e0b;
+  box-shadow: 0 0 0 4px #fef3c7;
+  flex-shrink: 0;
+}
+
+.saveText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.saveWhere {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card[data-unsaved] {
+  border-color: #fcd34d;
+}
+
+.unsavedPill {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #92400e;
+  background: #fef3c7;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.navUnsaved {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #f59e0b;
+  flex-shrink: 0;
+}
+
+@media (max-width: 48em) {
+  .saveBar {
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+  .unsavedPill {
+    display: none;
+  }
+  .saveWhere {
+    display: none;
+  }
+  .saveText strong {
+    white-space: nowrap;
+  }
+}
+
+.timeField:has(input[data-changed]) {
+  border-color: #fcd34d;
+  box-shadow: 0 0 0 3px #fef3c7;
+}

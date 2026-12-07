@@ -6,6 +6,7 @@ import { showErrorToast, showSuccessToast } from "~/lib/toast";
 import { centsToInput, formatCents, formatRate, parseAmountToCents } from "~/lib/money";
 import { ConfirmModal, KitButton } from "~/components/modal-kit";
 import { UnsavedChangesBar } from "~/components/unsaved-changes-bar/unsaved-changes-bar";
+import { useUnsavedEdit } from "./unsaved-edits";
 import type {
   BookingChargeLine,
   BookingChargeLineRequest,
@@ -230,6 +231,16 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
   const hasTouristTax = draft.lines.some((l) => l.type === "tourist_tax");
   const invalidAmounts = editing && request === null;
 
+  // Inside the booking modal the modal's single save bar takes over while editing.
+  const inModal = useUnsavedEdit("charges", {
+    label: t("bookingCharges.title") as string,
+    dirty: editing,
+    canSave: !saving && request !== null && previewError === null,
+    saving,
+    save: handleSave,
+    discard: () => setEditing(false),
+  });
+
   return (
     <div className={classes.section}>
 
@@ -408,6 +419,7 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
             </>
           )}
 
+          {!inModal && (
           <UnsavedChangesBar
             message={t("bookingCharges.editing") as string}
             onCancel={() => setEditing(false)}
@@ -415,6 +427,7 @@ export function ChargesSection({ bookingId, charges, onChargesChanged }: Charges
             loading={saving}
             disabled={saving || request === null || previewError !== null}
           />
+          )}
         </>
       )}
 

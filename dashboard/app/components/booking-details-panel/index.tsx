@@ -714,7 +714,7 @@ export function BookingDetailsPanel({
         loading={loading}
         resetKey={booking?.id ?? null}
         behind={guestDrawerOpened}
-        header={
+        header={(requestClose) =>
           booking && (
             <BookingModalHeader
               booking={booking}
@@ -723,7 +723,7 @@ export function BookingDetailsPanel({
               totalGuests={totalExpectedGuests}
               canEditTimes={canEditTimes}
               onSaveTimes={handleSaveStayTimes}
-              onClose={onClose}
+              onClose={requestClose}
             />
           )
         }

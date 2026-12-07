@@ -8,9 +8,12 @@ import {
 import { useTranslation } from "react-i18next";
 import { LoadingOverlay, Modal } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconChevronDown } from "@tabler/icons-react";
+import { IconAlertTriangle, IconChevronDown } from "@tabler/icons-react";
+import { ConfirmModal } from "~/components/modal-kit";
+import { MainButton } from "~/components/main-button/main-button";
 import shared from "~/components/details-drawer/details-drawer.module.css";
 import classes from "./booking-modal.module.css";
+import { UnsavedEditsProvider, useUnsavedEditsRegistry } from "./unsaved-edits";
 
 export type BookingCardTone =
   | "res"
@@ -37,8 +40,11 @@ interface BookingModalProps {
   opened: boolean;
   onClose: () => void;
   loading?: boolean;
-  /** Header + stay ticket, pinned above the scrolling area. */
-  header?: ReactNode;
+  /**
+   * Header + stay ticket, pinned above the scrolling area. A function receives the close
+   * handler that first asks about unsaved changes.
+   */
+  header?: ReactNode | ((requestClose: () => void) => ReactNode);
   /** Alerts shown above the cards (errors, cancelled notice). */
   notices?: ReactNode;
   cards: BookingCardSpec[];
@@ -128,108 +134,209 @@ export function BookingModal({
     setActiveId(current);
   }, []);
 
+  const { i18n } = useTranslation();
+  const tr = t;
+  const { registry, state: unsaved } = useUnsavedEditsRegistry();
+  const unsavedIds = new Set(unsaved.edits.map(([id]) => id));
+  const [confirmClose, setConfirmClose] = useState(false);
+  useEffect(() => {
+    if (!opened) setConfirmClose(false);
+  }, [opened]);
+
+  const requestClose = () => {
+    if (unsaved.edits.length > 0) setConfirmClose(true);
+    else onClose();
+  };
+
+  const unsavedLabels = (() => {
+    const labels = unsaved.edits.map(([, e]) => e.label);
+    try {
+      return new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(
+        labels,
+      );
+    } catch {
+      return labels.join(", ");
+    }
+  })();
+  const canSaveAll =
+    unsaved.edits.some(([, e]) => e.canSave) && !unsaved.saving;
+
   return (
-    <Modal
-      opened={opened}
-      onClose={onClose}
-      withCloseButton={false}
-      centered
-      size={1140}
-      radius={isMobile ? 0 : 26}
-      fullScreen={isMobile}
-      padding={0}
-      transitionProps={{ transition: "pop", duration: 140 }}
-      overlayProps={{ backgroundOpacity: 0.32, blur: 2 }}
-      classNames={{ content: classes.content, body: classes.body }}
-    >
-      <div
-        className={`${shared.panel} ${shared.bm} ${classes.shell}`}
-        data-behind={behind || undefined}
+    <>
+      <Modal
+        opened={opened}
+        onClose={requestClose}
+        withCloseButton={false}
+        centered
+        size={1140}
+        radius={isMobile ? 0 : 26}
+        fullScreen={isMobile}
+        padding={0}
+        transitionProps={{ transition: "pop", duration: 140 }}
+        overlayProps={{ backgroundOpacity: 0.32, blur: 2 }}
+        classNames={{ content: classes.content, body: classes.body }}
       >
-        <LoadingOverlay visible={loading} zIndex={10} />
-        {header}
-        <div className={classes.main}>
-          {!isMobile && cards.length > 1 && (
-            <nav
-              className={classes.nav}
-              aria-label={t("bookingModal.jumpTo") as string}
-            >
-              <div className={classes.navLabel}>
-                {t("bookingModal.jumpTo") as string}
-              </div>
-              {cards.map((card) => (
-                <button
-                  key={card.id}
-                  type="button"
-                  className={classes.navLink}
-                  data-active={activeId === card.id || undefined}
-                  onClick={() => jumpTo(card.id)}
-                >
-                  <span className={classes.navIcon}>{card.icon}</span>
-                  <span className={classes.navText}>{card.title}</span>
-                  {card.pending && (
-                    <span className={classes.navDot} aria-hidden />
-                  )}
-                </button>
-              ))}
-            </nav>
-          )}
+        <UnsavedEditsProvider value={registry}>
           <div
-            className={classes.scroll}
-            ref={scrollRef}
-            onScroll={handleScroll}
+            className={`${shared.panel} ${shared.bm} ${classes.shell}`}
+            data-behind={behind || undefined}
+            onKeyDown={(e) => {
+              // Cmd/Ctrl+S saves everything pending, like in a document.
+              if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+                e.preventDefault();
+                if (canSaveAll) void unsaved.saveAll();
+              }
+            }}
           >
-            {notices}
-            {cards.map((card) => {
-              const open = openIds.has(card.id);
-              return (
-                <section
-                  key={card.id}
-                  data-card={card.id}
-                  className={classes.card}
-                  data-open={open || undefined}
+            <LoadingOverlay visible={loading} zIndex={10} />
+            {typeof header === "function" ? header(requestClose) : header}
+            <div className={classes.main}>
+              {!isMobile && cards.length > 1 && (
+                <nav
+                  className={classes.nav}
+                  aria-label={t("bookingModal.jumpTo") as string}
                 >
-                  <button
-                    type="button"
-                    className={classes.cardHead}
-                    onClick={() => toggle(card.id)}
-                    aria-expanded={open}
-                  >
-                    <span className={classes.tile} data-tone={card.tone}>
-                      {card.icon}
-                    </span>
-                    <span className={classes.cardTitles}>
-                      <span className={classes.cardTitle}>{card.title}</span>
-                      {!open && card.summary && (
-                        <span className={classes.cardSummary}>
-                          {card.summary}
-                        </span>
+                  <div className={classes.navLabel}>
+                    {t("bookingModal.jumpTo") as string}
+                  </div>
+                  {cards.map((card) => (
+                    <button
+                      key={card.id}
+                      type="button"
+                      className={classes.navLink}
+                      data-active={activeId === card.id || undefined}
+                      onClick={() => jumpTo(card.id)}
+                    >
+                      <span className={classes.navIcon}>{card.icon}</span>
+                      <span className={classes.navText}>{card.title}</span>
+                      {unsavedIds.has(card.id) ? (
+                        <span className={classes.navUnsaved} aria-hidden />
+                      ) : (
+                        card.pending && (
+                          <span className={classes.navDot} aria-hidden />
+                        )
                       )}
-                      {card.pending && (
-                        <span className={classes.pendingInline}>
-                          {card.pending}
+                    </button>
+                  ))}
+                </nav>
+              )}
+              <div
+                className={classes.scroll}
+                ref={scrollRef}
+                onScroll={handleScroll}
+              >
+                {notices}
+                {cards.map((card) => {
+                  const open = openIds.has(card.id);
+                  return (
+                    <section
+                      key={card.id}
+                      data-card={card.id}
+                      className={classes.card}
+                      data-open={open || undefined}
+                      data-unsaved={unsavedIds.has(card.id) || undefined}
+                    >
+                      <button
+                        type="button"
+                        className={classes.cardHead}
+                        onClick={() => toggle(card.id)}
+                        aria-expanded={open}
+                      >
+                        <span className={classes.tile} data-tone={card.tone}>
+                          {card.icon}
                         </span>
-                      )}
-                    </span>
-                    {card.pending && (
-                      <span className={classes.pendingPill}>
-                        {card.pending}
-                      </span>
-                    )}
-                    <span className={classes.chev} aria-hidden>
-                      <IconChevronDown size={16} stroke={2.2} />
-                    </span>
-                  </button>
-                  {open && (
-                    <div className={classes.cardBody}>{card.content}</div>
-                  )}
-                </section>
-              );
-            })}
-            {footer}
+                        <span className={classes.cardTitles}>
+                          <span className={classes.cardTitle}>
+                            {card.title}
+                          </span>
+                          {!open && card.summary && (
+                            <span className={classes.cardSummary}>
+                              {card.summary}
+                            </span>
+                          )}
+                          {card.pending && (
+                            <span className={classes.pendingInline}>
+                              {card.pending}
+                            </span>
+                          )}
+                        </span>
+                        {unsavedIds.has(card.id) ? (
+                          <span className={classes.unsavedPill}>
+                            {tr("bookingModal.unsavedPill") as string}
+                          </span>
+                        ) : (
+                          card.pending && (
+                            <span className={classes.pendingPill}>
+                              {card.pending}
+                            </span>
+                          )
+                        )}
+                        <span className={classes.chev} aria-hidden>
+                          <IconChevronDown size={16} stroke={2.2} />
+                        </span>
+                      </button>
+                      {/* Closed cards stay mounted (hidden) so their unsaved edits survive. */}
+                      <div className={classes.cardBody} hidden={!open}>
+                        {card.content}
+                      </div>
+                    </section>
+                  );
+                })}
+                {footer}
+              </div>
+            </div>
+            {unsaved.edits.length > 0 && (
+              <div
+                className={classes.saveBar}
+                role="region"
+                aria-label={tr("bookingDetails.unsavedChanges") as string}
+              >
+                <span className={classes.saveDot} aria-hidden />
+                <span className={classes.saveText}>
+                  <strong>
+                    {tr("bookingDetails.unsavedChanges") as string}
+                  </strong>
+                  <span className={classes.saveWhere}>{unsavedLabels}</span>
+                </span>
+                <MainButton
+                  variant="default"
+                  onClick={unsaved.discardAll}
+                  disabled={unsaved.saving}
+                >
+                  {tr("bookingModal.discard") as string}
+                </MainButton>
+                <MainButton
+                  onClick={() => void unsaved.saveAll()}
+                  loading={unsaved.saving}
+                  disabled={!canSaveAll}
+                >
+                  {tr("bookingDetails.saveChanges") as string}
+                </MainButton>
+              </div>
+            )}
           </div>
-        </div>
-      </div>
-    </Modal>
+        </UnsavedEditsProvider>
+      </Modal>
+
+      <ConfirmModal
+        opened={confirmClose}
+        onClose={() => setConfirmClose(false)}
+        onConfirm={() => {
+          unsaved.discardAll();
+          setConfirmClose(false);
+          onClose();
+        }}
+        zIndex={400}
+        icon={<IconAlertTriangle size={20} />}
+        title={tr("bookingModal.closeConfirm.title") as string}
+        body={
+          tr("bookingModal.closeConfirm.body", {
+            sections: unsavedLabels,
+          }) as string
+        }
+        cancelLabel={tr("bookingModal.closeConfirm.keep") as string}
+        confirmLabel={tr("bookingModal.discard") as string}
+      />
+    </>
   );
 }

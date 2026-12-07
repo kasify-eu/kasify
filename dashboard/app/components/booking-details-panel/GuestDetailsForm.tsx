@@ -4,6 +4,7 @@ import { Grid } from "@mantine/core";
 import { EditableTextarea } from "~/components/editable-textarea";
 import { NumberStepper } from "~/components/number-stepper/number-stepper";
 import { UnsavedChangesBar } from "~/components/unsaved-changes-bar/unsaved-changes-bar";
+import { useUnsavedEdit } from "./unsaved-edits";
 import classes from "~/components/details-drawer/details-drawer.module.css";
 import { PAYMENT_TYPES, type PaymentType } from "~/types/bookings";
 import { paymentTypeLabel } from "~/lib/payment-types";
@@ -78,6 +79,16 @@ export function GuestDetailsForm({
   const handleCancel = () => {
     setFormData(initialData);
   };
+
+  // Inside the booking modal the modal's single save bar takes over.
+  const inModal = useUnsavedEdit("booking", {
+    label: t("bookingModal.section.booking") as string,
+    dirty: canEdit && dirty,
+    canSave: !contactMissing && !loading,
+    saving: loading,
+    save: handleSave,
+    discard: handleCancel,
+  });
 
   return (
     <div className={classes.section}>
@@ -217,7 +228,7 @@ export function GuestDetailsForm({
           style={{ marginTop: '14px' }}
       />
 
-      {canEdit && dirty && (
+      {canEdit && dirty && !inModal && (
         <UnsavedChangesBar
           onCancel={handleCancel}
           onSave={handleSave}
