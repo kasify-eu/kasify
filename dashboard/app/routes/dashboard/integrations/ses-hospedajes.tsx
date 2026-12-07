@@ -6,7 +6,6 @@ import {
   IconAlertTriangle,
   IconArrowLeft,
   IconBook,
-  IconCheck,
   IconExternalLink,
   IconEye,
   IconEyeOff,
@@ -25,23 +24,7 @@ export function meta() {
   return [{ title: "Kasify | SES Hospedajes" }];
 }
 
-const SEDE_URL = "https://sede.interior.gob.es";
-const AUTOFIRMA_URL = "https://firmaelectronica.gob.es/Home/Descargas.html";
 const GUIDE_URL = "https://docs.kasify.eu/es/setup/ses-hospedajes/registration";
-
-function Step({ n, title, children }: { n: number; title: string; children?: ReactNode }) {
-  return (
-    <li className={classes.step}>
-      <span className={classes.stepNumber} aria-hidden="true">
-        {n}
-      </span>
-      <div className={classes.stepBody}>
-        <h3 className={classes.stepTitle}>{title}</h3>
-        {children}
-      </div>
-    </li>
-  );
-}
 
 function Field({
   id,
@@ -180,70 +163,14 @@ export default function SesHospedajesIntegrationNew() {
             </p>
           </section>
 
-          <section className={classes.card} aria-labelledby="ses-register">
-            <div className={classes.cardHead}>
-              <h2 id="ses-register" className={classes.cardTitle}>
-                {t("sesConnect.register.title")}
-              </h2>
-              <span className={classes.cardMeta}>{t("sesConnect.register.time")}</span>
-            </div>
-
-            <div className={classes.prereq}>
-              <p className={classes.prereqTitle}>{t("sesConnect.register.before")}</p>
-              <ul className={classes.checklist}>
-                {(["id", "autofirma", "email", "data"] as const).map((k) => (
-                  <li key={k}>
-                    <IconCheck size={16} stroke={2.25} />
-                    <span>{t(`sesConnect.register.need.${k}`)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <ol className={classes.steps}>
-              <Step n={1} title={t("sesConnect.register.step1.title")}>
-                <p className={classes.stepText}>{t("sesConnect.register.step1.text")}</p>
-                <a href={SEDE_URL} target="_blank" rel="noreferrer" className={classes.external}>
-                  sede.interior.gob.es
-                  <IconExternalLink size={14} stroke={2} />
-                </a>
-              </Step>
-              <Step n={2} title={t("sesConnect.register.step2.title")}>
-                <p className={classes.stepText}>{t("sesConnect.register.step2.text")}</p>
-              </Step>
-              <Step n={3} title={t("sesConnect.register.step3.title")}>
-                <p className={classes.stepText}>{t("sesConnect.register.step3.text")}</p>
-                <p className={classes.callout} data-tone="danger">
-                  <IconAlertCircle size={16} stroke={2} />
-                  <span>{t("sesConnect.register.step3.webservice")}</span>
-                </p>
-              </Step>
-              <Step n={4} title={t("sesConnect.register.step4.title")}>
-                <p className={classes.stepText}>{t("sesConnect.register.step4.text")}</p>
-                <a href={AUTOFIRMA_URL} target="_blank" rel="noreferrer" className={classes.external}>
-                  AutoFirma
-                  <IconExternalLink size={14} stroke={2} />
-                </a>
-              </Step>
-              <Step n={5} title={t("sesConnect.register.step5.title")}>
-                <p className={classes.stepText}>{t("sesConnect.register.step5.text")}</p>
-              </Step>
-            </ol>
-
-            <p className={classes.callout}>
-              <IconAlertCircle size={16} stroke={2} />
-              <span>{t("sesConnect.register.regions")}</span>
-            </p>
-
-            <a href={GUIDE_URL} target="_blank" rel="noreferrer" className={classes.guideLink}>
-              <IconBook size={18} stroke={1.75} />
-              <span>
-                <strong>{t("sesConnect.register.guide.title")}</strong>
-                {t("sesConnect.register.guide.text")}
-              </span>
-              <IconExternalLink size={16} stroke={2} />
-            </a>
-          </section>
+          <a href={GUIDE_URL} target="_blank" rel="noreferrer" className={classes.guideLink}>
+            <IconBook size={18} stroke={1.75} />
+            <span>
+              <strong>{t("sesConnect.register.guide.title")}</strong>
+              {t("sesConnect.register.guide.text")}
+            </span>
+            <IconExternalLink size={16} stroke={2} />
+          </a>
         </div>
 
         <aside className={classes.side}>
