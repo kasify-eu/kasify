@@ -1,4 +1,4 @@
-/* Nuki connect page: a step-by-step guide next to the token form (list-kit look). */
+/* Integration connect pages (Nuki, SES Hospedajes): a step-by-step guide next to the form (list-kit look). */
 
 .back {
   align-self: flex-start;
@@ -37,6 +37,19 @@
   width: 40px;
   height: 40px;
   object-fit: contain;
+}
+
+.logoMark {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: #DC2626;
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
 }
 
 .headerText {
@@ -436,6 +449,243 @@
   color: #B45309;
 }
 
+/* ── Multi-card guide and multi-field forms (SES) ───── */
+
+.guide {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.guide .cardHead {
+  margin-bottom: 16px;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+}
+
+.fieldHint,
+.fieldWarning {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #64748B;
+}
+
+.fieldWarning {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  color: #B45309;
+}
+
+.fieldWarning svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* The SES email the credentials come in. */
+.mail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+}
+
+.mailIcon {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #EEF2FF;
+  color: var(--kasify-accent, #4F46E5);
+}
+
+.mailSubject {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0F172A;
+}
+
+.mailFrom {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: #64748B;
+}
+
+.mapping {
+  list-style: none;
+  margin: 12px 0 16px;
+  padding: 0;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.mapRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+}
+
+.mapRow + .mapRow {
+  border-top: 1px solid #F1F5F9;
+}
+
+.mapField {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #64748B;
+}
+
+.mapField strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0F172A;
+}
+
+.mapExample {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #F1F5F9;
+  color: #0F172A;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.callout svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.callout strong {
+  color: inherit;
+}
+
+.callout[data-tone="warning"] {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  color: #92400E;
+}
+
+.callout[data-tone="danger"] {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #991B1B;
+}
+
+.steps + .callout {
+  margin-top: 24px;
+}
+
+.prereq {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #F8FAFC;
+}
+
+.prereqTitle {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.checklist svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #059669;
+}
+
+.guideLink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid #C7D2FE;
+  background: #EEF2FF;
+  color: var(--kasify-accent, #4F46E5);
+  text-decoration: none;
+  transition: background 150ms;
+}
+
+.guideLink:hover {
+  background: #E0E7FF;
+}
+
+.guideLink > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: #475569;
+}
+
+.guideLink strong {
+  font-size: 14px;
+  color: #312E81;
+}
+
 @media (max-width: 62em) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
@@ -469,6 +719,12 @@
 
   .scope {
     grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .mapRow {
+    flex-direction: column;
+    align-items: flex-start;
     gap: 6px;
   }
 }

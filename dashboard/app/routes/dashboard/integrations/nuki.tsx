@@ -14,7 +14,7 @@ import {
 } from "@tabler/icons-react";
 import { ApiClient, ApiClientError, createApiConfig } from "~/lib/api-client";
 import { ListPage } from "~/components/list-kit";
-import classes from "./nuki-connect.module.css";
+import classes from "./connect.module.css";
 
 export function meta() {
   return [{ title: "Kasify | Nuki" }];
