@@ -39,6 +39,10 @@ data class PropertyPatch(
     val hasInternet: Boolean? = null,
     @SerialName("rooms_count")
     val roomsCount: Int? = null,
+    @SerialName("provides_hotel_services")
+    val providesHotelServices: Boolean? = null,
+    // ISO 4217; only EUR is accepted for now (400 booking_charges.unsupported_currency).
+    val currency: String? = null,
     @SerialName("checkin_time")
     val checkinTime: String? = null,
     @SerialName("checkout_time")

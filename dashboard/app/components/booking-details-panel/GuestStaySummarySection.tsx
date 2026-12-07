@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Grid } from "@mantine/core";
 import { EditableTextarea } from "~/components/editable-textarea";
 import { UnsavedChangesBar } from "~/components/unsaved-changes-bar/unsaved-changes-bar";
+import { useUnsavedEdit } from "./unsaved-edits";
 import classes from "~/components/details-drawer/details-drawer.module.css";
 
 export interface StaySummaryData {
@@ -11,7 +12,6 @@ export interface StaySummaryData {
 }
 
 interface GuestStaySummarySectionProps {
-  sectionNum: string;
   initialData: StaySummaryData;
   /** Job report from the linked cleaning task; null when there is no task or no report yet. */
   checkoutReport: string | null;
@@ -29,7 +29,6 @@ function toOption(value: boolean | null): WouldHostAgainOption {
 }
 
 export function GuestStaySummarySection({
-  sectionNum,
   initialData,
   checkoutReport,
   onSave,
@@ -65,14 +64,18 @@ export function GuestStaySummarySection({
     setReviewNotes(initialData.reviewNotes);
   };
 
+  // Inside the booking modal the modal's single save bar takes over.
+  const inModal = useUnsavedEdit("summary", {
+    label: t("bookingDetails.staySummary") as string,
+    dirty,
+    canSave: !loading,
+    saving: loading,
+    save: handleSave,
+    discard: handleCancel,
+  });
+
   return (
     <div className={classes.section}>
-      <div className={classes.sectionHead}>
-        <div className={classes.sectionLabel}>
-          <span className={classes.num}>{sectionNum}</span>
-          {t("bookingDetails.staySummary") as string}
-        </div>
-      </div>
 
       <Grid gutter={{ base: 14, sm: 20 }}>
         <Grid.Col span={6}>
@@ -119,7 +122,7 @@ export function GuestStaySummarySection({
         style={{ marginTop: 14 }}
       />
 
-      {dirty && (
+      {dirty && !inModal && (
         <UnsavedChangesBar
           onCancel={handleCancel}
           onSave={handleSave}

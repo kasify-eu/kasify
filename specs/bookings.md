@@ -6,7 +6,7 @@ summary: >-
   rules and side effects of each.
 status: draft
 owners: [api]
-last_reviewed: 2026-12-02
+last_reviewed: 2026-12-06
 paths:
   - "api/src/main/kotlin/**/*Booking*.kt"
   - "api/src/main/kotlin/jobs/CalendarImportJob.kt"
@@ -28,7 +28,7 @@ tests:
   - api/src/test/kotlin/jobs/CalendarImportJobTest.kt
   - api/src/test/kotlin/db/BookingsRepositoryTest.kt
   - api/src/test/kotlin/db/BookingsDateOverlapFilterTest.kt
-related: [ses-hospedajes, tasks, smart-locks, crew-access, checkin]
+related: [ses-hospedajes, tasks, smart-locks, crew-access, checkin, booking-charges]
 ---
 
 # Bookings
@@ -112,7 +112,7 @@ List and read bookings, with fields filtered by the caller's role.
 - API: `GET /v1/bookings`, `GET /v1/properties/{id}/bookings`,
   `GET /v1/properties/{id}/bookings/current`, `GET /v1/bookings/{id}`
 - **Rules**
-  - **Owner:** all fields.
+  - **Owner:** all fields, including `charges` (booking-charges CHG-001).
   - **Manager:** `MANAGER`-level fields, PII included, but no owner-only fields such as
     guest review notes.
   - **Staff:** bookings without PII.
@@ -155,6 +155,8 @@ The owner changes a booking's dates, guest details, counts or notes.
   - Changing dates or times moves the booking's smart-lock access codes to the new window.
     Best-effort. The cleaning task isn't moved (see *Gaps*).
   - Every edit bumps `updated_at`, the SES rejected-alta retry watermark (see ses-hospedajes).
+  - Changing the dates recalculates the booking's charges and their VAT (booking-charges
+    CHG-007). Best-effort.
 - **Gaps**
   - No overlap check: moving dates can create a double booking.
   - Changing the check-out doesn't move the cleaning task (the sync does, BOOK-005).
@@ -239,6 +241,7 @@ Kasify mirrors bookings from each property's channel calendars.
     - If the check-out moved, the booking's cleaning tasks shift by the same number of days and
       keep their times. Only pending ones dated on or after the old check-out: started or
       completed cleanings and mid-stay ones stay put.
+    - The booking's charges are recalculated (booking-charges CHG-007).
 - **Gaps**
   - `last_sync_at` was never written before 2026-11-30 and wasn't backfilled: an older booking counts
     as imported once the first sync sees it in the feed.

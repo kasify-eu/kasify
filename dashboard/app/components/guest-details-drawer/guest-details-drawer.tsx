@@ -1,7 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Drawer, Menu } from "@mantine/core";
-import { IconDotsVertical, IconPencil, IconTrash } from "@tabler/icons-react";
+import { Menu, Modal } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
+import {
+  IconChevronLeft,
+  IconChevronRight,
+  IconDotsVertical,
+  IconPencil,
+  IconTrash,
+} from "@tabler/icons-react";
 import type { Guest } from "~/types/bookings";
 import type { GuestRegistrationRequest } from "~/types/checkin";
 import classes from "./guest-details-drawer.module.css";
@@ -65,10 +72,19 @@ export interface GuestDetailsDrawerProps {
    * Surfaces the SES "parentesco" Select for adult guests in the edit form.
    */
   bookingHasMinors?: boolean;
+  /**
+   * Strip under the header that places the guest: the stay and a link to the booking
+   * (from the guests list) or a way back to the booking (stacked on the booking modal).
+   */
+  context?: ReactNode;
+  /** Step to the previous / next guest of the same booking; omitted at either end. */
+  onPrev?: () => void;
+  onNext?: () => void;
 }
 
 /**
- * Right-side drawer for guest details. Three modes:
+ * Centered modal for guest details, the same from the guests list and stacked on top of
+ * the booking modal. Three modes:
  *   - `view`     — read-only sections; owner sees an Edit button in the header
  *   - `edit`     — form pre-filled with the guest's current values
  *   - `create`   — empty form, used to register a pending guest manually
@@ -89,8 +105,12 @@ export function GuestDetailsDrawer({
   slotIndex,
   totalSlots,
   bookingHasMinors = false,
+  context,
+  onPrev,
+  onNext,
 }: GuestDetailsDrawerProps) {
   const { t } = useTranslation();
+  const isMobile = useMediaQuery("(max-width: 48em)") ?? false;
 
   // Local mode so the user can flip view → edit without remounting the drawer.
   // Synced from the prop when the drawer (re-)opens.
@@ -133,124 +153,163 @@ export function GuestDetailsDrawer({
 
   return (
     <>
-    <Drawer
-      opened={opened}
-      onClose={onClose}
-      position="right"
-      size={540}
-      withCloseButton={false}
-      padding={0}
-      // 250 layers above the booking drawer (Mantine modal default = 200) while
-      // staying below the popover/combobox layer (300) — otherwise Mantine Select
-      // dropdowns render behind the drawer and appear empty.
-      zIndex={250}
-      overlayProps={{ backgroundOpacity: 0.18 }}
-      classNames={{ root: "guest-details-drawer-overlay" }}
-      styles={{
-        body: { padding: 0, height: "100%", display: "flex", flexDirection: "column" },
-        content: { display: "flex", flexDirection: "column" },
-      }}
-    >
-      <div className={classes.panel}>
-        {localMode === "create" ? (
-          <CreateHeader
-            title={createSubtitle ?? (t("guestDetailsDrawer.createDefaultTitle") as string)}
-            bookingCode={bookingCode}
-            onClose={onClose}
-          />
-        ) : guest ? (
-          <GuestDetailsHeader
-            guest={guest}
-            isRegistered={isRegistered}
-            sesSubmittedAt={sesSubmittedAt}
-            bookingCode={bookingCode}
-            onClose={onClose}
-            rightActions={
-              (canEdit || canDelete) && localMode === "view" ? (
-                <Menu position="bottom-end" withinPortal zIndex={400}>
-                  <Menu.Target>
+      <Modal
+        opened={opened}
+        onClose={onClose}
+        centered
+        size={540}
+        radius={isMobile ? 0 : 22}
+        fullScreen={isMobile}
+        withCloseButton={false}
+        padding={0}
+        // 250 layers above the booking modal (Mantine modal default = 200) while
+        // staying below the popover/combobox layer (300) — otherwise Mantine Select
+        // dropdowns render behind it and appear empty.
+        zIndex={250}
+        transitionProps={{ transition: "pop", duration: 140 }}
+        overlayProps={{ backgroundOpacity: 0.28, blur: 1 }}
+        classNames={{ content: classes.modalContent, body: classes.modalBody }}
+      >
+        <div className={classes.panel}>
+          {localMode === "create" ? (
+            <CreateHeader
+              title={
+                createSubtitle ??
+                (t("guestDetailsDrawer.createDefaultTitle") as string)
+              }
+              bookingCode={bookingCode}
+              onClose={onClose}
+            />
+          ) : guest ? (
+            <GuestDetailsHeader
+              guest={guest}
+              isRegistered={isRegistered}
+              sesSubmittedAt={sesSubmittedAt}
+              bookingCode={bookingCode}
+              onClose={onClose}
+              rightActions={
+                <>
+                  {(onPrev || onNext) && localMode === "view" && (
+                    <div className={classes.stepper}>
+                      <button
+                        type="button"
+                        className={classes.iconBtn}
+                        onClick={onPrev}
+                        disabled={!onPrev}
+                        aria-label={t("guestDetailsDrawer.prevGuest") as string}
+                      >
+                        <IconChevronLeft stroke={2} />
+                      </button>
+                      <button
+                        type="button"
+                        className={classes.iconBtn}
+                        onClick={onNext}
+                        disabled={!onNext}
+                        aria-label={t("guestDetailsDrawer.nextGuest") as string}
+                      >
+                        <IconChevronRight stroke={2} />
+                      </button>
+                    </div>
+                  )}
+                  {canEdit && !sesLocked && localMode === "view" && (
                     <button
                       type="button"
                       className={classes.iconBtn}
-                      aria-label={t("guestDetailsDrawer.options") as string}
+                      onClick={() => setLocalMode("edit")}
+                      aria-label={t("guestDetailsDrawer.edit") as string}
+                      title={t("guestDetailsDrawer.edit") as string}
                     >
-                      <IconDotsVertical stroke={2} />
+                      <IconPencil stroke={2} />
                     </button>
-                  </Menu.Target>
-                  <Menu.Dropdown>
-                    {sesLocked && (
-                      <Menu.Label>
-                        {t("guestDetailsDrawer.sesLockedHint") as string}
-                      </Menu.Label>
-                    )}
-                    {canEdit && (
-                      <Menu.Item
-                        leftSection={<IconPencil size={16} />}
-                        disabled={sesLocked}
-                        onClick={() => setLocalMode("edit")}
-                      >
-                        {t("guestDetailsDrawer.edit") as string}
-                      </Menu.Item>
-                    )}
-                    {canDelete && (
-                      <Menu.Item
-                        color="red"
-                        leftSection={<IconTrash size={16} />}
-                        disabled={sesLocked}
-                        onClick={() => setDeleteConfirmOpened(true)}
-                      >
-                        {t("guestDetailsDrawer.delete") as string}
-                      </Menu.Item>
-                    )}
-                  </Menu.Dropdown>
-                </Menu>
-              ) : null
-            }
-          />
-        ) : null}
-
-        {isForm ? (
-          <GuestEditForm
-            guest={localMode === "edit" ? guest : null}
-            loading={saving}
-            submitError={submitError}
-            bookingHasMinors={bookingHasMinors}
-            onSubmit={(data) => onSave?.(data)}
-            onCancel={() => {
-              if (localMode === "edit") {
-                setLocalMode("view");
-              } else {
-                onClose();
+                  )}
+                  {(canEdit || canDelete) && localMode === "view" ? (
+                    <Menu position="bottom-end" withinPortal zIndex={400}>
+                      <Menu.Target>
+                        <button
+                          type="button"
+                          className={classes.iconBtn}
+                          aria-label={t("guestDetailsDrawer.options") as string}
+                        >
+                          <IconDotsVertical stroke={2} />
+                        </button>
+                      </Menu.Target>
+                      <Menu.Dropdown>
+                        {sesLocked && (
+                          <Menu.Label>
+                            {t("guestDetailsDrawer.sesLockedHint") as string}
+                          </Menu.Label>
+                        )}
+                        {canEdit && (
+                          <Menu.Item
+                            leftSection={<IconPencil size={16} />}
+                            disabled={sesLocked}
+                            onClick={() => setLocalMode("edit")}
+                          >
+                            {t("guestDetailsDrawer.edit") as string}
+                          </Menu.Item>
+                        )}
+                        {canDelete && (
+                          <Menu.Item
+                            color="red"
+                            leftSection={<IconTrash size={16} />}
+                            disabled={sesLocked}
+                            onClick={() => setDeleteConfirmOpened(true)}
+                          >
+                            {t("guestDetailsDrawer.delete") as string}
+                          </Menu.Item>
+                        )}
+                      </Menu.Dropdown>
+                    </Menu>
+                  ) : null}
+                </>
               }
-            }}
-          />
-        ) : guest ? (
-          <div className={classes.body}>
-            <PersonalSection guest={guest} sectionNum="01" />
-            <DocumentSection guest={guest} sectionNum="02" />
-            <ResidenceSection guest={guest} sectionNum="03" />
-            <ContactSection guest={guest} sectionNum="04" />
-          </div>
-        ) : (
-          <div className={classes.empty}>
-            {t("guestDetailsDrawer.empty") as string}
-          </div>
-        )}
-      </div>
-    </Drawer>
+            />
+          ) : null}
 
-    <ConfirmModal
-      opened={deleteConfirmOpened}
-      onClose={() => setDeleteConfirmOpened(false)}
-      onConfirm={handleConfirmDelete}
-      loading={deleting}
-      zIndex={400}
-      icon={<IconTrash size={20} />}
-      title={t("guestDetailsDrawer.deleteConfirmTitle") as string}
-      body={t("guestDetailsDrawer.deleteConfirmBody") as string}
-      cancelLabel={t("common.cancel") as string}
-      confirmLabel={t("guestDetailsDrawer.delete") as string}
-    />
+          {context && <div className={classes.context}>{context}</div>}
+
+          {isForm ? (
+            <GuestEditForm
+              guest={localMode === "edit" ? guest : null}
+              loading={saving}
+              submitError={submitError}
+              bookingHasMinors={bookingHasMinors}
+              onSubmit={(data) => onSave?.(data)}
+              onCancel={() => {
+                if (localMode === "edit") {
+                  setLocalMode("view");
+                } else {
+                  onClose();
+                }
+              }}
+            />
+          ) : guest ? (
+            <div className={classes.body}>
+              <PersonalSection guest={guest} sectionNum="01" />
+              <DocumentSection guest={guest} sectionNum="02" />
+              <ResidenceSection guest={guest} sectionNum="03" />
+              <ContactSection guest={guest} sectionNum="04" />
+            </div>
+          ) : (
+            <div className={classes.empty}>
+              {t("guestDetailsDrawer.empty") as string}
+            </div>
+          )}
+        </div>
+      </Modal>
+
+      <ConfirmModal
+        opened={deleteConfirmOpened}
+        onClose={() => setDeleteConfirmOpened(false)}
+        onConfirm={handleConfirmDelete}
+        loading={deleting}
+        zIndex={400}
+        icon={<IconTrash size={20} />}
+        title={t("guestDetailsDrawer.deleteConfirmTitle") as string}
+        body={t("guestDetailsDrawer.deleteConfirmBody") as string}
+        cancelLabel={t("common.cancel") as string}
+        confirmLabel={t("guestDetailsDrawer.delete") as string}
+      />
     </>
   );
 }
@@ -276,7 +335,11 @@ function CreateHeader({
           {bookingCode && (
             <div className={classes.pillRow}>
               <span className={classes.pill}>
-                {t("guestDetailsDrawer.bookingCode", { code: bookingCode }) as string}
+                {
+                  t("guestDetailsDrawer.bookingCode", {
+                    code: bookingCode,
+                  }) as string
+                }
               </span>
             </div>
           )}

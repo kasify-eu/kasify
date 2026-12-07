@@ -14,6 +14,7 @@ import {
   IconId,
   IconMapPin,
   IconPhoto,
+  IconReceiptTax,
   IconSparkles,
   IconTrash,
   IconUpload,
@@ -160,6 +161,7 @@ export default function PropertySettings() {
       defaultCleanerId: property?.default_cleaner?.id ?? "",
       checkinTime: toTimeInputValue(property?.checkin_time),
       checkoutTime: toTimeInputValue(property?.checkout_time),
+      providesHotelServices: property?.provides_hotel_services ?? false,
     },
     validate: {
       name: (value) =>
@@ -198,6 +200,9 @@ export default function PropertySettings() {
         !value || isValidUrl(value) ? null : t("propertySettings.validateUrl"),
     },
   });
+
+  // Owners and managers get the tax fields (only the owner can save this page).
+  const canEditTaxes = property?.provides_hotel_services != null;
 
   const focusField = (field: FieldKey) => {
     const el = document.getElementById(FIELD_IDS[field]);
@@ -240,7 +245,7 @@ export default function PropertySettings() {
         file,
       );
       setCoverImageUrl(response.data.url);
-      showSuccessToast(t("propertySettings.coverImageSuccess"), "✓");
+      showSuccessToast(t("propertySettings.coverImageSuccess"));
     } catch {
       showErrorToast(t("propertySettings.coverImageError"));
     } finally {
@@ -257,7 +262,7 @@ export default function PropertySettings() {
       const apiClient = ApiClient.createFromBrowser(createApiConfig());
       await apiClient.deletePropertyCoverImage(property.id);
       setCoverImageUrl(null);
-      showSuccessToast(t("propertySettings.coverImageRemoved"), "✓");
+      showSuccessToast(t("propertySettings.coverImageRemoved"));
     } catch {
       showErrorToast(t("propertySettings.coverImageRemoveError"));
     } finally {
@@ -302,6 +307,8 @@ export default function PropertySettings() {
         default_cleaner_id: values.defaultCleanerId || undefined,
         checkin_time: fromTimeInputValue(values.checkinTime) ?? undefined,
         checkout_time: fromTimeInputValue(values.checkoutTime) ?? undefined,
+        // Only the owner gets this field; omitting it keeps the stored value.
+        provides_hotel_services: canEditTaxes ? values.providesHotelServices : undefined,
       };
       if (values.countryCode === SPAIN_ALPHA3) {
         payload.province_id = values.provinceId;
@@ -310,7 +317,7 @@ export default function PropertySettings() {
         payload.city = values.cityText;
       }
       await apiClient.updateProperty(property.id, payload);
-      showSuccessToast(t("propertySettings.saveSuccess"), "✓");
+      showSuccessToast(t("propertySettings.saveSuccess"));
       navigate(`/properties/${property.id}`);
     } catch (err) {
       // Translate the stable error code; never show the backend's English message.
@@ -597,6 +604,30 @@ export default function PropertySettings() {
             )}
           </Box>
         </FormSection>
+
+        {canEditTaxes && (
+          <FormSection
+            icon={IconReceiptTax}
+            title={t("propertySettings.sectionTaxes")}
+            description={t("propertySettings.sectionTaxesDescription")}
+          >
+            <Switch
+              label={t("propertySettings.fieldProvidesHotelServices")}
+              description={t("propertySettings.fieldProvidesHotelServicesDescription")}
+              checked={form.values.providesHotelServices}
+              onChange={(e) => form.setFieldValue("providesHotelServices", e.currentTarget.checked)}
+              size="md"
+              color="var(--kasify-accent, #4F46E5)"
+              styles={{
+                label: { fontSize: 13, fontWeight: 500, color: "var(--kasify-ink-2, #334155)", paddingBottom: 0 },
+                description: { fontSize: 12.5, marginBottom: 0 },
+              }}
+            />
+            {property.tax_region_code && (
+              <p className="mt-1.5 text-[12.5px] text-amber-700">{t("propertySettings.taxRegionNotSupported")}</p>
+            )}
+          </FormSection>
+        )}
 
         <FormSection
           icon={IconCalendarShare}

@@ -183,4 +183,39 @@ object Errors {
     const val CODE_TASK_ASSIGNEE_NOT_IN_PROPERTY = "task.assignee_not_in_property"
     const val ERROR_TASK_ASSIGNEE_NOT_IN_PROPERTY =
         "The assignee must be an owner or crew member of this property"
+
+    // Booking charges and VAT (CHG-*). Returned to the frontend for translated error display.
+    const val CODE_BOOKING_CHARGES_STAY_LINE_REQUIRED = "booking_charges.stay_line_required"
+    const val ERROR_BOOKING_CHARGES_STAY_LINE_REQUIRED = "Charges need exactly one line of type 'stay'"
+    const val CODE_BOOKING_CHARGES_DUPLICATE_LINE_TYPE = "booking_charges.duplicate_line_type"
+    const val ERROR_BOOKING_CHARGES_DUPLICATE_LINE_TYPE = "Charges can have at most one line of type 'tourist_tax'"
+    const val CODE_BOOKING_CHARGES_DESCRIPTION_REQUIRED = "booking_charges.description_required"
+    const val ERROR_BOOKING_CHARGES_DESCRIPTION_REQUIRED = "Lines of type 'extra' need a description"
+    const val CODE_BOOKING_CHARGES_EXEMPTION_REASON_REQUIRED = "booking_charges.exemption_reason_required"
+    const val ERROR_BOOKING_CHARGES_EXEMPTION_REASON_REQUIRED =
+        "An exempt line needs an exemption_reason, and a taxable line can't have one"
+    const val CODE_BOOKING_CHARGES_CATEGORY_FIXED_FOR_TYPE = "booking_charges.category_fixed_for_type"
+    const val ERROR_BOOKING_CHARGES_CATEGORY_FIXED_FOR_TYPE =
+        "Lines of type 'stay' and 'tourist_tax' always use the category 'accommodation_and_services'"
+    const val CODE_BOOKING_CHARGES_UNSUPPORTED_CURRENCY = "booking_charges.unsupported_currency"
+    const val ERROR_BOOKING_CHARGES_UNSUPPORTED_CURRENCY = "Only EUR is supported as currency"
+    const val CODE_BOOKING_CHARGES_INVALID = "booking_charges.invalid"
+    const val CODE_BOOKING_CHARGES_NOT_FOUND = "booking_charges.not_found"
+    const val ERROR_BOOKING_CHARGES_NOT_FOUND = "This booking has no charges"
+    const val CODE_BOOKING_CHARGES_OWNER_STAY = "booking_charges.owner_stay"
+    const val ERROR_BOOKING_CHARGES_OWNER_STAY = "An owner stay has no cost, so it has no charges"
+    const val CODE_BOOKING_CHARGES_NO_TAX_RATE = "booking_charges.no_tax_rate"
+    const val ERROR_BOOKING_CHARGES_NO_TAX_RATE =
+        "No tax rate is configured for this category in the property's country or region"
+    const val ERROR_BOOKING_CHARGES_NO_TAX_RATE_SPECIAL_REGION =
+        "The Canary Islands, Ceuta and Melilla are not supported yet"
+    const val CODE_BOOKING_CHARGES_NOT_TAXED_ON_DATE = "booking_charges.not_taxed_on_date"
+    const val ERROR_BOOKING_CHARGES_NOT_TAXED_ON_DATE =
+        "A line is set to taxable, but its category isn't taxed yet on the tax point date"
+    const val CODE_BOOKING_CHARGES_LOCKED = "booking_charges.locked"
+    const val ERROR_BOOKING_CHARGES_LOCKED = "These charges are already invoiced and can't be changed"
+
+    // Reports
+    const val CODE_REPORTS_INVALID_RANGE = "reports.invalid_range"
+    const val ERROR_REPORTS_INVALID_RANGE = "'from' and 'to' are required ISO dates, 'from' not after 'to' and the range at most one year long"
 }

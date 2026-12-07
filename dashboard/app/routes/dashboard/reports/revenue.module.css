@@ -1,0 +1,109 @@
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+@media (max-width: 700px) {
+  .tiles {
+    grid-template-columns: 1fr;
+  }
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  background: #fff;
+  border: 1px solid var(--mantine-color-gray-2);
+  border-radius: 14px;
+}
+.tileLabel {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+  color: var(--mantine-color-gray-6);
+}
+.tileValue {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--mantine-color-dark-9);
+}
+.tileSub {
+  font-size: 12px;
+  color: var(--mantine-color-gray-6);
+}
+
+.notice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  background: var(--mantine-color-yellow-0);
+  color: color-mix(in oklab, var(--mantine-color-yellow-6) 55%, black);
+}
+.notice svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  background: #fff;
+  border: 1px solid var(--mantine-color-gray-2);
+  border-radius: 14px;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.table th,
+.table td {
+  padding: 10px 14px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--mantine-color-gray-2);
+}
+.table th {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+  color: var(--mantine-color-gray-6);
+  background: var(--mantine-color-gray-0);
+}
+.table tfoot td {
+  font-weight: 700;
+  border-bottom: 0;
+  border-top: 1px solid var(--mantine-color-gray-3);
+}
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.rates {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--mantine-color-gray-6);
+}
+
+.empty,
+.error {
+  padding: 24px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--mantine-color-gray-6);
+}
+.footnote {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--mantine-color-gray-6);
+}

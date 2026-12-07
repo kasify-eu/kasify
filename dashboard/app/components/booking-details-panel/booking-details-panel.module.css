@@ -313,3 +313,359 @@
   justify-content: flex-end;
   padding: 20px 0;
 }
+
+/* ----- charges (amounts and VAT) ----- */
+.chargesActions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chargeLines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.chargeLine {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 17px;
+  border-bottom: 1px solid #d5dae6;
+}
+.chargeLineMain {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.chargeLineLabel {
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chargeLineVat {
+  font-size: 12px;
+  color: var(--mantine-color-gray-6);
+}
+.chargeLineAmount {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Totals box: the amounts end where the form's amount column ends (1px border + 16px padding). */
+.chargeTotals {
+  margin: 14px 0 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #d5dae6;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.chargeTotals > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 16px;
+  font-size: 13px;
+  color: var(--mantine-color-gray-7);
+}
+.chargeTotals dt,
+.chargeTotals dd {
+  margin: 0;
+}
+.chargeTotals dd {
+  font-variant-numeric: tabular-nums;
+}
+.chargeTotals > .chargeVatRow {
+  background: #f1f3f9;
+  border-top: 1px solid #e3e7f0;
+}
+.chargeTotals > .chargeTotalRow {
+  padding: 11px 16px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #312e81;
+  background: #e0e7ff;
+  border-top: 1px solid #c7d2fe;
+}
+.chargeTotals > .chargeAfterTotal {
+  border-top: 1px solid #e3e7f0;
+}
+
+.chargeWarning {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  background: var(--mantine-color-yellow-0);
+  color: color-mix(in oklab, var(--mantine-color-yellow-6) 55%, black);
+}
+.chargeWarning svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.chargesActions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+/* One row per line: concept | VAT | amount. The amount column ends where the totals end. */
+/* The editable part, set apart from the rest of the card. */
+.chargesPanel {
+  padding: 14px 16px 4px;
+  border: 1px solid #d5dae6;
+  border-radius: 14px;
+  background: #f7f8fc;
+}
+.chargesPanel :is(input, select):not(:focus) {
+  background: #fff;
+  border-color: #d5dae6;
+}
+.chargesPanel :is(input, select):hover:not(:focus) {
+  background: #fff;
+  border-color: #a5b4fc;
+}
+.chargesForm {
+  --charge-cols: minmax(0, 1fr) minmax(170px, 230px) 130px;
+  display: flex;
+  flex-direction: column;
+}
+.chargeHeadRow,
+.chargeEditRow {
+  display: grid;
+  grid-template-columns: var(--charge-cols);
+  column-gap: 12px;
+  align-items: center;
+}
+.chargeHeadRow {
+  padding: 0 0 6px;
+  border-bottom: 1px solid #c4cad8;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mantine-color-gray-6);
+}
+.chargeHeadRow > :last-child {
+  text-align: right;
+}
+.chargeEditRow {
+  row-gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid #d5dae6;
+}
+.chargeEditConcept {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.chargeEditConcept > input {
+  flex: 1;
+  min-width: 0;
+}
+.chargeEditType {
+  font-size: 14px;
+  font-weight: 600;
+}
+.chargeEditVat {
+  font-size: 13px;
+}
+.chargeEditLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.chargeEditHint {
+  font-size: 11.5px;
+  color: var(--mantine-color-gray-6);
+}
+.chargeAmountInput {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.chargeAmountInput[aria-invalid="true"] {
+  border-color: var(--mantine-color-red-6);
+}
+.chargeEditCategory {
+  grid-column: 1;
+  font-size: 12.5px;
+}
+.chargeComputed {
+  grid-column: 2 / 4;
+  justify-self: end;
+  font-size: 12px;
+  color: var(--mantine-color-gray-6);
+  font-variant-numeric: tabular-nums;
+}
+
+.chargesTaxPoint {
+  display: grid;
+  grid-template-columns: auto 180px auto;
+  align-items: center;
+  justify-content: start;
+  column-gap: 12px;
+  margin: 0 0 16px;
+}
+.chargesTaxPoint > label {
+  margin: 0;
+}
+
+@media (max-width: 48em) {
+  .chargesForm {
+    --charge-cols: minmax(0, 1fr) 120px;
+  }
+  .chargeHeadRow > :nth-child(2),
+  .chargeEditBlank {
+    display: none;
+  }
+  .chargeEditVat {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .chargeEditCategory,
+  .chargeComputed {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .chargesTaxPoint {
+    grid-template-columns: 1fr;
+    row-gap: 4px;
+  }
+}
+
+.chargesAddRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid #d5dae6;
+}
+.chargesAddBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px dashed var(--mantine-color-gray-4);
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--mantine-color-gray-7);
+}
+.chargesAddBtn:hover {
+  background: var(--mantine-color-gray-1);
+  color: var(--mantine-color-dark-9);
+}
+
+.chargesFieldHelp {
+  font-size: 11px;
+  color: var(--mantine-color-gray-6);
+}
+.chargesError {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  color: var(--mantine-color-red-7);
+}
+
+/* ----- booking modal card helpers ----- */
+.cardDivider {
+  height: 1px;
+  background: #eef0f6;
+  margin: 20px 0;
+}
+.sesStack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cardEmpty {
+  margin: 0;
+  font-size: 13.5px;
+  color: #64748b;
+}
+
+.chargesForm > :last-child {
+  border-bottom: 0;
+}
+.chargesPanel .chargesAddBtn {
+  background: #fff;
+}
+
+.chargeTotals > .chargeNetRow {
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #065f46;
+  background: #d1fae5;
+  border-top: 1px solid #a7f3d0;
+}
+
+/* Copy button inside the read-only localizador box. */
+.codeCopy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px -4px 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+}
+.codeCopy:hover {
+  background: #e0e7ff;
+  color: #4f46e5;
+}
+
+/* ----- read-only values: a flat, muted box, so they still read as fields ----- */
+.readValue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #f1f3f8;
+  border: 1px solid transparent;
+  font-size: 14px;
+  font-weight: 500;
+  color: #334155;
+  min-width: 0;
+}
+.readValue[data-mono] {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+}
+.readValue[data-multiline] {
+  align-items: flex-start;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.readValueText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.readLock {
+  flex-shrink: 0;
+  color: #94a3b8;
+}
+.readValue[data-multiline] .readLock {
+  margin-top: 3px;
+}

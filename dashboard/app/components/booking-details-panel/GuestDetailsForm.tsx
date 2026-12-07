@@ -4,8 +4,10 @@ import { Grid } from "@mantine/core";
 import { EditableTextarea } from "~/components/editable-textarea";
 import { NumberStepper } from "~/components/number-stepper/number-stepper";
 import { UnsavedChangesBar } from "~/components/unsaved-changes-bar/unsaved-changes-bar";
+import { useUnsavedEdit } from "./unsaved-edits";
 import classes from "~/components/details-drawer/details-drawer.module.css";
 import { PAYMENT_TYPES, type PaymentType } from "~/types/bookings";
+import { ReadOnlyField } from "./ReadOnlyField";
 import { paymentTypeLabel } from "~/lib/payment-types";
 
 interface GuestFormData {
@@ -21,7 +23,6 @@ interface GuestFormData {
 }
 
 interface GuestDetailsFormProps {
-  sectionNum: string;
   initialData: GuestFormData;
   onSave: (data: GuestFormData) => Promise<void>;
   loading?: boolean;
@@ -31,10 +32,12 @@ interface GuestDetailsFormProps {
   contactRequired?: boolean;
   /** Owner stays have no cost: their payment type is always "none" and can't be changed. */
   paymentTypeLocked?: boolean;
+  /** False when the API left the field out for this role (staff, contractors). */
+  showContact?: boolean;
+  showPaymentType?: boolean;
 }
 
 export function GuestDetailsForm({
-  sectionNum,
   initialData,
   onSave,
   loading = false,
@@ -43,6 +46,8 @@ export function GuestDetailsForm({
   showLastName = true,
   contactRequired = false,
   paymentTypeLocked = false,
+  showContact = true,
+  showPaymentType = true,
 }: GuestDetailsFormProps) {
   const { t } = useTranslation();
   const [formData, setFormData] = useState(initialData);
@@ -81,20 +86,18 @@ export function GuestDetailsForm({
     setFormData(initialData);
   };
 
+  // Inside the booking modal the modal's single save bar takes over.
+  const inModal = useUnsavedEdit("booking", {
+    label: t("bookingModal.section.booking") as string,
+    dirty: canEdit && dirty,
+    canSave: !contactMissing && !loading,
+    saving: loading,
+    save: handleSave,
+    discard: handleCancel,
+  });
+
   return (
     <div className={classes.section}>
-      <div className={classes.sectionHead}>
-        <div className={classes.sectionLabel}>
-          <span className={classes.num}>{sectionNum}</span>
-          {t("bookingDetails.guestDetails") as string}
-        </div>
-        {!canEdit && (
-          <span className={classes.pill}>
-            <span className="dotp" />
-            {t("bookingDetails.readOnly") as string}
-          </span>
-        )}
-      </div>
 
       <Grid gutter={{ base: 14, sm: 20 }}>
         {showFirstName && (
@@ -133,6 +136,7 @@ export function GuestDetailsForm({
         )}
       </Grid>
 
+      {showContact && (
       <Grid gutter={{ base: 14, sm: 20 }} mt={14}>
         <Grid.Col span={6}>
           <div className={classes.field}>
@@ -168,6 +172,7 @@ export function GuestDetailsForm({
           </div>
         </Grid.Col>
       </Grid>
+      )}
 
       <Grid gutter={10} mt={14}>
         <Grid.Col span={4}>
@@ -196,6 +201,7 @@ export function GuestDetailsForm({
         </Grid.Col>
       </Grid>
 
+      {showPaymentType && (
       <Grid gutter={{ base: 14, sm: 20 }} mt={14}>
         <Grid.Col span={6}>
           <div className={classes.field}>
@@ -218,7 +224,15 @@ export function GuestDetailsForm({
           </div>
         </Grid.Col>
       </Grid>
+      )}
 
+      {!canEdit ? (
+        <div style={{ marginTop: "14px" }}>
+          <ReadOnlyField label={t("bookingDetails.specialRequests") as string} multiline>
+            {formData.specialRequests || "—"}
+          </ReadOnlyField>
+        </div>
+      ) : (
       <EditableTextarea
           label={t("bookingDetails.specialRequests") as string}
           value={formData.specialRequests}
@@ -230,8 +244,9 @@ export function GuestDetailsForm({
           }}
           style={{ marginTop: '14px' }}
       />
+      )}
 
-      {canEdit && dirty && (
+      {canEdit && dirty && !inModal && (
         <UnsavedChangesBar
           onCancel={handleCancel}
           onSave={handleSave}

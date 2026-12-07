@@ -5,6 +5,7 @@ import eu.kasify.config.TelegramConfig
 import eu.kasify.db.AdminOverviewRepository
 import eu.kasify.db.ApiTokensRepository
 import eu.kasify.db.BookingAccessCodesRepository
+import eu.kasify.db.BookingChargesRepository
 import eu.kasify.db.BookingsRepository
 import eu.kasify.db.CalendarEventsRepository
 import eu.kasify.db.FilesRepository
@@ -21,6 +22,7 @@ import eu.kasify.db.SesCommunicationsRepository
 import eu.kasify.db.SesHospedajesSubmissionsRepository
 import eu.kasify.db.SmartlocksRepository
 import eu.kasify.db.TasksRepository
+import eu.kasify.db.TaxRatesRepository
 import eu.kasify.db.UserTelegramLinksRepository
 import eu.kasify.db.UsersRepository
 import eu.kasify.plugins.PluginFactory
@@ -40,6 +42,7 @@ import eu.kasify.security.JWTSecurity
 import eu.kasify.services.ApiTokenService
 import eu.kasify.services.AuthorizationService
 import eu.kasify.services.BookingCancellationService
+import eu.kasify.services.BookingChargesService
 import eu.kasify.services.BookingService
 import eu.kasify.services.CheckinService
 import eu.kasify.services.FileService
@@ -103,6 +106,9 @@ fun Application.configureFrameworks() {
                     single<PropertyInvitationsRepository> { PropertyInvitationsRepository() }
                     single<TasksRepository> { TasksRepository() }
                     single<BookingService> { BookingService(get(), get(), get(), get(), get(), get()) }
+                    single<TaxRatesRepository> { TaxRatesRepository() }
+                    single<BookingChargesRepository> { BookingChargesRepository() }
+                    single<BookingChargesService> { BookingChargesService(get(), get(), get(), get()) }
                     single<BookingCancellationService> { BookingCancellationService(get(), get(), get(), get(), get(), get()) }
                     single<AuthorizationService> { AuthorizationService(get(), get()) }
                     single<UsersRepository> { UsersRepository() }

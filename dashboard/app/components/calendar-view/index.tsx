@@ -410,13 +410,11 @@ function BookingCardBody({
   propertyName,
   onClose,
   onOpen,
-  onScheduleCleaning,
 }: {
   booking: CalendarBooking;
   propertyName: string;
   onClose: () => void;
   onOpen: () => void;
-  onScheduleCleaning?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language?.startsWith("es") ? "es" : "en";
@@ -459,11 +457,6 @@ function BookingCardBody({
         <KitButton size="sm" onClick={onOpen}>
           {t("calendar.viewBooking")}
         </KitButton>
-        {onScheduleCleaning && booking.state !== "cancelled" && (
-          <KitButton size="sm" variant="secondary" onClick={onScheduleCleaning}>
-            {t("calendar.scheduleCleaning")}
-          </KitButton>
-        )}
       </div>
     </div>
   );
@@ -477,13 +470,11 @@ export function BookingCard({
   propertyName,
   onClose,
   onOpen,
-  onScheduleCleaning,
 }: {
   pick: Pick | null;
   propertyName: string;
   onClose: () => void;
   onOpen: () => void;
-  onScheduleCleaning?: () => void;
 }) {
   const phone = useMediaQuery("(max-width: 767px)");
   const ref = useRef<HTMLDivElement>(null);
@@ -540,7 +531,6 @@ export function BookingCard({
               propertyName={propertyName}
               onClose={onClose}
               onOpen={onOpen}
-              onScheduleCleaning={onScheduleCleaning}
             />
           </div>
         )}
@@ -562,7 +552,6 @@ export function BookingCard({
         propertyName={propertyName}
         onClose={onClose}
         onOpen={onOpen}
-        onScheduleCleaning={onScheduleCleaning}
       />
     </div>
   );

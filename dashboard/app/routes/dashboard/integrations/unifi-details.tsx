@@ -81,7 +81,7 @@ function SmartlockCard({
         try {
             await onAssign(lock, selectedPropertyId);
             setSelectedPropertyId(null);
-            showSuccessToast(t("unifiSmartlockCard.toast.assigned"), "🔐");
+            showSuccessToast(t("unifiSmartlockCard.toast.assigned"));
         } finally {
             setIsAssigning(false);
         }
@@ -92,7 +92,7 @@ function SmartlockCard({
         try {
             await onUnassign(lock);
             closeUnassignModal();
-            showSuccessToast(t("unifiSmartlockCard.toast.unassigned"), "🔓");
+            showSuccessToast(t("unifiSmartlockCard.toast.unassigned"));
         } finally {
             setIsUnassigning(false);
         }

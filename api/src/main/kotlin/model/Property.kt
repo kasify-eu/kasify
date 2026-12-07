@@ -1,5 +1,6 @@
 package eu.kasify.model
 import eu.kasify.db.model.PropertiesTable
+import eu.kasify.db.model.ProvincesTable
 import io.perracodex.exposed.pagination.MapModel
 import org.jetbrains.exposed.v1.core.ResultRow
 import java.time.LocalTime
@@ -33,6 +34,13 @@ data class Property(
     val coverImageUrl: String? = null,
     val provinceId: Uuid? = null,
     val cityId: Uuid? = null,
+    // Owner-declared hotel services: make stays of more than 30 nights taxable.
+    val providesHotelServices: Boolean = false,
+    // ISO 4217 currency of the booking charges.
+    val currency: String = DEFAULT_CURRENCY,
+    // Fiscal region of the property's province (ES-CN, ES-CE, ES-ML), null on the peninsula and
+    // Balearic Islands. Only set when the query joined provinces.
+    val taxRegionCode: String? = null,
 ) {
     companion object : MapModel<Property> {
         override fun from(row: ResultRow): Property =
@@ -61,6 +69,11 @@ data class Property(
                 coverImageUrl = row[PropertiesTable.coverImageUrl],
                 provinceId = row[PropertiesTable.provinceId],
                 cityId = row[PropertiesTable.cityId],
+                providesHotelServices = row[PropertiesTable.providesHotelServices],
+                currency = row[PropertiesTable.currency],
+                taxRegionCode = if (row.hasValue(ProvincesTable.taxRegionCode)) row[ProvincesTable.taxRegionCode] else null,
             )
     }
 }
+
+const val DEFAULT_CURRENCY = "EUR"

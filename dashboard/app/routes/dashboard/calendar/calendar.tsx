@@ -17,7 +17,6 @@ import {
 } from "~/components/calendar-view";
 import { channelLabel } from "~/components/list-kit/channel";
 import { ListEmpty, ListHeader, ListPage, PillMenu, type PillOption } from "~/components/list-kit";
-import { TaskCreateDrawer } from "~/components/task-create-drawer";
 import { TaskDetailsPanel } from "~/components/task-details-panel";
 import { propertyColor } from "~/lib/agenda";
 import { ApiClient, createApiConfig, throwIfRateLimited } from "~/lib/api-client";
@@ -84,7 +83,6 @@ export default function CalendarPage() {
   const [pick, setPick] = useState<{ booking: CalendarBooking; anchor: DOMRect } | null>(null);
   const [bookingId, setBookingId] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
-  const [create, setCreate] = useState<{ propertyId: string | null; date: Date | null } | null>(null);
   const closePick = useCallback(() => setPick(null), []);
   const [prefs, updatePrefs] = usePreferences();
 
@@ -173,10 +171,6 @@ export default function CalendarPage() {
 
   const newBookingHref = view === "month" ? `/bookings/new?property_id=${encodeURIComponent(monthRow.id)}` : "/bookings/new";
   const pickedProperty = pick ? (allRows.find((r) => r.id === pick.booking.propertyId)?.name ?? "") : "";
-  const toLocalDate = (iso: string) => {
-    const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y, m - 1, d);
-  };
 
   return (
     <ListPage>
@@ -270,11 +264,6 @@ export default function CalendarPage() {
             setBookingId(pick.booking.id);
             setPick(null);
           }}
-          onScheduleCleaning={() => {
-            if (!pick) return;
-            setCreate({ propertyId: pick.booking.propertyId, date: toLocalDate(pick.booking.to) });
-            setPick(null);
-          }}
         />
       </CalendarRoot>
 
@@ -289,14 +278,6 @@ export default function CalendarPage() {
         opened={taskId != null}
         onClose={() => setTaskId(null)}
         onUpdate={() => revalidator.revalidate()}
-      />
-      <TaskCreateDrawer
-        opened={create != null}
-        onClose={() => setCreate(null)}
-        properties={allRows.map((r) => ({ id: r.id, name: r.name }))}
-        initialPropertyId={create?.propertyId ?? null}
-        initialDate={create?.date ?? null}
-        onCreated={() => revalidator.revalidate()}
       />
     </ListPage>
   );

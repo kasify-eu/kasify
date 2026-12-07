@@ -141,6 +141,7 @@ npm run typecheck
 | Spec | Covers |
 |---|---|
 | `specs/bookings.md` | Booking lifecycle, direct vs imported channels, who may create/edit/cancel, iCal sync, side effects |
+| `specs/booking-charges.md` | Booking charges line by line, VAT per line (IVA 10% from 2026-12-01), tax rates, revenue report |
 
 ## Project-Specific Documentation
 

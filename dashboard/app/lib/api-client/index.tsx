@@ -45,6 +45,11 @@ import type {
 } from "~/types/tasks";
 import type { FileRecord } from "~/types/files";
 import type {
+  BookingCharges,
+  BookingChargesRequest,
+  RevenueReport,
+} from "~/types/booking-charges";
+import type {
   ApiToken,
   CreateApiTokenRequest,
   CreateApiTokenResponse,
@@ -792,6 +797,37 @@ export class ApiClient {
         );
     }
 
+  /** Owner only. Returns the computed charges without saving them. */
+  async previewBookingCharges(
+    bookingId: string,
+    request: BookingChargesRequest,
+  ): Promise<ApiResponse<BookingCharges>> {
+    return this.post<BookingCharges>(`/bookings/${bookingId}/charges/preview`, request);
+  }
+
+  /** Owner only. Replaces all the booking's charge lines. */
+  async saveBookingCharges(
+    bookingId: string,
+    request: BookingChargesRequest,
+  ): Promise<ApiResponse<BookingCharges>> {
+    return this.put<BookingCharges>(`/bookings/${bookingId}/charges`, request);
+  }
+
+  async deleteBookingCharges(bookingId: string): Promise<ApiResponse<void>> {
+    return this.delete<void>(`/bookings/${bookingId}/charges`);
+  }
+
+  /** Monthly revenue and VAT for the caller's own properties. `from` and `to` are inclusive ISO dates. */
+  async getRevenueReport(params: {
+    from: string;
+    to: string;
+    propertyId?: string;
+  }): Promise<ApiResponse<RevenueReport>> {
+    const query: Record<string, string> = { from: params.from, to: params.to };
+    if (params.propertyId) query.property_id = params.propertyId;
+    return this.get<RevenueReport>("/reports/revenue", query);
+  }
+
   async getPropertyBookings(
       propertyId: string,
       filters?: {
@@ -910,7 +946,7 @@ export class ApiClient {
     try {
       // Dynamic import to avoid errors if toast is not available
       import("~/lib/toast").then(({ showInfoToast }) => {
-        showInfoToast("Session expired. Refreshing authentication...", "🔄");
+        showInfoToast("Session expired. Refreshing authentication...");
       });
     } catch {
       // Toast not available, continue with redirect

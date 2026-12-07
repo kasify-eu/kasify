@@ -47,6 +47,13 @@ object PropertiesTable : Table(name = "properties") {
 
     val coverImageUrl = text("cover_image_url").nullable()
 
+    // Set by the owner: hotel services make stays of more than 30 nights taxable (see
+    // TaxTreatmentResolver). Kasify never infers it, it only warns.
+    val providesHotelServices = bool("provides_hotel_services").default(false)
+
+    // ISO 4217 currency of the booking charges. Only EUR for now.
+    val currency = char("currency", length = 3).default("EUR")
+
     val deletedAt = timestampWithTimeZone("deleted_at").nullable()
     val createdAt = timestampWithTimeZone("created_at")
     val updatedAt = timestampWithTimeZone("updated_at")

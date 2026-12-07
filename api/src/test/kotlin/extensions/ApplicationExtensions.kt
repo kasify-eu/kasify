@@ -27,6 +27,7 @@ import eu.kasify.plugins.resend.LoggingResendClient
 import eu.kasify.plugins.resend.ResendClient
 import eu.kasify.routes.configureAccountRouting
 import eu.kasify.routes.configureApiTokensRouting
+import eu.kasify.routes.configureBookingChargesRouting
 import eu.kasify.routes.configureBookingsRouting
 import eu.kasify.routes.configureCalendarRouting
 import eu.kasify.routes.configureCheckinRouting
@@ -34,8 +35,10 @@ import eu.kasify.routes.configureDigitalKeysRouting
 import eu.kasify.routes.configureGuestsRouting
 import eu.kasify.routes.configurePropertiesRouting
 import eu.kasify.routes.configurePropertyMembersRouting
+import eu.kasify.routes.configureReportsRouting
 import eu.kasify.routes.configureSmartLocksRouting
 import eu.kasify.routes.configureTasksRouting
+import eu.kasify.routes.configureTaxRatesRouting
 import eu.kasify.routes.configureTelegramRouting
 import eu.kasify.routes.configureTimelineRouting
 import eu.kasify.routes.integrations.configureIntegrationRoutes
@@ -183,6 +186,9 @@ fun Application.configureTestModules(pluginFactory: PluginFactory = MockPluginFa
                 single<SmartlocksRepository> { SmartlocksRepository() }
                 single<TasksRepository> { TasksRepository() }
                 single<BookingService> { BookingService(get(), get(), get(), get()) }
+                single<eu.kasify.db.TaxRatesRepository> { eu.kasify.db.TaxRatesRepository() }
+                single<eu.kasify.db.BookingChargesRepository> { eu.kasify.db.BookingChargesRepository() }
+                single<eu.kasify.services.BookingChargesService> { eu.kasify.services.BookingChargesService(get(), get(), get(), get()) }
                 single<BookingCancellationService> { BookingCancellationService(get(), get(), get(), get(), get(), get()) }
                 single<GeoRepository> { GeoRepository() }
                 single<GuestHydrationService> { GuestHydrationService(get(), get()) }
@@ -258,6 +264,9 @@ fun Application.configureTestModules(pluginFactory: PluginFactory = MockPluginFa
     configurePropertiesRouting()
     configureCalendarRouting()
     configureBookingsRouting()
+    configureBookingChargesRouting()
+    configureTaxRatesRouting()
+    configureReportsRouting()
     configureCheckinRouting()
     configureIntegrationRoutes()
     configureNukiSmartlockRoutes()

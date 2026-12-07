@@ -43,6 +43,15 @@ class DatabaseMigrationsTest {
             }
         }
 
+    private fun PGSimpleDataSource.queryStrings(sql: String): List<String> =
+        connection.use { conn ->
+            conn.createStatement().use { stmt ->
+                stmt.executeQuery(sql).use { rs ->
+                    buildList { while (rs.next()) add(rs.getString(1)) }
+                }
+            }
+        }
+
     private fun PGSimpleDataSource.runScript(resource: String) {
         val sql = checkNotNull(javaClass.classLoader.getResource(resource)).readText()
         connection.use { conn -> conn.createStatement().use { it.execute(sql) } }
@@ -62,6 +71,13 @@ class DatabaseMigrationsTest {
         assertTrue(result.migrationsExecuted >= 2)
         assertTrue(ds.queryInt("SELECT count(*) FROM countries") > 200)
         assertTrue(ds.queryInt("SELECT count(*) FROM cities") > 0)
+        // Spanish VAT rates (V6) and the special fiscal regions on provinces (V5).
+        assertEquals(4, ds.queryInt("SELECT count(*) FROM tax_rates t JOIN countries c ON c.id = t.country_id WHERE c.alpha_2 = 'ES'"))
+        assertEquals(0, ds.queryInt("SELECT count(*) FROM tax_rates WHERE region_code IS NOT NULL"))
+        assertEquals(
+            setOf("ES-CN", "ES-CE", "ES-ML"),
+            ds.queryStrings("SELECT DISTINCT tax_region_code FROM provinces WHERE tax_region_code IS NOT NULL").toSet(),
+        )
     }
 
     @Test

@@ -131,6 +131,7 @@ fun Application.configurePropertiesRouting() {
             post("/properties") {
                 val user = call.getKasifyUser()
                 val propertyRequest = call.receive<NewPropertyRequest>()
+                requireSupportedCurrency(propertyRequest.currency)
 
                 requireEstablishmentCodeNotArrendador(
                     propertyRequest.sesEstablishmentCode,
@@ -271,6 +272,7 @@ fun Application.configurePropertiesRouting() {
                 authorizationService.requireOwner(user, property)
 
                 val propertyRequest = call.receive<NewPropertyRequest>()
+                requireSupportedCurrency(propertyRequest.currency)
 
                 requireValidDefaultCleaner(
                     propertyRequest.defaultCleanerId,
@@ -373,6 +375,7 @@ fun Application.configurePropertiesRouting() {
                 authorizationService.requireOwner(user, property)
 
                 val patchRequest = call.receive<PropertyPatch>()
+                requireSupportedCurrency(patchRequest.currency)
 
                 requireValidDefaultCleaner(
                     patchRequest.defaultCleanerId,
@@ -688,6 +691,16 @@ private suspend fun requireEstablishmentCodeNotArrendador(
         throw BadParamRequestException(
             Errors.ERROR_PROPERTY_SES_CODE_MATCHES_ARRENDADOR,
             code = Errors.CODE_PROPERTY_SES_CODE_MATCHES_ARRENDADOR,
+        )
+    }
+}
+
+/** Booking charges only support EUR for now (CHG-002). */
+private fun requireSupportedCurrency(currency: String?) {
+    if (currency != null && !currency.equals(eu.kasify.model.DEFAULT_CURRENCY, ignoreCase = true)) {
+        throw eu.kasify.routes.exceptions.BadParamRequestException(
+            Errors.ERROR_BOOKING_CHARGES_UNSUPPORTED_CURRENCY,
+            code = Errors.CODE_BOOKING_CHARGES_UNSUPPORTED_CURRENCY,
         )
     }
 }

@@ -26,7 +26,7 @@ export function NumberStepper({
   return (
     <div className={classes.wrapper}>
       <label className={classes.label}>{label}</label>
-      <div className={classes.stepper}>
+      <div className={classes.stepper} data-disabled={disabled || undefined}>
         <button
           type="button"
           aria-label={`Decrease ${label}`}

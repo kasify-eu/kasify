@@ -35,6 +35,10 @@ data class NewPropertyRequest(
     val hasInternet: Boolean? = null,
     @SerialName("rooms_count")
     val roomsCount: Int? = null,
+    @SerialName("provides_hotel_services")
+    val providesHotelServices: Boolean? = null,
+    // ISO 4217; only EUR is accepted for now (400 booking_charges.unsupported_currency).
+    val currency: String? = null,
     @SerialName("country_code")
     val countryCode: String? = null,
     @SerialName("province_id")
