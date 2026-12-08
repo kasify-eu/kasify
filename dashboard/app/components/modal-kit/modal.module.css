@@ -212,14 +212,14 @@
 }
 
 .btnPrimary {
-  border: 1px solid var(--indigo-600);
-  background: var(--indigo-600);
+  border: 1px solid var(--indigo-600, var(--kasify-accent, #4F46E5));
+  background: var(--indigo-600, var(--kasify-accent, #4F46E5));
   color: #FFFFFF;
 }
 
 .btnPrimary:hover:not(:disabled) {
-  background: var(--indigo-700);
-  border-color: var(--indigo-700);
+  background: var(--indigo-700, var(--kasify-accent-hover, #4338CA));
+  border-color: var(--indigo-700, var(--kasify-accent-hover, #4338CA));
 }
 
 .btnPrimary svg {
@@ -231,15 +231,15 @@
 }
 
 .btnSecondary {
-  border: 1px solid var(--line);
+  border: 1px solid var(--line, var(--kasify-line, #E2E8F0));
   background: #FFFFFF;
-  color: var(--ink-2);
+  color: var(--ink-2, var(--kasify-ink-2, #334155));
 }
 
 .btnSecondary:hover:not(:disabled) {
-  border-color: var(--indigo-200);
-  color: var(--indigo-700);
-  background: var(--indigo-50);
+  border-color: var(--indigo-200, #C7D2FE);
+  color: var(--indigo-700, var(--kasify-accent-hover, #4338CA));
+  background: var(--indigo-50, var(--kasify-accent-soft, #EEF2FF));
 }
 
 .btnDanger {
