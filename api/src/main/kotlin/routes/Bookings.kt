@@ -3,6 +3,7 @@ import eu.kasify.authenticatedAndRateLimited
 import eu.kasify.db.BookingAccessCodesRepository
 import eu.kasify.db.BookingsRepository
 import eu.kasify.db.GuestsRepository
+import eu.kasify.db.InvoicesRepository
 import eu.kasify.db.PropertiesRepository
 import eu.kasify.db.SesCommunicationsRepository
 import eu.kasify.db.TasksRepository
@@ -10,6 +11,7 @@ import eu.kasify.db.model.PropertyAccessLevel
 import eu.kasify.model.Property
 import eu.kasify.model.api.Booking
 import eu.kasify.model.api.BookingCharges
+import eu.kasify.model.api.InvoiceSummary
 import eu.kasify.model.api.SecuritySerializer
 import eu.kasify.model.api.requests.BookingData
 import eu.kasify.model.api.requests.BookingsFilters
@@ -64,6 +66,7 @@ fun Application.configureBookingsRouting() {
     val smartlocksService by inject<SmartlocksService>()
     val bookingCancellationService by inject<BookingCancellationService>()
     val chargesService by inject<BookingChargesService>()
+    val invoicesRepository by inject<InvoicesRepository>()
     val logger = KotlinLogging.logger {}
 
     // Full charges (lines, tax summary, warnings) of one booking.
@@ -71,6 +74,9 @@ fun Application.configureBookingsRouting() {
 
     // Charges headers of the bookings the caller owns, in one query (owner-only field).
     suspend fun chargeHeaders(bookingIds: List<kotlin.uuid.Uuid>): Map<kotlin.uuid.Uuid, BookingCharges> = chargesService.getHeaders(bookingIds).mapValues { BookingCharges.from(it.value, includeLines = false) }
+
+    // The booking's invoices (owner-only field).
+    suspend fun invoicesOf(bookingId: kotlin.uuid.Uuid): List<InvoiceSummary> = invoicesRepository.listHeadersForBookings(listOf(bookingId))[bookingId].orEmpty().map { InvoiceSummary.from(it) }
 
     suspend fun ownerBooking(
         booking: DbBooking,
@@ -86,6 +92,7 @@ fun Application.configureBookingsRouting() {
             role = "owner",
             syncedByChannel = bookingService.isSyncedByChannel(booking),
             charges = fullCharges(booking.id),
+            invoices = invoicesOf(booking.id),
         )
 
     versionedRouting {
@@ -340,6 +347,7 @@ fun Application.configureBookingsRouting() {
                         role = access.role,
                         syncedByChannel = bookingService.isSyncedByChannel(booking),
                         charges = if (access.isAccountMember) fullCharges(booking.id) else null,
+                        invoices = if (access.isAccountMember) invoicesOf(booking.id) else null,
                     )
                 call.respond(SecuritySerializer.serialize(apiBooking, access))
             }.describe {

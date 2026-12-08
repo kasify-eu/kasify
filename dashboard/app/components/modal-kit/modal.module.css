@@ -17,7 +17,9 @@
   --indigo-700: var(--kasify-accent-hover, #4338CA);
 
   border-radius: 18px !important;
-  overflow: hidden;
+  /* A modal taller than the screen (the issuer form) scrolls inside Mantine's max height. */
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .body {

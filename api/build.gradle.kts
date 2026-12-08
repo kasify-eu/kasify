@@ -20,6 +20,7 @@ val resendVersion: String by project
 val logstashEncoderVersion: String by project
 val kotlinxCoroutinesVersion: String by project
 val micrometerVersion: String by project
+val openHtmlToPdfVersion: String by project
 
 plugins {
     kotlin("jvm") version "2.3.0"
@@ -123,6 +124,8 @@ dependencies {
     implementation("aws.sdk.kotlin:s3:$awsSdkVersion")
     implementation("org.jetbrains.kotlin:kotlin-reflect:$kotlinVersion")
     implementation("com.resend:resend-java:$resendVersion")
+    // Invoice PDFs: HTML + CSS to PDF on Apache PDFBox (LGPL-2.1)
+    implementation("io.github.openhtmltopdf:openhtmltopdf-pdfbox:$openHtmlToPdfVersion")
     testImplementation("io.mockk:mockk:$mockkVersion")
     testImplementation("io.ktor:ktor-server-test-host")
     testImplementation("io.ktor:ktor-client-mock")

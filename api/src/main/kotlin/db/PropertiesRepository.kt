@@ -103,6 +103,10 @@ open class PropertiesRepository {
                         it[PropertiesTable.providesHotelServices] = value
                     }
                     property.currency?.let { value -> it[PropertiesTable.currency] = value.uppercase() }
+                    property.issuerId?.let { value -> it[PropertiesTable.issuerId] = value.trim().ifEmpty { null }?.let(Uuid::parse) }
+                    property.touristLicenseNumber?.let { value ->
+                        it[PropertiesTable.touristLicenseNumber] = value.trim().ifEmpty { null }
+                    }
                 }[PropertiesTable.id]
         }
 
@@ -132,6 +136,12 @@ open class PropertiesRepository {
             providesHotelServices = property.providesHotelServices ?: false,
             currency = property.currency?.uppercase() ?: DEFAULT_CURRENCY,
             taxRegionCode = dbQuery { taxRegionCodeOf(provinceId) },
+            issuerId =
+                property.issuerId
+                    ?.trim()
+                    ?.ifEmpty { null }
+                    ?.let(Uuid::parse),
+            touristLicenseNumber = property.touristLicenseNumber?.trim()?.ifEmpty { null },
         )
     }
 
@@ -342,6 +352,10 @@ open class PropertiesRepository {
                         it[PropertiesTable.providesHotelServices] = value
                     }
                     property.currency?.let { value -> it[PropertiesTable.currency] = value.uppercase() }
+                    property.issuerId?.let { value -> it[PropertiesTable.issuerId] = value.trim().ifEmpty { null }?.let(Uuid::parse) }
+                    property.touristLicenseNumber?.let { value ->
+                        it[PropertiesTable.touristLicenseNumber] = value.trim().ifEmpty { null }
+                    }
                 }.singleOrNull()
                 ?.let { Property.from(it) }
                 ?.let { it.copy(taxRegionCode = taxRegionCodeOf(it.provinceId)) }
@@ -389,6 +403,8 @@ open class PropertiesRepository {
                     patch.roomsCount?.let { value -> it[PropertiesTable.roomsCount] = value }
                     patch.providesHotelServices?.let { value -> it[PropertiesTable.providesHotelServices] = value }
                     patch.currency?.let { value -> it[PropertiesTable.currency] = value.uppercase() }
+                    patch.issuerId?.let { value -> it[PropertiesTable.issuerId] = value.trim().ifEmpty { null }?.let(Uuid::parse) }
+                    patch.touristLicenseNumber?.let { value -> it[PropertiesTable.touristLicenseNumber] = value.trim().ifEmpty { null } }
                     patch.checkinTime?.let { value ->
                         parseTimeOfDay(value)?.let { time -> it[PropertiesTable.checkinTime] = time }
                     }

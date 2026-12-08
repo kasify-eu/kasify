@@ -27,6 +27,7 @@ import eu.kasify.routes.extensions.respondNotFound
 import eu.kasify.security.getKasifyUser
 import eu.kasify.services.AuthorizationService
 import eu.kasify.services.FileService
+import eu.kasify.services.invoicing.IssuerService
 import eu.kasify.services.resolvePropertyGeo
 import eu.kasify.versionedRouting
 import io.ktor.http.HttpStatusCode
@@ -62,6 +63,7 @@ fun Application.configurePropertiesRouting() {
     val usersRepository by inject<UsersRepository>()
     val fileService by inject<FileService>()
     val geoRepository by inject<GeoRepository>()
+    val issuerService by inject<IssuerService>()
 
     versionedRouting {
         authenticatedAndRateLimited {
@@ -132,6 +134,7 @@ fun Application.configurePropertiesRouting() {
                 val user = call.getKasifyUser()
                 val propertyRequest = call.receive<NewPropertyRequest>()
                 requireSupportedCurrency(propertyRequest.currency)
+                requireValidInvoicing(propertyRequest.issuerId, propertyRequest.touristLicenseNumber, user.accountId, issuerService)
 
                 requireEstablishmentCodeNotArrendador(
                     propertyRequest.sesEstablishmentCode,
@@ -273,6 +276,7 @@ fun Application.configurePropertiesRouting() {
 
                 val propertyRequest = call.receive<NewPropertyRequest>()
                 requireSupportedCurrency(propertyRequest.currency)
+                requireValidInvoicing(propertyRequest.issuerId, propertyRequest.touristLicenseNumber, property.accountId, issuerService)
 
                 requireValidDefaultCleaner(
                     propertyRequest.defaultCleanerId,
@@ -376,6 +380,7 @@ fun Application.configurePropertiesRouting() {
 
                 val patchRequest = call.receive<PropertyPatch>()
                 requireSupportedCurrency(patchRequest.currency)
+                requireValidInvoicing(patchRequest.issuerId, patchRequest.touristLicenseNumber, property.accountId, issuerService)
 
                 requireValidDefaultCleaner(
                     patchRequest.defaultCleanerId,
@@ -694,6 +699,31 @@ private suspend fun requireEstablishmentCodeNotArrendador(
         )
     }
 }
+
+/** The property's issuer must be an active issuer of its account; "" goes back to the default (INV-002). */
+private suspend fun requireValidInvoicing(
+    issuerId: String?,
+    touristLicenseNumber: String?,
+    accountId: Uuid,
+    issuerService: IssuerService,
+) {
+    if (!issuerId.isNullOrBlank()) {
+        val id =
+            runCatching { Uuid.parse(issuerId.trim()) }.getOrNull()
+                ?: throw eu.kasify.routes.exceptions.BadParamRequestException(
+                    Errors.ERROR_PROPERTIES_INVALID_ISSUER,
+                    code = Errors.CODE_PROPERTIES_INVALID_ISSUER,
+                )
+        issuerService.requireAssignable(accountId, id)
+    }
+    if ((touristLicenseNumber?.trim()?.length ?: 0) > MAX_TOURIST_LICENSE_LENGTH) {
+        throw eu.kasify.routes.exceptions.BadParamRequestException(
+            Errors.ERROR_FIELD_TOO_LONG.format("tourist_license_number", MAX_TOURIST_LICENSE_LENGTH),
+        )
+    }
+}
+
+private const val MAX_TOURIST_LICENSE_LENGTH = 50
 
 /** Booking charges only support EUR for now (CHG-002). */
 private fun requireSupportedCurrency(currency: String?) {

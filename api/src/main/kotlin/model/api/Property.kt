@@ -93,6 +93,13 @@ data class Property(
     @VisibleTo(Visibility.MANAGER)
     @SerialName("tax_region_code")
     val taxRegionCode: String? = null,
+    // Issuer of its invoices; null: the account's default issuer (INV-002). Owner only.
+    @VisibleTo(Visibility.OWNER)
+    @SerialName("issuer_id")
+    val issuerId: Uuid? = null,
+    @VisibleTo(Visibility.MANAGER)
+    @SerialName("tourist_license_number")
+    val touristLicenseNumber: String? = null,
     @VisibleTo(Visibility.MANAGER)
     @SerialName("has_internet")
     val hasInternet: Boolean? = null,
@@ -161,6 +168,8 @@ data class Property(
                 providesHotelServices = property.providesHotelServices,
                 currency = property.currency,
                 taxRegionCode = property.taxRegionCode,
+                issuerId = property.issuerId,
+                touristLicenseNumber = property.touristLicenseNumber,
                 hasInternet = property.hasInternet,
                 roomsCount = property.roomsCount,
                 coverImageUrl = property.coverImageUrl,

@@ -41,6 +41,9 @@ data class Property(
     // Fiscal region of the property's province (ES-CN, ES-CE, ES-ML), null on the peninsula and
     // Balearic Islands. Only set when the query joined provinces.
     val taxRegionCode: String? = null,
+    // Issuer of its invoices; null: the account's default issuer (INV-002).
+    val issuerId: Uuid? = null,
+    val touristLicenseNumber: String? = null,
 ) {
     companion object : MapModel<Property> {
         override fun from(row: ResultRow): Property =
@@ -71,6 +74,8 @@ data class Property(
                 cityId = row[PropertiesTable.cityId],
                 providesHotelServices = row[PropertiesTable.providesHotelServices],
                 currency = row[PropertiesTable.currency],
+                issuerId = row[PropertiesTable.issuerId],
+                touristLicenseNumber = row[PropertiesTable.touristLicenseNumber],
                 taxRegionCode = if (row.hasValue(ProvincesTable.taxRegionCode)) row[ProvincesTable.taxRegionCode] else null,
             )
     }

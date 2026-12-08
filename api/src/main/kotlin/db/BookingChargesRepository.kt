@@ -21,6 +21,7 @@ import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.upsert
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -56,8 +57,11 @@ open class BookingChargesRepository {
      * Creates or replaces the header and all the lines of a booking in one transaction. Line ids
      * aren't kept across saves. `created_at` is kept on replace.
      */
-    open suspend fun replace(charges: BookingCharges): BookingCharges =
-        dbQuery {
+    open suspend fun replace(charges: BookingCharges): BookingCharges = dbQuery { replaceInTransaction(charges) }
+
+    /** [replace] inside the caller's transaction (issuing a rectifying invoice, INV-007). */
+    fun replaceInTransaction(charges: BookingCharges): BookingCharges {
+        run {
             val now = OffsetDateTime.now(ZoneOffset.UTC)
             BookingChargesTable.upsert(
                 BookingChargesTable.bookingId,
@@ -83,6 +87,9 @@ open class BookingChargesRepository {
                 this[BookingChargeLinesTable.type] = line.type
                 this[BookingChargeLinesTable.description] = line.description
                 this[BookingChargeLinesTable.amountCents] = line.amountCents
+                this[BookingChargeLinesTable.quantity] = line.quantity
+                this[BookingChargeLinesTable.unitPriceCents] = line.unitPriceCents
+                this[BookingChargeLinesTable.priceIncludesTax] = line.priceIncludesTax
                 this[BookingChargeLinesTable.treatment] = line.treatment
                 this[BookingChargeLinesTable.exemptionReason] = line.exemptionReason
                 this[BookingChargeLinesTable.taxCategory] = line.taxCategory
@@ -93,8 +100,24 @@ open class BookingChargesRepository {
                 this[BookingChargeLinesTable.baseCents] = line.baseCents
                 this[BookingChargeLinesTable.taxCents] = line.taxCents
             }
-            checkNotNull(load(charges.bookingId))
         }
+        return checkNotNull(load(charges.bookingId))
+    }
+
+    /**
+     * Locks a booking's charges inside the caller's transaction, when an invoice is issued
+     * (INV-006). Returns false when the booking has no charges.
+     */
+    fun lockInTransaction(
+        bookingId: Uuid,
+        at: OffsetDateTime,
+    ): Boolean =
+        BookingChargesTable.update({ BookingChargesTable.bookingId eq bookingId }) {
+            it[lockedAt] = at
+        } > 0
+
+    /** The charges of a booking, read inside the caller's transaction. */
+    fun getInTransaction(bookingId: Uuid): BookingCharges? = load(bookingId)
 
     /** Deletes the header and, by cascade, the lines. False when the booking had no charges. */
     open suspend fun delete(bookingId: Uuid): Boolean = dbQuery { BookingChargesTable.deleteWhere { BookingChargesTable.bookingId eq bookingId } > 0 }

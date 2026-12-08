@@ -5,6 +5,7 @@ import {
   IconCalendarMonth,
   IconCheck,
   IconChecklist,
+  IconFileInvoice,
   IconReportMoney,
   IconHome,
   IconLayoutSidebarLeftCollapse,
@@ -83,6 +84,7 @@ export function MainMenu({
         { label: t("nav.bookings"), icon: IconTicket, path: "/bookings" },
         { label: t("nav.guests"), icon: IconUsers, path: "/guests" },
         { label: t("nav.revenue"), icon: IconReportMoney, path: "/reports/revenue" },
+        { label: t("nav.invoicing"), icon: IconFileInvoice, path: "/invoicing" },
       ],
     },
     {

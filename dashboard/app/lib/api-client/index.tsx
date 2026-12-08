@@ -50,6 +50,19 @@ import type {
   RevenueReport,
 } from "~/types/booking-charges";
 import type {
+  BookingInvoicesResponse,
+  Invoice,
+  InvoiceFilters,
+  InvoiceProposal,
+  InvoicesPage,
+  IssueInvoiceRequest,
+  Issuer,
+  IssuerPatch,
+  IssuerRequest,
+  IssuersResponse,
+  RectifyInvoiceRequest,
+} from "~/types/invoicing";
+import type {
   ApiToken,
   CreateApiTokenRequest,
   CreateApiTokenResponse,
@@ -826,6 +839,65 @@ export class ApiClient {
     const query: Record<string, string> = { from: params.from, to: params.to };
     if (params.propertyId) query.property_id = params.propertyId;
     return this.get<RevenueReport>("/reports/revenue", query);
+  }
+
+  // --- Invoicing (owner only, specs/invoicing.md) ---
+
+  async getIssuers(includeArchived = false): Promise<ApiResponse<IssuersResponse>> {
+    return this.get<IssuersResponse>("/issuers", includeArchived ? { include_archived: "true" } : undefined);
+  }
+
+  async createIssuer(request: IssuerRequest): Promise<ApiResponse<Issuer>> {
+    return this.post<Issuer>("/issuers", request);
+  }
+
+  async updateIssuer(issuerId: string, patch: IssuerPatch): Promise<ApiResponse<Issuer>> {
+    return this.patch<Issuer>(`/issuers/${issuerId}`, patch);
+  }
+
+  async deleteIssuer(issuerId: string): Promise<ApiResponse<void>> {
+    return this.delete<void>(`/issuers/${issuerId}`);
+  }
+
+  async getInvoiceProposal(bookingId: string): Promise<ApiResponse<InvoiceProposal>> {
+    return this.get<InvoiceProposal>(`/bookings/${bookingId}/invoices/proposal`);
+  }
+
+  /** The PDF the invoice would have, watermarked DRAFT. Saves nothing. */
+  async previewInvoice(bookingId: string, request: IssueInvoiceRequest): Promise<ApiResponse<Blob>> {
+    return this.post<Blob>(`/bookings/${bookingId}/invoices/preview`, request);
+  }
+
+  async issueInvoice(bookingId: string, request: IssueInvoiceRequest): Promise<ApiResponse<Invoice>> {
+    return this.post<Invoice>(`/bookings/${bookingId}/invoices`, request);
+  }
+
+  async getBookingInvoices(bookingId: string): Promise<ApiResponse<BookingInvoicesResponse>> {
+    return this.get<BookingInvoicesResponse>(`/bookings/${bookingId}/invoices`);
+  }
+
+  async getInvoices(filters: InvoiceFilters = {}): Promise<ApiResponse<InvoicesPage>> {
+    const { issuerId, propertyId, from, to, kind, query, page = 0, size = 25 } = filters;
+    const params: Record<string, string> = { page: String(page), size: String(size) };
+    if (issuerId) params.issuer_id = issuerId;
+    if (propertyId) params.property_id = propertyId;
+    if (from) params.from = from;
+    if (to) params.to = to;
+    if (kind) params.kind = kind;
+    if (query) params.q = query;
+    return this.get<InvoicesPage>("/invoices", params);
+  }
+
+  async getInvoice(invoiceId: string): Promise<ApiResponse<Invoice>> {
+    return this.get<Invoice>(`/invoices/${invoiceId}`);
+  }
+
+  async previewRectification(invoiceId: string, request: RectifyInvoiceRequest): Promise<ApiResponse<Blob>> {
+    return this.post<Blob>(`/invoices/${invoiceId}/rectifications/preview`, request);
+  }
+
+  async rectifyInvoice(invoiceId: string, request: RectifyInvoiceRequest): Promise<ApiResponse<Invoice>> {
+    return this.post<Invoice>(`/invoices/${invoiceId}/rectifications`, request);
   }
 
   async getPropertyBookings(

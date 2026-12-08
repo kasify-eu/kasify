@@ -1,0 +1,321 @@
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.row2,
+.row3 {
+  display: grid;
+  gap: 10px;
+}
+.row2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.row3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 600px) {
+  .row2,
+  .row3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.notice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  background: var(--mantine-color-yellow-0);
+  color: color-mix(in oklab, var(--mantine-color-yellow-6) 55%, black);
+}
+.notice svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.notice[data-tone="danger"] {
+  background: var(--mantine-color-red-0);
+  color: var(--mantine-color-red-8);
+}
+.notice[data-tone="info"] {
+  background: var(--mantine-color-gray-0);
+  color: var(--mantine-color-gray-7);
+}
+
+.invoiceList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.invoiceItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--mantine-color-gray-2);
+  border-radius: 12px;
+  background: #fff;
+}
+.invoiceMain {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.invoiceNumber {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.invoiceMeta {
+  font-size: 12px;
+  color: var(--mantine-color-gray-6);
+}
+.invoiceAmount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.invoiceActions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.iconLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  color: var(--mantine-color-gray-7);
+  border: 1px solid var(--mantine-color-gray-3);
+  background: #fff;
+}
+.iconLink:hover {
+  background: var(--mantine-color-gray-0);
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 13.5px;
+}
+.summary dt {
+  color: var(--mantine-color-gray-6);
+}
+.summary dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.summary .total {
+  font-weight: 700;
+}
+
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+}
+.line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.line[data-source="cancelled"] {
+  color: var(--mantine-color-gray-6);
+  text-decoration: line-through;
+}
+.lineInput {
+  display: grid;
+  grid-template-columns: 1fr 140px;
+  gap: 10px;
+  align-items: center;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.sectionLabel {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+  color: var(--mantine-color-gray-6);
+  margin: 6px 0 0;
+}
+
+/* Invoice screen: line cards */
+.lineCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: 12px;
+  background: var(--mantine-color-gray-0);
+}
+.lineCardHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Extras: product type (it decides the VAT rate), then the description. */
+.lineCardConceptRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.lineCardTitle {
+  flex: 1;
+  font-weight: 600;
+  font-size: 14px;
+}
+.lineCardGrid {
+  display: grid;
+  grid-template-columns: 72px minmax(170px, 1.3fr) minmax(130px, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+/* Inside the unit price: whether it includes VAT or gets it on top. */
+.priceBasis {
+  width: 84px;
+  height: 30px;
+  margin-right: 6px;
+  padding: 0 18px 0 6px;
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: 6px;
+  background: var(--mantine-color-gray-0)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 5px center;
+  appearance: none;
+  font-size: 12px;
+  color: var(--mantine-color-dark-6);
+  cursor: pointer;
+}
+.lineCardFoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--mantine-color-gray-6);
+  font-variant-numeric: tabular-nums;
+}
+.lineCardFoot strong {
+  font-size: 14px;
+  color: var(--mantine-color-dark-7);
+}
+.addLineRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.addLineBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border: 1px dashed var(--mantine-color-gray-4);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 13px;
+  color: var(--mantine-color-gray-7);
+  cursor: pointer;
+}
+.addLineBtn:hover {
+  border-color: var(--mantine-color-indigo-4);
+  color: var(--mantine-color-indigo-7);
+}
+/* Tax ID, document and issuing country: one row when they fit, else they wrap and fill the width. */
+.taxIdRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.taxIdRow > * {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.taxIdRow > :first-child {
+  flex: 1.3 1 170px;
+}
+@media (max-width: 600px) {
+  .lineCardGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lineCardConceptRow {
+    grid-template-columns: 1fr;
+  }
+  .lineCardGrid > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+
+.primaryLink,
+.secondaryLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.primaryLink {
+  background: var(--mantine-color-indigo-6);
+  color: #fff;
+}
+.primaryLink:hover {
+  background: var(--mantine-color-indigo-7);
+}
+.secondaryLink {
+  border: 1px solid var(--mantine-color-gray-3);
+  background: #fff;
+  color: var(--mantine-color-dark-7);
+}
+.secondaryLink:hover {
+  background: var(--mantine-color-gray-0);
+}
+
+/* Booking modal: no invoice yet */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 0;
+  text-align: center;
+}
+.emptyTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mantine-color-dark-7);
+}
+.emptyText {
+  margin: 0 0 8px;
+  max-width: 360px;
+  font-size: 13px;
+  color: var(--mantine-color-gray-6);
+}

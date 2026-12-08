@@ -41,4 +41,24 @@ class TaxCalculatorTest {
         assertEquals(TaxSplit(1234, 0), split(1234, "0.00"))
         assertEquals(TaxSplit(0, 0), split(0, "21.00"))
     }
+
+    @Test
+    fun `VAT on top keeps the base entered and rounds the tax half up`() {
+        assertEquals(TaxSplit(baseCents = 9999, taxCents = 1000), TaxCalculator.addTax(9999, BigDecimal("10.00")))
+        // 5 × 10 / 100 = 0.5 → 1; 4 × 10 / 100 = 0.4 → 0
+        assertEquals(1, TaxCalculator.addTax(5, BigDecimal("10.00")).taxCents)
+        assertEquals(0, TaxCalculator.addTax(4, BigDecimal("10.00")).taxCents)
+        assertEquals(TaxSplit(1234, 0), TaxCalculator.addTax(1234, BigDecimal("0.00")))
+    }
+
+    @Test
+    fun `splitting the amount of a base with VAT on top gives that base back`() {
+        // The two ways of entering a price agree when the quantity is 1.
+        for (base in 0L..5000L) {
+            for (rate in listOf("4.00", "10.00", "21.00", "7.00")) {
+                val added = TaxCalculator.addTax(base, BigDecimal(rate))
+                assertEquals(added, split(added.baseCents + added.taxCents, rate), "base=$base rate=$rate")
+            }
+        }
+    }
 }

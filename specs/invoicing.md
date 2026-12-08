@@ -1,0 +1,223 @@
+---
+id: invoicing
+title: Invoicing
+summary: >-
+  Invoices of bookings: issuers, complete and simplified invoices numbered per issuer and year,
+  a Spanish PDF stored once in a private bucket, and rectifying invoices by
+  differences. Owner-only.
+status: draft
+owners: [api]
+last_reviewed: 2026-12-07
+paths:
+  - "api/src/main/kotlin/**/*Invoice*.kt"
+  - "api/src/main/kotlin/**/*Issuer*.kt"
+  - "api/src/main/kotlin/services/invoicing/**"
+  - "api/src/main/kotlin/services/storage/**"
+  - "dashboard/app/types/invoicing.ts"
+  - "dashboard/app/routes/dashboard/invoicing/**"
+code:
+  - api/src/main/kotlin/routes/Issuers.kt
+  - api/src/main/kotlin/routes/Invoices.kt
+  - api/src/main/kotlin/services/invoicing/IssuerService.kt
+  - api/src/main/kotlin/services/invoicing/InvoiceService.kt
+  - api/src/main/kotlin/services/invoicing/InvoiceBuilder.kt
+  - api/src/main/kotlin/services/invoicing/InvoicePdfRenderer.kt
+  - api/src/main/kotlin/services/storage/DocumentStorage.kt
+  - api/src/main/kotlin/db/IssuersRepository.kt
+  - api/src/main/kotlin/db/InvoicesRepository.kt
+  - api/src/main/resources/db/migration/V8__issuers_and_invoices.sql
+tests:
+  - api/src/test/kotlin/routes/InvoicesRouteTest.kt
+related: [booking-charges, bookings]
+---
+
+# Invoicing
+
+The owner issues the invoice of a booking from its charges (specs/booking-charges.md). Kasify
+numbers it, renders a Spanish PDF, stores it once and locks the charges. An
+issued invoice never changes: mistakes are corrected with a rectifying invoice. Everything here is
+owner-only: managers, staff and contractors see nothing.
+
+Legal base: Reglamento de facturación (RD 1619/2012). Arts. 6 (complete invoice), 7 (simplified,
+up to 400 € VAT included), 15 (rectifying invoices).
+
+## Glossary
+
+- **Issuer** (`issuers`): who invoices — the owner as a natural person or a company. An account
+  may have several; one is the **default**. Each property invoices through its own issuer
+  (`properties.issuer_id`) or, when unset, the default.
+- **Series** (`invoice_series`): one per issuer, kind and year. Invoices `2026-0001…`, rectifying
+  invoices `R2026-0001…`. Simplified invoices share the series with complete ones.
+- **Type**: `complete` (with the recipient's name, address and tax ID) or `simplified`.
+- **Kind**: `invoice` (the booking's original, at most one) or `rectifying`.
+- **Current position**: what the booking is invoiced for right now — the lines of the latest
+  document (original or rectifying) that aren't `cancelled`.
+
+## Features
+
+### INV-001 · Issuers
+status: available
+
+- API: `GET/POST /v1/issuers`, `GET/PATCH/DELETE /v1/issuers/{id}`. Scoped to the caller's
+  account; another account's issuer answers 404 `issuers.not_found`.
+- **Rules**
+  - Required: legal name, tax ID, address, postal code, city, country (ISO alpha-2,
+    unknown → 400 `issuers.unknown_country`). Lengths and email are checked: 400
+    `issuers.invalid`. Tax IDs are normalized (upper case, no spaces).
+  - The type is deduced from the tax ID, not chosen: a DNI or NIE is a person (`individual`), a
+    CIF starting with E a community of property (`community`), any other CIF an entity
+    (`company`).
+  - A Spanish address picks the province and municipality from the geo tables (`province_id`,
+    `city_id`), as properties and check-in do: missing → 400 `issuers.city_required`, unknown or
+    from another province → 400 `issuers.unknown_city`. Their names fill `province` and `city`,
+    which the invoices print. Other countries take the city (and optionally the province) as
+    text. The issuer's address has no effect on taxes: the rate depends on the property's
+    province (booking-charges CHG-003).
+  - The account's first issuer is the default; `is_default: true` moves it.
+  - Once an issuer has invoices, its tax ID can't change (409 `issuers.tax_id_locked`) and it
+    can't be deleted (409 `issuers.has_invoices`); archive it instead. Other fields can change
+    and apply to future invoices only: issued ones keep a snapshot.
+  - Archiving or deleting the default: with one other active issuer, it becomes the default;
+    with several, 409 `issuers.default_required` until the owner picks one. Properties that used
+    an archived or deleted issuer go back to the default. An archived issuer can't be the
+    default (409 `issuers.archived`).
+  - `warnings`: `verifactu_check` (companies: VERI\*FACTU applies to them first).
+  - Only Spanish IVA is supported.
+
+### INV-002 · Issuer of a property
+status: available
+
+- API: `issuer_id` and `tourist_license_number` on the property (PUT/PATCH). `issuer_id` is
+  owner-only in responses.
+- **Rules**
+  - `issuer_id` must be an active issuer of the property's account (else 400
+    `properties.invalid_issuer`); `""` goes back to the default.
+  - The issuer used is the property's when set and active, otherwise the account's default.
+  - `arrendador_nif` stays apart (SES); it is only a suggestion when creating the first issuer.
+
+### INV-003 · Proposal and preview
+status: available
+
+- API: `GET /v1/bookings/{id}/invoices/proposal`, `POST /v1/bookings/{id}/invoices/preview`
+  (same body as issuing, returns the PDF watermarked BORRADOR across the page, saves nothing).
+- **Rules**
+  - `blocking`: `no_issuer`, `no_charges`, `owner_stay`, `already_issued`, `zero_total`.
+  - The proposed recipient is the first registered guest, else the booking's principal guest
+    (DNI/NIE → `nif` ES; passport → nationality). `guests` lists every registered guest as a
+    ready-made recipient (`guest_id`, `recipient`) so the owner can bill any of them.
+  - The body may carry edited `charges` (as in CHG-002): the preview uses them without saving.
+  - Type: `complete` when the total is over 400 € or recipient data is given, otherwise
+    `simplified`; the owner can force `complete`. Over 400 € a simplified invoice is refused
+    (400 `invoices.simplified_over_limit`).
+  - A complete invoice needs the recipient's name and full address (400
+    `invoices.recipient_required`); a company also needs its tax ID (400
+    `invoices.company_tax_id_required`). A person's tax ID is recommended
+    (`recipient_tax_id_missing` warning). The preview doesn't apply these two rules: it draws the
+    draft with whatever customer data there is, and only issuing requires it.
+  - Warnings: `recipient_tax_id_missing`, `recipient_incomplete`, `booking_cancelled` (a
+    cancelled booking with a penalty can still be invoiced), `tourist_license_missing`,
+    `exemption_note_required`.
+  - An exempt line with reason `other` needs the legal text from the owner (`exemption_note`,
+    400 `invoices.exemption_note_required`). The other reasons print "art. 20.Uno.23º LIVA".
+
+### INV-004 · Issue
+status: available
+
+- API: `POST /v1/bookings/{id}/invoices` → 201 with the invoice.
+- **Rules**
+  - One original invoice per booking (409 `invoices.already_issued`); never for owner stays
+    (409 `invoices.owner_stay`); needs charges (409 `invoices.no_charges`), an issuer (409
+    `invoices.no_issuer`) and a non-zero total (400 `invoices.zero_total`).
+  - Issue date: today in the property's time zone. Operation date: the charges' tax point date.
+  - The lines are a copy of the charge lines, with their quantity, unit price and whether it
+    includes VAT (a rectifying invoice cancels lines with the unit price negated). Issuer,
+    recipient and booking data are snapshotted on the invoice.
+  - Edited `charges` in the body are validated as in CHG-002 and saved, locked, in the same
+    transaction.
+  - Issuing locks the booking and checks nothing was issued for it since the proposal: a second
+    request at the same time gets 409 `invoices.already_issued` (a rectifying invoice: 409
+    `invoices.changed`, the owner reviews it again).
+  - The PDF is uploaded last in the transaction: a failed upload rolls the invoice back.
+  - Issuing locks the charges (`locked_at`): they can't be changed or deleted afterwards
+    (CHG-002).
+
+### INV-005 · Numbering
+status: available
+
+- **Rules**
+  - Numbers are consecutive without gaps per issuer, kind and year: number, PDF and row are
+    created in one transaction that holds the issuer's row lock (and its series row). The issuer's
+    concurrent issues, of any kind, wait.
+  - `previous_invoice_id` chains each issuer's invoices, originals and rectifying ones, in order
+    of issue (for VERI\*FACTU). It's set when issuing; the trigger keeps it fixed.
+
+### INV-006 · Immutability
+status: available
+
+- **Rules**
+  - A database trigger refuses any UPDATE or DELETE of `invoices` (except `hash` and
+    `aeat_status`, reserved for VERI\*FACTU) and of `invoice_lines`.
+  - Bookings and properties with invoices can't be hard-deleted (foreign keys RESTRICT).
+
+### INV-007 · Rectifying invoices
+status: available
+
+- API: `POST /v1/invoices/{id}/rectifications` (and `/rectifications/preview`). `{id}` is the
+  original invoice; a rectifying invoice can't be rectified (409 `invoices.not_original`).
+- **Rules**
+  - By differences: the rectifying invoice cancels the current position (lines `cancelled`,
+    negated) and adds the corrected lines (`new`); its total is the difference.
+  - `booking_cancelled`: cancels everything; only once (409 `invoices.already_cancelled` for any
+    further rectification).
+  - `amounts_changed`: takes the corrected `charges`, validated as in CHG-002; they replace the
+    booking's charges in the same transaction and stay locked. It may also take the `recipient`:
+    a simplified invoice corrected over 400 € becomes complete and needs one.
+  - `recipient_changed`: takes the corrected `recipient` (e.g. to add the guest's data to a
+    simplified invoice); the lines are cancelled and added again unchanged.
+  - `other`: needs a `note`; may take corrected `charges` and `recipient`. The invoice screen
+    lets the owner edit both.
+  - No change at all → 400 `invoices.nothing_to_rectify`. A line's tax category counts as a
+    change, even with the same rate.
+  - Same type as the original, unless the corrected amount goes over 400 € (then complete).
+
+### INV-008 · PDF and storage
+status: available
+
+- API: `GET /v1/invoices` (filters `issuer_id`, `property_id`, `from`, `to`, `kind`, `q`;
+  paginated), `GET /v1/invoices/{id}`, `GET /v1/invoices/{id}/pdf`, `GET /v1/bookings/{id}/invoices`,
+  and `invoices` (summaries) on `GET /v1/bookings/{id}` for the owner.
+- **Rules**
+  - The PDF is rendered once, when issuing, and stored in the private bucket (`BUCKET_PRIVATE`)
+    at `accounts/{account_id}/invoices/{issuer_id}/{year}/{full_number}-{invoice_id}.pdf`. In
+    development without the variable, files go to `data/documents/`; production refuses to
+    start without it.
+  - Downloads serve the stored bytes, never a re-render. The SHA-256 saved on the invoice is
+    checked; a missing or altered file answers 500 `invoices.document_unavailable`.
+  - Spanish, with the English name in small type under the issue date's label, under each
+    heading of the lines table and under each line of the totals. Fonts embedded (DejaVu Sans). No logo yet.
+  - Layout: issuer and invoice number/issue date on top; customer and stay side by side (the
+    stay shows the property, its tourist licence number under it, the address, dates and
+    nights, and `Ref:` with the channel reference); the lines; the totals per rate and the
+    TOTAL; then the notes (the exemption mention and the invoice's notes); a footer on every
+    page with the issuer's footer text and its name and NIF. The operation date is not printed (the stay dates
+    show it).
+  - Line columns: concept, quantity, unit price and base (amount on simplified invoices). A
+    VAT column is added only when the lines carry more than one rate (exempt counts as one).
+  - Lines show quantity and unit price: VAT included on simplified invoices, VAT excluded on
+    complete ones (RD 1619/2012 art. 6.1.f). The price entered when it is of that kind;
+    otherwise total (or base) / quantity, rounded half up.
+  - The bucket should have an R2 bucket lock (retention 6 years, Código de Comercio art. 30).
+- **UI:** `/bookings/{id}/invoice` issues and rectifies on one page: booking summary, issuer,
+  editable lines (quantity × unit price, with VAT included or on top), simplified/complete
+  cards, "Bill to" (a registered guest or another customer; company inferred from the tax ID)
+  and a live PDF preview. The booking panel only lists the invoices with their PDFs and links
+  to that page.
+
+## Gaps
+
+- Guest fiscal data at check-in, emailing the invoice and the invoice book export arrive in
+  phase 2b.
+- VERI\*FACTU (hash chain, QR, AEAT submission) is not implemented; the columns are reserved.
+- No drafts: a proposal is computed on the fly and nothing is saved until issuing.
+- No exchange of a simplified invoice for a complete one (canje): a `recipient_changed`
+  rectification adds the recipient's data but keeps the type.

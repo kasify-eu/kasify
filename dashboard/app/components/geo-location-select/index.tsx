@@ -1,5 +1,5 @@
 import { Select, SimpleGrid, TextInput } from "@mantine/core";
-import type { OptionsFilter } from "@mantine/core";
+import type { ComboboxProps, OptionsFilter, SelectProps } from "@mantine/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiClient, createApiConfig } from "~/lib/api-client";
@@ -56,6 +56,9 @@ export interface GeoLocationSelectProps {
    *  scroll-to-error and label-for associations. The ids attached are
    *  `${ids.country}` / `${ids.province}` / `${ids.city}`. */
   ids?: { country?: string; province?: string; city?: string };
+  /** Optional styling for the inputs, e.g. to match a modal's form kit. */
+  classNames?: SelectProps["classNames"];
+  comboboxProps?: ComboboxProps;
 }
 
 export function GeoLocationSelect({
@@ -73,7 +76,10 @@ export function GeoLocationSelect({
   errors,
   labels,
   ids,
+  classNames,
+  comboboxProps,
 }: GeoLocationSelectProps) {
+  const inputProps = { classNames, comboboxProps };
   const { i18n } = useTranslation();
   const [geoCountries, setGeoCountries] = useState<GeoCountry[]>([]);
   const [provinces, setProvinces] = useState<{ value: string; label: string }[]>([]);
@@ -191,6 +197,7 @@ export function GeoLocationSelect({
       {!hideCountry && (
         <KeyboardSelect
           id={ids?.country}
+          {...inputProps}
           label={labels.country}
           placeholder={labels.countryPlaceholder}
           data={countryOptions}
@@ -205,6 +212,7 @@ export function GeoLocationSelect({
       {isSpain && (
         <KeyboardSelect
           id={ids?.province}
+          {...inputProps}
           label={labels.province}
           placeholder={labels.provincePlaceholder}
           data={provinces}
@@ -225,6 +233,7 @@ export function GeoLocationSelect({
         {isSpain ? (
           <Select
             id={ids?.city}
+            {...inputProps}
             label={labels.city}
             placeholder={labels.cityPlaceholder}
             data={citiesWithPreselected}
@@ -252,6 +261,7 @@ export function GeoLocationSelect({
         ) : (
           <TextInput
             id={ids?.city}
+            classNames={classNames as never}
             label={labels.city}
             placeholder={labels.cityPlaceholder}
             value={cityText}

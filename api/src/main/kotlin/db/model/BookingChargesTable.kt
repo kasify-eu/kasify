@@ -34,6 +34,9 @@ object BookingChargeLinesTable : Table(name = "booking_charge_lines") {
     val type = dbValueEnumeration("type", "booking_line_type", BookingLineType.entries)
     val description = text("description").nullable()
     val amountCents = long("amount_cents")
+    val quantity = integer("quantity")
+    val unitPriceCents = long("unit_price_cents")
+    val priceIncludesTax = bool("price_includes_tax")
     val treatment = dbValueEnumeration("treatment", "tax_treatment", TaxTreatment.entries)
     val exemptionReason =
         dbValueEnumeration("exemption_reason", "tax_exemption_reason", TaxExemptionReason.entries).nullable()

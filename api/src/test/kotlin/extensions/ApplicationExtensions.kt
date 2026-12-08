@@ -33,6 +33,8 @@ import eu.kasify.routes.configureCalendarRouting
 import eu.kasify.routes.configureCheckinRouting
 import eu.kasify.routes.configureDigitalKeysRouting
 import eu.kasify.routes.configureGuestsRouting
+import eu.kasify.routes.configureInvoicesRouting
+import eu.kasify.routes.configureIssuersRouting
 import eu.kasify.routes.configurePropertiesRouting
 import eu.kasify.routes.configurePropertyMembersRouting
 import eu.kasify.routes.configureReportsRouting
@@ -189,6 +191,20 @@ fun Application.configureTestModules(pluginFactory: PluginFactory = MockPluginFa
                 single<eu.kasify.db.TaxRatesRepository> { eu.kasify.db.TaxRatesRepository() }
                 single<eu.kasify.db.BookingChargesRepository> { eu.kasify.db.BookingChargesRepository() }
                 single<eu.kasify.services.BookingChargesService> { eu.kasify.services.BookingChargesService(get(), get(), get(), get()) }
+                single<eu.kasify.db.IssuersRepository> { eu.kasify.db.IssuersRepository() }
+                single<eu.kasify.db.InvoicesRepository> { eu.kasify.db.InvoicesRepository(get()) }
+                single<eu.kasify.services.invoicing.IssuerService> {
+                    eu.kasify.services.invoicing
+                        .IssuerService(get(), get())
+                }
+                single<eu.kasify.services.storage.DocumentStorage> {
+                    eu.kasify.services.storage
+                        .InMemoryDocumentStorage()
+                }
+                single<eu.kasify.services.invoicing.InvoiceService> {
+                    eu.kasify.services.invoicing
+                        .InvoiceService(get(), get(), get(), get(), get(), get(), get(), get())
+                }
                 single<BookingCancellationService> { BookingCancellationService(get(), get(), get(), get(), get(), get()) }
                 single<GeoRepository> { GeoRepository() }
                 single<GuestHydrationService> { GuestHydrationService(get(), get()) }
@@ -267,6 +283,8 @@ fun Application.configureTestModules(pluginFactory: PluginFactory = MockPluginFa
     configureBookingChargesRouting()
     configureTaxRatesRouting()
     configureReportsRouting()
+    configureIssuersRouting()
+    configureInvoicesRouting()
     configureCheckinRouting()
     configureIntegrationRoutes()
     configureNukiSmartlockRoutes()

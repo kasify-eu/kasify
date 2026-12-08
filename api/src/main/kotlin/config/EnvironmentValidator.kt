@@ -66,6 +66,12 @@ object EnvironmentValidator {
             }
         }
 
+        // Invoice PDFs must go to the private bucket in production (specs/invoicing.md INV-008);
+        // the local folder fallback is for development only.
+        if (System.getenv("ENVIRONMENT") == "production" && System.getenv("BUCKET_PRIVATE").isNullOrBlank()) {
+            errors.add("Missing required environment variable: BUCKET_PRIVATE\n  Description: Private R2 bucket for invoice PDFs")
+        }
+
         // Log optional variables (informational)
         logger.debug { "Optional environment variables:" }
         optionalVariables.forEach { (key, default) ->

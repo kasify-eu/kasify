@@ -28,12 +28,17 @@ export default [
     // Bookings
     route("bookings", "routes/dashboard/bookings/index.tsx"),
       route("bookings/new", "routes/dashboard/bookings/new.tsx"),
+      route("bookings/:id/invoice", "routes/dashboard/bookings/invoice.tsx"),
 
     // Guests
     route("guests", "routes/dashboard/guests/index.tsx"),
 
     // Reports
     route("reports/revenue", "routes/dashboard/reports/revenue.tsx"),
+
+    // Invoicing
+    route("invoicing", "routes/dashboard/invoicing/index.tsx"),
+    route("invoicing/issuers", "routes/dashboard/invoicing/issuers.tsx"),
 
       // Tasks
       route("tasks", "routes/dashboard/tasks/index.tsx"),

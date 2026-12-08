@@ -15,6 +15,8 @@ import eu.kasify.routes.configureDigitalKeysRouting
 import eu.kasify.routes.configureGeoRouting
 import eu.kasify.routes.configureGuestsRouting
 import eu.kasify.routes.configureHealthRouting
+import eu.kasify.routes.configureInvoicesRouting
+import eu.kasify.routes.configureIssuersRouting
 import eu.kasify.routes.configureMarketingRouting
 import eu.kasify.routes.configurePropertiesRouting
 import eu.kasify.routes.configurePropertyMembersRouting
@@ -89,6 +91,8 @@ fun Application.module() {
     configureBookingChargesRouting()
     configureTaxRatesRouting()
     configureReportsRouting()
+    configureIssuersRouting()
+    configureInvoicesRouting()
     configureCheckinRouting()
     configureIntegrationRoutes()
     configureNukiSmartlockRoutes()

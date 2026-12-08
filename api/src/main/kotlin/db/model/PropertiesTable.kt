@@ -54,6 +54,10 @@ object PropertiesTable : Table(name = "properties") {
     // ISO 4217 currency of the booking charges. Only EUR for now.
     val currency = char("currency", length = 3).default("EUR")
 
+    // Issuer of the property's invoices; null means the account's default issuer.
+    val issuerId = uuid("issuer_id").nullable()
+    val touristLicenseNumber = text("tourist_license_number").nullable()
+
     val deletedAt = timestampWithTimeZone("deleted_at").nullable()
     val createdAt = timestampWithTimeZone("created_at")
     val updatedAt = timestampWithTimeZone("updated_at")

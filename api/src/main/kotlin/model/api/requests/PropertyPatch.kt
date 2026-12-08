@@ -41,6 +41,13 @@ data class PropertyPatch(
     val roomsCount: Int? = null,
     @SerialName("provides_hotel_services")
     val providesHotelServices: Boolean? = null,
+    // Issuer of the property's invoices (INV-002): an active issuer of the account; "" goes back to
+    // the account's default issuer. Omitted: unchanged.
+    @SerialName("issuer_id")
+    val issuerId: String? = null,
+    // Printed on invoices; "" clears it.
+    @SerialName("tourist_license_number")
+    val touristLicenseNumber: String? = null,
     // ISO 4217; only EUR is accepted for now (400 booking_charges.unsupported_currency).
     val currency: String? = null,
     @SerialName("checkin_time")
