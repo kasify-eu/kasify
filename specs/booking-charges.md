@@ -6,7 +6,7 @@ summary: >-
   on short-term rentals from 2026-12-01), plus tax rates and a monthly revenue report.
 status: draft
 owners: [api]
-last_reviewed: 2026-12-06
+last_reviewed: 2026-12-07
 paths:
   - "api/src/main/kotlin/**/*Charge*.kt"
   - "api/src/main/kotlin/**/*Tax*.kt"
@@ -31,13 +31,13 @@ tests:
   - api/src/test/kotlin/services/tax/TaxCalculatorTest.kt
   - api/src/test/kotlin/services/tax/TaxTreatmentResolverTest.kt
   - api/src/test/kotlin/DatabaseMigrationsTest.kt
-related: [bookings]
+related: [bookings, invoicing]
 ---
 
 # Booking charges and VAT
 
 From 2026-12-01 short-term tourist rentals in Spain pay IVA at 10%. A booking's **charges** are
-what the guest paid, split into lines (tax included); Kasify works out each line's VAT. They are
+what the guest paid, split into lines; Kasify works out each line's VAT. They are
 the base for the invoices (phase 2) and the VAT returns (modelos 303/390, phase 3).
 
 ## Glossary
@@ -80,9 +80,17 @@ status: available
 - **Rules**
   - Only the property owner: crew get 403.
   - PUT replaces all lines (send the full list; array order = position).
-  - 1–50 lines; each `amount_cents` and the total 0..10,000,000; description ≤ 200 chars;
+  - 1–50 lines; each `unit_price_cents`, quantity × unit price, the sum of the lines and the
+    total with VAT on top 0..10,000,000; description ≤ 200 chars;
     `platform_commission_cents` 0..10,000,000; `tax_point_date` within 365 days of the
     check-in. Otherwise 400 `booking_charges.invalid`.
+  - Each line is entered as `quantity` (1..9999, default 1; e.g. 30 tourist-tax units on one
+    line) × `unit_price_cents`, with `price_includes_tax` (required): `true` when the price
+    includes VAT (channel prices: Airbnb, Booking…), `false` when VAT goes on top (direct
+    bookings). Both are saved as entered and come back in the response; VAT is computed on the
+    line, never per unit (CHG-004). Otherwise 400 `booking_charges.invalid`.
+  - UI: each line has a "VAT incl. / + VAT" selector. New lines start with "+ VAT" on direct
+    bookings and "VAT incl." on the other channels.
   - Exactly one `stay` line: 400 `booking_charges.stay_line_required`.
   - At most one `tourist_tax` line: 400 `booking_charges.duplicate_line_type`.
   - `extra` lines need a description: 400 `booking_charges.description_required`.
@@ -97,6 +105,8 @@ status: available
   - A line forced `taxable` whose category isn't taxed yet on the tax point date: 409
     `booking_charges.not_taxed_on_date` (CHG-004).
   - Invoiced charges (`locked`) can't be changed or deleted: 409 `booking_charges.locked`.
+    Issuing the booking's invoice locks them (INV-004, specs/invoicing.md); corrections go
+    through a rectifying invoice (INV-007).
   - DELETE on a booking without charges: 404 `booking_charges.not_found`.
 - **Side effects**
   - Header and lines are saved in one transaction.
@@ -135,14 +145,19 @@ Two steps: the type gives the category (code), then category + place + date give
     two ever matched, the lookup fails with an error instead of picking one.
   - Place: a property whose province has a `tax_region_code` (ES-CN Canary Islands, ES-CE
     Ceuta, ES-ML Melilla) only looks up that region's rows, **never** falls back to Spain's.
-  - Split: `tax = round_half_up(amount × rate / (100 + rate))`, `base = amount − tax`. The
-    header is the sum of the lines.
+  - VAT included: `amount = quantity × unit price`, `tax = round_half_up(amount × rate / (100 +
+    rate))`, `base = amount − tax`.
+  - VAT on top: `base = quantity × unit price`, `tax = round_half_up(base × rate / 100)`,
+    `amount = base + tax`. The base is the one entered, to the cent.
+  - Exempt lines have no VAT either way: base = amount = quantity × unit price. The header is
+    the sum of the lines.
 
 ### CHG-005 · Preview
 status: available
 
 - API: `POST /v1/bookings/{id}/charges/preview`. Same body, rules and response as PUT; saves
-  nothing.
+  nothing. Unlike PUT it also works on locked (invoiced) charges: the invoice screen uses it to
+  show each line's VAT while rectifying.
 
 ### CHG-006 · Warnings
 status: available
@@ -189,4 +204,3 @@ status: available
 
 - Only EUR, and only Spanish IVA for mainland Spain + Balearics. IGIC (Canary Islands, models
   420/425) and IPSI (Ceuta, Melilla) aren't supported.
-- Invoices (`locked_at`) arrive in phase 2: nothing sets `locked_at` yet.

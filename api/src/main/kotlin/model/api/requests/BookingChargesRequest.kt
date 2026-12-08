@@ -29,9 +29,15 @@ data class BookingChargesRequest(
 @Serializable
 data class BookingChargeLineRequest(
     val type: BookingLineType,
-    // Tax included.
-    @SerialName("amount_cents")
-    val amountCents: Long,
+    // The price of one unit, in cents.
+    @SerialName("unit_price_cents")
+    val unitPriceCents: Long,
+    // 1..9999.
+    val quantity: Int = 1,
+    // True: the unit price includes VAT (channel prices). False: VAT is added on top (direct
+    // bookings). Exempt lines carry no VAT either way.
+    @SerialName("price_includes_tax")
+    val priceIncludesTax: Boolean,
     // Required on `extra` lines.
     val description: String? = null,
     // Optional. Defaults by type; `stay` and `tourist_tax` only accept accommodation_and_services.

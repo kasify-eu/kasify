@@ -29,3 +29,6 @@ Thumbs.db
 *.jar
 !gradle-wrapper.jar
 .kotlin/
+
+# Local private documents (invoice PDFs) when BUCKET_PRIVATE is unset
+data/

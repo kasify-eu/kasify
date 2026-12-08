@@ -6,7 +6,7 @@ summary: >-
   rules and side effects of each.
 status: draft
 owners: [api]
-last_reviewed: 2026-12-06
+last_reviewed: 2026-12-07
 paths:
   - "api/src/main/kotlin/**/*Booking*.kt"
   - "api/src/main/kotlin/jobs/CalendarImportJob.kt"
@@ -112,7 +112,8 @@ List and read bookings, with fields filtered by the caller's role.
 - API: `GET /v1/bookings`, `GET /v1/properties/{id}/bookings`,
   `GET /v1/properties/{id}/bookings/current`, `GET /v1/bookings/{id}`
 - **Rules**
-  - **Owner:** all fields, including `charges` (booking-charges CHG-001).
+  - **Owner:** all fields, including `charges` (booking-charges CHG-001) and, on the single
+    booking, `invoices` (invoicing INV-008).
   - **Manager:** `MANAGER`-level fields, PII included, but no owner-only fields such as
     guest review notes.
   - **Staff:** bookings without PII.
@@ -157,6 +158,8 @@ The owner changes a booking's dates, guest details, counts or notes.
   - Every edit bumps `updated_at`, the SES rejected-alta retry watermark (see ses-hospedajes).
   - Changing the dates recalculates the booking's charges and their VAT (booking-charges
     CHG-007). Best-effort.
+  - Invoiced charges are locked and aren't recalculated; the owner corrects them with a
+    rectifying invoice (invoicing INV-007).
 - **Gaps**
   - No overlap check: moving dates can create a double booking.
   - Changing the check-out doesn't move the cleaning task (the sync does, BOOK-005).
@@ -195,6 +198,8 @@ cancels them on the channel, and the sync mirrors it (BOOK-005).
     in the response's `access_codes`, the UI warns the owner, and for direct bookings and owner stays
     `CalendarImportJob` retries it on every run until the stay ends.
   - An SES anulación is sent for any accepted alta, picked up by the next job tick (no hook).
+  - An issued invoice is left as it is: the owner issues a `booking_cancelled` rectifying invoice
+    if nothing is owed, or keeps it when a penalty was charged (invoicing INV-007).
 - **Gaps**
   - The guest isn't notified.
   - A code left on a cancelled *hand-entered channel* booking isn't retried; the owner has to

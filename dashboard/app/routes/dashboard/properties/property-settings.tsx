@@ -1,7 +1,7 @@
 import { ApiClient, ApiClientError, createApiConfig, handleApiError } from "~/lib/api-client";
 import { useLoaderData, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Box, CloseButton, Container, FileButton, Loader, Switch, TextInput } from "@mantine/core";
+import { Box, CloseButton, Container, FileButton, Loader, Select, Switch, TextInput } from "@mantine/core";
 import { TimePicker } from "@mantine/dates";
 import { useForm } from "@mantine/form";
 import {
@@ -36,6 +36,7 @@ import {
   StepperField,
   StickyFormActions,
 } from "~/components/form-kit";
+import { PropertyAccessLevel } from "~/types/properties";
 import classes from "./property-settings.module.css";
 
 const isValidUrl = (value: string) => {
@@ -114,14 +115,18 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       createApiConfig(),
     );
     const response = await apiClient.getProperty(propertyId);
+    // Issuers are the owner's (invoicing); crew can't list them.
+    const isOwner = (response.data.role ?? PropertyAccessLevel.Owner) === PropertyAccessLevel.Owner;
+    const issuers = isOwner ? await apiClient.getIssuers().then((r) => r.data.issuers).catch(() => []) : [];
 
     return {
       property: response.data,
+      issuers,
       error: null,
     };
   } catch (error) {
     const apiError = handleApiError(error);
-    return { property: null, error: apiError.message };
+    return { property: null, issuers: [], error: apiError.message };
   }
 }
 
@@ -131,7 +136,7 @@ export function meta({ data }: Route.MetaArgs) {
 }
 
 export default function PropertySettings() {
-  const { property, error: loadError } = useLoaderData<typeof loader>();
+  const { property, issuers, error: loadError } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const { t } = useTranslation();
 
@@ -162,6 +167,8 @@ export default function PropertySettings() {
       checkinTime: toTimeInputValue(property?.checkin_time),
       checkoutTime: toTimeInputValue(property?.checkout_time),
       providesHotelServices: property?.provides_hotel_services ?? false,
+      issuerId: property?.issuer_id ?? "",
+      touristLicenseNumber: property?.tourist_license_number ?? "",
     },
     validate: {
       name: (value) =>
@@ -203,6 +210,9 @@ export default function PropertySettings() {
 
   // Owners and managers get the tax fields (only the owner can save this page).
   const canEditTaxes = property?.provides_hotel_services != null;
+  // The issuer is owner-only, and only worth choosing once the account has one.
+  const canEditInvoicing = issuers.length > 0;
+  const defaultIssuer = issuers.find((i) => i.is_default);
 
   const focusField = (field: FieldKey) => {
     const el = document.getElementById(FIELD_IDS[field]);
@@ -309,6 +319,9 @@ export default function PropertySettings() {
         checkout_time: fromTimeInputValue(values.checkoutTime) ?? undefined,
         // Only the owner gets this field; omitting it keeps the stored value.
         provides_hotel_services: canEditTaxes ? values.providesHotelServices : undefined,
+        // Owner only; "" goes back to the account's default issuer.
+        issuer_id: canEditInvoicing ? values.issuerId : undefined,
+        tourist_license_number: canEditTaxes ? values.touristLicenseNumber.trim() : undefined,
       };
       if (values.countryCode === SPAIN_ALPHA3) {
         payload.province_id = values.provinceId;
@@ -626,6 +639,31 @@ export default function PropertySettings() {
             {property.tax_region_code && (
               <p className="mt-1.5 text-[12.5px] text-amber-700">{t("propertySettings.taxRegionNotSupported")}</p>
             )}
+            <FieldRow>
+              <TextInput
+                label={t("propertySettings.fieldTouristLicense")}
+                description={t("propertySettings.fieldTouristLicenseDescription")}
+                maxLength={50}
+                autoComplete="off"
+                {...form.getInputProps("touristLicenseNumber")}
+              />
+              {canEditInvoicing && (
+                <Select
+                  label={t("propertySettings.fieldIssuer")}
+                  description={t("propertySettings.fieldIssuerDescription")}
+                  value={form.values.issuerId}
+                  allowDeselect={false}
+                  data={[
+                    {
+                      value: "",
+                      label: t("propertySettings.issuerDefault", { name: defaultIssuer?.legal_name ?? "" }),
+                    },
+                    ...issuers.map((i) => ({ value: i.id, label: i.legal_name })),
+                  ]}
+                  onChange={(value) => form.setFieldValue("issuerId", value ?? "")}
+                />
+              )}
+            </FieldRow>
           </FormSection>
         )}
 

@@ -52,7 +52,6 @@
 .sectionHeadText {
   flex: 1 1 220px;
   min-width: 0;
-  padding-top: 1px;
 }
 
 .sectionHead:has(.sectionAction) {
@@ -62,6 +61,10 @@
 .sectionAction {
   flex-shrink: 0;
   margin-left: auto;
+  /* Centred on the icon, like the title. */
+  min-height: 40px;
+  display: flex;
+  align-items: center;
 }
 
 /* Under the title on phones, lined up with the text. */
@@ -73,6 +76,8 @@
 
 .sectionTitle {
   margin: 0;
+  /* As tall as the icon, so a one-line title sits on its centre. */
+  min-height: 40px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -94,7 +99,7 @@
 }
 
 .sectionDescription {
-  margin: 4px 0 0;
+  margin: 0;
   font-size: 13.5px;
   line-height: 1.5;
   color: var(--ink-3);

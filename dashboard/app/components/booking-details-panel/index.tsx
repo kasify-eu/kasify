@@ -15,6 +15,7 @@ import {
   IconCalendarEvent,
   IconKey,
   IconMessage2,
+  IconFileInvoice,
   IconReceipt,
   IconShieldCheck,
   IconSparkles,
@@ -41,6 +42,7 @@ import { BookingModal, type BookingCardSpec } from "./BookingModal";
 import { BookingModalHeader } from "./BookingModalHeader";
 import { CancelBookingModal } from "./CancelBookingModal";
 import { ChargesSection } from "./ChargesSection";
+import { InvoiceSection } from "./InvoiceSection";
 import { CheckinSection, PvSesBanner } from "./CheckinSection";
 import { CleaningTaskSection } from "./CleaningTaskSection";
 import { DeleteAccessCodeModal } from "./DeleteAccessCodeModal";
@@ -607,11 +609,33 @@ export function BookingDetailsPanel({
         content: (
           <ChargesSection
             bookingId={booking.id}
+            channel={booking.channel}
             charges={booking.charges}
             onChargesChanged={(next) => {
               setBooking((prev) => (prev ? { ...prev, charges: next } : prev));
               onUpdate?.();
             }}
+          />
+        ),
+      });
+    }
+
+    if (showCharges) {
+      const invoices = booking.invoices ?? [];
+      const latest = invoices[invoices.length - 1];
+      cards.push({
+        id: "invoices",
+        title: t("invoices.title") as string,
+        icon: <IconFileInvoice stroke={1.9} />,
+        tone: "cob",
+        summary: latest
+          ? `${latest.full_number}${invoices.length > 1 ? ` · ${t("invoices.summary.documents", { count: invoices.length }) as string}` : ""}`
+          : (t("invoices.summary.none") as string),
+        content: (
+          <InvoiceSection
+            bookingId={booking.id}
+            invoices={booking.invoices}
+            chargesKey={`${booking.charges?.updated_at ?? ""}:${booking.charges?.total_cents ?? ""}`}
           />
         ),
       });

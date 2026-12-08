@@ -34,6 +34,7 @@ import io.ktor.server.testing.testApplication
 import io.mockk.mockk
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -72,9 +73,9 @@ class BookingChargesRouteTest : BaseRouteDBTests() {
     private val example =
         """
         {"lines":[
-          {"type":"stay","amount_cents":30000},
-          {"type":"stay_cleaning","description":"Limpieza intermedia","amount_cents":3000},
-          {"type":"extra","description":"Alquiler bicicletas","amount_cents":6000}
+          {"type":"stay","unit_price_cents":30000,"price_includes_tax":true},
+          {"type":"stay_cleaning","description":"Limpieza intermedia","unit_price_cents":3000,"price_includes_tax":true},
+          {"type":"extra","description":"Alquiler bicicletas","unit_price_cents":6000,"price_includes_tax":true}
         ],"platform_commission_cents":4500}
         """.trimIndent()
 
@@ -217,13 +218,86 @@ class BookingChargesRouteTest : BaseRouteDBTests() {
         }
 
     @Test
+    fun `a line carries a quantity and its unit price`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+
+            val body =
+                client
+                    .putCharges(
+                        decemberBooking,
+                        """{"lines":[{"type":"stay","unit_price_cents":30000,"price_includes_tax":true},{"type":"tourist_tax","unit_price_cents":200,"quantity":30,"price_includes_tax":true}]}""",
+                    ).json()
+
+            val lines = body.lines()
+            assertEquals(listOf(1L, 30L), lines.map { it.num("quantity") })
+            assertEquals(listOf(30000L, 200L), lines.map { it.num("unit_price_cents") })
+            assertEquals(listOf(30000L, 6000L), lines.map { it.num("amount_cents") })
+            // The VAT is worked out on the line total.
+            assertEquals(545, lines[1].num("tax_cents"))
+            assertEquals(36000, body.num("total_cents"))
+            // Saved and read back.
+            assertEquals(30L, client.getCharges(decemberBooking).lines()[1].num("quantity"))
+        }
+
+    @Test
+    fun `a price without VAT gets it added on top`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+
+            val body =
+                client
+                    .putCharges(
+                        decemberBooking,
+                        """{"lines":[{"type":"stay","unit_price_cents":3333,"quantity":3,"price_includes_tax":false},
+                           {"type":"extra","description":"Bicis","unit_price_cents":6000,"price_includes_tax":true}]}""",
+                    ).json()
+
+            val stay = body.lines()[0]
+            // The base is what was entered (3 × 33,33 €); the 10 % VAT goes on top, rounded once.
+            assertEquals(9999, stay.num("base_cents"))
+            assertEquals(1000, stay.num("tax_cents"))
+            assertEquals(10999, stay.num("amount_cents"))
+            assertEquals(3333, stay.num("unit_price_cents"))
+            assertEquals(false, stay["price_includes_tax"]!!.jsonPrimitive.boolean)
+            assertEquals(true, body.lines()[1]["price_includes_tax"]!!.jsonPrimitive.boolean)
+            assertEquals(16999, body.num("total_cents"))
+            // Saved as entered.
+            val saved = client.getCharges(decemberBooking).lines()[0]
+            assertEquals(3333, saved.num("unit_price_cents"))
+            assertEquals(false, saved["price_includes_tax"]!!.jsonPrimitive.boolean)
+        }
+
+    @Test
+    fun `an exempt line has no VAT to add`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+
+            val stay =
+                client
+                    .putCharges(
+                        decemberBooking,
+                        """{"lines":[{"type":"stay","treatment":"exempt","exemption_reason":"habitual_residence",
+                           "unit_price_cents":30000,"price_includes_tax":false}]}""",
+                    ).json()
+                    .lines()[0]
+
+            assertEquals(30000, stay.num("base_cents"))
+            assertEquals(0, stay.num("tax_cents"))
+            assertEquals(30000, stay.num("amount_cents"))
+        }
+
+    @Test
     fun `a second save replaces all the lines`() =
         testApplication {
             application { configureTestModules() }
             val client = createClient()
             client.putCharges(decemberBooking, example)
 
-            val response = client.putCharges(decemberBooking, """{"lines":[{"type":"stay","amount_cents":33000}]}""")
+            val response = client.putCharges(decemberBooking, """{"lines":[{"type":"stay","unit_price_cents":33000,"price_includes_tax":true}]}""")
 
             assertEquals(HttpStatusCode.OK, response.status)
             val body = response.json()
@@ -288,13 +362,13 @@ class BookingChargesRouteTest : BaseRouteDBTests() {
                 client
                     .putCharges(
                         decemberBooking,
-                        """{"lines":[{"type":"stay","tax_category":"accommodation_and_services","amount_cents":30000},
-                           {"type":"extra","description":"Desayuno","tax_category":"food_and_beverage","amount_cents":4800}]}""",
+                        """{"lines":[{"type":"stay","tax_category":"accommodation_and_services","unit_price_cents":30000,"price_includes_tax":true},
+                           {"type":"extra","description":"Desayuno","tax_category":"food_and_beverage","unit_price_cents":4800,"price_includes_tax":true}]}""",
                     ).json()
             assertEquals(listOf("10.00", "10.00"), breakfast.lines().map { it.str("tax_rate") })
 
             assertError(
-                client.putCharges(decemberBooking, """{"lines":[{"type":"stay","tax_category":"standard","amount_cents":30000}]}"""),
+                client.putCharges(decemberBooking, """{"lines":[{"type":"stay","tax_category":"standard","unit_price_cents":30000,"price_includes_tax":true}]}"""),
                 HttpStatusCode.BadRequest,
                 "booking_charges.category_fixed_for_type",
             )
@@ -308,7 +382,7 @@ class BookingChargesRouteTest : BaseRouteDBTests() {
                 createClient()
                     .putCharges(
                         decemberBooking,
-                        """{"lines":[{"type":"stay","treatment":"exempt","exemption_reason":"habitual_residence","amount_cents":30000}]}""",
+                        """{"lines":[{"type":"stay","treatment":"exempt","exemption_reason":"habitual_residence","unit_price_cents":30000,"price_includes_tax":true}]}""",
                     ).json()
 
             val stay = body.lines().single()
@@ -324,20 +398,23 @@ class BookingChargesRouteTest : BaseRouteDBTests() {
             val client = createClient()
             val cases =
                 mapOf(
-                    """{"lines":[{"type":"extra","description":"Bici","amount_cents":100}]}""" to "booking_charges.stay_line_required",
-                    """{"lines":[{"type":"stay","amount_cents":1},{"type":"stay","amount_cents":1}]}""" to
+                    """{"lines":[{"type":"extra","description":"Bici","unit_price_cents":100,"price_includes_tax":true}]}""" to "booking_charges.stay_line_required",
+                    """{"lines":[{"type":"stay","unit_price_cents":1,"price_includes_tax":true},{"type":"stay","unit_price_cents":1,"price_includes_tax":true}]}""" to
                         "booking_charges.stay_line_required",
-                    """{"lines":[{"type":"stay","amount_cents":1},{"type":"tourist_tax","amount_cents":1},{"type":"tourist_tax","amount_cents":1}]}""" to
+                    """{"lines":[{"type":"stay","unit_price_cents":1,"price_includes_tax":true},{"type":"tourist_tax","unit_price_cents":1,"price_includes_tax":true},{"type":"tourist_tax","unit_price_cents":1,"price_includes_tax":true}]}""" to
                         "booking_charges.duplicate_line_type",
-                    """{"lines":[{"type":"stay","amount_cents":1},{"type":"extra","amount_cents":1}]}""" to
+                    """{"lines":[{"type":"stay","unit_price_cents":1,"price_includes_tax":true},{"type":"extra","unit_price_cents":1,"price_includes_tax":true}]}""" to
                         "booking_charges.description_required",
-                    """{"lines":[{"type":"stay","treatment":"exempt","amount_cents":1}]}""" to
+                    """{"lines":[{"type":"stay","treatment":"exempt","unit_price_cents":1,"price_includes_tax":true}]}""" to
                         "booking_charges.exemption_reason_required",
-                    """{"lines":[{"type":"stay","treatment":"taxable","exemption_reason":"other","amount_cents":1}]}""" to
+                    """{"lines":[{"type":"stay","treatment":"taxable","exemption_reason":"other","unit_price_cents":1,"price_includes_tax":true}]}""" to
                         "booking_charges.exemption_reason_required",
-                    """{"lines":[{"type":"stay","amount_cents":-1}]}""" to "booking_charges.invalid",
+                    """{"lines":[{"type":"stay","unit_price_cents":-1,"price_includes_tax":true}]}""" to "booking_charges.invalid",
                     """{"lines":[]}""" to "booking_charges.invalid",
-                    """{"lines":[{"type":"stay","amount_cents":1}],"tax_point_date":"2028-12-05"}""" to "booking_charges.invalid",
+                    """{"lines":[{"type":"stay","unit_price_cents":1,"price_includes_tax":true}],"tax_point_date":"2028-12-05"}""" to "booking_charges.invalid",
+                    """{"lines":[{"type":"stay","unit_price_cents":100,"quantity":0,"price_includes_tax":true}]}""" to "booking_charges.invalid",
+                    """{"lines":[{"type":"stay","unit_price_cents":100,"quantity":10000,"price_includes_tax":true}]}""" to "booking_charges.invalid",
+                    """{"lines":[{"type":"stay","unit_price_cents":5000000,"quantity":3,"price_includes_tax":true}]}""" to "booking_charges.invalid",
                 )
             cases.forEach { (body, code) ->
                 assertError(client.putCharges(decemberBooking, body), HttpStatusCode.BadRequest, code)
@@ -446,7 +523,7 @@ class BookingChargesRouteTest : BaseRouteDBTests() {
             application { configureTestModules() }
             val client = createClient()
             testDBConnection.executeQuery("UPDATE bookings SET channel = 'direct' WHERE id = '$novemberBooking'")
-            assertEquals(0, client.putCharges(novemberBooking, """{"lines":[{"type":"stay","amount_cents":33000}]}""").json().num("tax_cents"))
+            assertEquals(0, client.putCharges(novemberBooking, """{"lines":[{"type":"stay","unit_price_cents":33000,"price_includes_tax":true}]}""").json().num("tax_cents"))
 
             val patched =
                 client.patch("/v1/bookings/$novemberBooking") {
@@ -577,7 +654,7 @@ class BookingChargesRouteTest : BaseRouteDBTests() {
             application { configureTestModules() }
             val client = createClient()
             makeDirect(decemberBooking)
-            val saved = client.putCharges(decemberBooking, """{"lines":[{"type":"stay","amount_cents":33000}],"tax_point_date":"2026-12-20"}""").json()
+            val saved = client.putCharges(decemberBooking, """{"lines":[{"type":"stay","unit_price_cents":33000,"price_includes_tax":true}],"tax_point_date":"2026-12-20"}""").json()
             assertEquals("true", saved.str("tax_point_date_overridden"))
 
             assertEquals(HttpStatusCode.OK, client.patchDates(decemberBooking, "2026-12-10", "2026-12-13").status)
@@ -598,14 +675,14 @@ class BookingChargesRouteTest : BaseRouteDBTests() {
             application { configureTestModules() }
             val client = createClient()
             makeDirect(decemberBooking)
-            val saved = client.putCharges(decemberBooking, """{"lines":[{"type":"stay","treatment":"taxable","amount_cents":33000}]}""").json()
+            val saved = client.putCharges(decemberBooking, """{"lines":[{"type":"stay","treatment":"taxable","unit_price_cents":33000,"price_includes_tax":true}]}""").json()
             assertEquals(3000, saved.num("tax_cents"))
 
             // Forcing taxable before the reform is refused on save...
             assertError(
                 client.putCharges(
                     decemberBooking,
-                    """{"lines":[{"type":"stay","treatment":"taxable","amount_cents":33000}],"tax_point_date":"2026-11-20"}""",
+                    """{"lines":[{"type":"stay","treatment":"taxable","unit_price_cents":33000,"price_includes_tax":true}],"tax_point_date":"2026-11-20"}""",
                 ),
                 HttpStatusCode.Conflict,
                 "booking_charges.not_taxed_on_date",
@@ -626,7 +703,7 @@ class BookingChargesRouteTest : BaseRouteDBTests() {
         testApplication {
             application { configureTestModules() }
             val client = createClient()
-            assertEquals(0, client.putCharges(novemberBooking, """{"lines":[{"type":"stay","amount_cents":33000}]}""").json().num("tax_cents"))
+            assertEquals(0, client.putCharges(novemberBooking, """{"lines":[{"type":"stay","unit_price_cents":33000,"price_includes_tax":true}]}""").json().num("tax_cents"))
 
             val bookingsRepository = BookingsRepository()
             val channelBookingService =
@@ -658,15 +735,14 @@ class BookingChargesRouteTest : BaseRouteDBTests() {
             testDBConnection.executeQuery("UPDATE booking_charges SET locked_at = now() WHERE booking_id = '$decemberBooking'")
 
             assertError(client.putCharges(decemberBooking, example), HttpStatusCode.Conflict, "booking_charges.locked")
-            assertError(
+            // The preview saves nothing, so it still computes locked charges (for rectifying).
+            val preview =
                 client.post("/v1/bookings/$decemberBooking/charges/preview") {
                     header(HttpHeaders.Authorization, "Bearer ${owner.token}")
                     contentType(ContentType.Application.Json)
                     setBody(example)
-                },
-                HttpStatusCode.Conflict,
-                "booking_charges.locked",
-            )
+                }
+            assertEquals(HttpStatusCode.OK, preview.status, preview.bodyAsText())
             assertError(
                 client.delete("/v1/bookings/$decemberBooking/charges") {
                     header(HttpHeaders.Authorization, "Bearer ${owner.token}")

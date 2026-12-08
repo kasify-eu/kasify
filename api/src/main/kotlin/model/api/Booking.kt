@@ -110,6 +110,10 @@ class Booking(
     // the booking has no charges. Lists carry the header only (no lines, tax_summary or warnings).
     @VisibleTo(Visibility.OWNER)
     val charges: BookingCharges? = null,
+    // The booking's invoice and rectifying invoices, oldest first (specs/invoicing.md). Owner-only;
+    // only on the single-booking endpoint.
+    @VisibleTo(Visibility.OWNER)
+    val invoices: List<InvoiceSummary>? = null,
 ) {
     companion object {
         fun from(
@@ -122,6 +126,7 @@ class Booking(
             role: String? = null,
             syncedByChannel: Boolean? = null,
             charges: BookingCharges? = null,
+            invoices: List<InvoiceSummary>? = null,
         ): Booking =
             Booking(
                 id = booking.id,
@@ -172,6 +177,7 @@ class Booking(
                 guests = guests,
                 cleaningTask = cleaningTask?.let { Task.from(it) },
                 charges = charges,
+                invoices = invoices,
             )
     }
 }

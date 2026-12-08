@@ -12,6 +12,8 @@ import eu.kasify.db.FilesRepository
 import eu.kasify.db.GeoRepository
 import eu.kasify.db.GuestsRepository
 import eu.kasify.db.IntegrationsRepository
+import eu.kasify.db.InvoicesRepository
+import eu.kasify.db.IssuersRepository
 import eu.kasify.db.MarketingSuppressionsRepository
 import eu.kasify.db.NotificationsRepository
 import eu.kasify.db.PropertiesRepository
@@ -58,8 +60,13 @@ import eu.kasify.services.SesHospedajesService
 import eu.kasify.services.SmartlocksService
 import eu.kasify.services.UnifiSessionManager
 import eu.kasify.services.email.EmailTemplateRenderer
+import eu.kasify.services.invoicing.InvoiceService
+import eu.kasify.services.invoicing.IssuerService
 import eu.kasify.services.notifications.ChannelResolver
 import eu.kasify.services.notifications.NotificationService
+import eu.kasify.services.storage.DocumentStorage
+import eu.kasify.services.storage.LocalDocumentStorage
+import eu.kasify.services.storage.R2DocumentStorage
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import org.koin.dsl.module
@@ -109,6 +116,27 @@ fun Application.configureFrameworks() {
                     single<TaxRatesRepository> { TaxRatesRepository() }
                     single<BookingChargesRepository> { BookingChargesRepository() }
                     single<BookingChargesService> { BookingChargesService(get(), get(), get(), get()) }
+                    single<IssuersRepository> { IssuersRepository() }
+                    single<InvoicesRepository> { InvoicesRepository(get()) }
+                    single<IssuerService> { IssuerService(get(), get()) }
+                    // Private documents (invoice PDFs): the private R2 bucket, or a local folder in
+                    // development. Production refuses to start without BUCKET_PRIVATE.
+                    single<DocumentStorage> {
+                        val bucket = System.getenv("BUCKET_PRIVATE")?.takeIf { it.isNotBlank() }
+                        if (bucket == null) {
+                            check(System.getenv("ENVIRONMENT") != "production") { "BUCKET_PRIVATE is required in production" }
+                            LocalDocumentStorage()
+                        } else {
+                            R2DocumentStorage(
+                                bucket = bucket,
+                                endpoint = System.getenv("STORAGE_ENDPOINT") ?: error("STORAGE_ENDPOINT required when BUCKET_PRIVATE is set"),
+                                accessKeyId = System.getenv("STORAGE_ACCESS_KEY_ID") ?: error("STORAGE_ACCESS_KEY_ID required when BUCKET_PRIVATE is set"),
+                                secretAccessKey =
+                                    System.getenv("STORAGE_SECRET_ACCESS_KEY") ?: error("STORAGE_SECRET_ACCESS_KEY required when BUCKET_PRIVATE is set"),
+                            )
+                        }
+                    }
+                    single<InvoiceService> { InvoiceService(get(), get(), get(), get(), get(), get(), get(), get()) }
                     single<BookingCancellationService> { BookingCancellationService(get(), get(), get(), get(), get(), get()) }
                     single<AuthorizationService> { AuthorizationService(get(), get()) }
                     single<UsersRepository> { UsersRepository() }

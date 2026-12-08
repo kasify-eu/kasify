@@ -73,6 +73,23 @@ const theme = createTheme({
         },
       },
     },
+    NativeSelect: {
+      styles: {
+        label: {
+          fontSize: "0.75rem",
+          fontWeight: 500,
+          color: "#64748B",
+          margin: "0",
+          paddingBottom: "0px",
+        },
+        // Same height as TextInput/Select; the right padding stays Mantine's, for the chevron.
+        input: {
+          height: "44px",
+          fontSize: "0.875rem",
+          paddingLeft: "12px",
+        },
+      },
+    },
     PasswordInput: {
       styles: {
         label: {

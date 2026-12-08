@@ -22,7 +22,12 @@ export type BookingChargeLine = {
   type: BookingLineType;
   // Only set on `extra` lines; clients render a localized default for the others.
   description?: string | null;
+  // The line total, tax included.
   amount_cents: number;
+  // As entered: quantity × unit_price_cents is amount_cents when price_includes_tax, else base_cents.
+  quantity: number;
+  unit_price_cents: number;
+  price_includes_tax: boolean;
   treatment: TaxTreatment;
   exemption_reason?: TaxExemptionReason | null;
   // True when the owner chose the treatment; recalculations keep it.
@@ -61,7 +66,12 @@ export type BookingCharges = {
 
 export type BookingChargeLineRequest = {
   type: BookingLineType;
-  amount_cents: number;
+  // The price of one unit, in cents.
+  unit_price_cents: number;
+  // 1..9999 (default 1).
+  quantity?: number;
+  // True: the unit price includes VAT. False: VAT is added on top. Exempt lines carry none.
+  price_includes_tax: boolean;
   description?: string;
   // Optional: defaults by type; `stay` and `tourist_tax` only accept accommodation_and_services.
   tax_category?: TaxCategory;

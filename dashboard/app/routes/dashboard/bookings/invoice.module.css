@@ -1,0 +1,167 @@
+/* Invoice screen: the form on the left, the PDF preview on the right. Both start from a
+   minimum that suits a laptop and share the extra room on wider screens, each up to 1000px;
+   past that, on very wide screens, the space is left free. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(420px, 1000px) minmax(340px, 1000px);
+  gap: 24px;
+  align-items: start;
+}
+/* The form card is capped at 720px elsewhere; here it fills its column. */
+.layout > :first-child {
+  max-width: none;
+}
+/* Below this the two columns no longer fit beside the menu: the preview goes under the form. */
+@media (max-width: 1140px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.previewPane {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: 18px;
+}
+.previewHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mantine-color-gray-6);
+}
+.previewFrame {
+  width: 100%;
+  height: calc(100vh - 140px);
+  min-height: 560px;
+  border: 1px solid var(--mantine-color-gray-2);
+  border-radius: 10px;
+  background: var(--mantine-color-gray-0);
+}
+.previewEmpty {
+  display: grid;
+  place-items: center;
+  min-height: 300px;
+  color: var(--mantine-color-gray-5);
+  font-size: 13px;
+}
+
+.issuerText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.issuerAddress {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.issuerLink {
+  font-size: 13px;
+  color: var(--mantine-color-indigo-7);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.issuerLink:hover {
+  text-decoration: underline;
+}
+
+.totals {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid var(--mantine-color-gray-3);
+  padding: 10px 4px 0;
+}
+.totals > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 13.5px;
+  color: var(--mantine-color-gray-7);
+}
+.totals dt,
+.totals dd {
+  margin: 0;
+}
+.totals dd {
+  font-variant-numeric: tabular-nums;
+}
+.totals > .totalRow {
+  margin-top: 4px;
+  font-size: 15px;
+  color: inherit;
+}
+.totals > .totalRow dd {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.typeCards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.typeCard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  text-align: left;
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+}
+.typeCard strong {
+  font-size: 14px;
+}
+.typeCard span {
+  font-size: 12px;
+  color: var(--mantine-color-gray-6);
+}
+.typeCard[data-selected] {
+  border-color: var(--mantine-color-indigo-6);
+  background: var(--mantine-color-indigo-0);
+  box-shadow: 0 0 0 1px var(--mantine-color-indigo-6);
+}
+.typeCard:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--mantine-color-orange-8);
+}
+
+.disclaimer {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--mantine-color-gray-6);
+  border: 1px solid var(--mantine-color-gray-2);
+  border-radius: 12px;
+  background: #fff;
+}
+.disclaimer svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}

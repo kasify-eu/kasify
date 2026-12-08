@@ -80,8 +80,15 @@ data class BookingChargeLine(
     val position: Int,
     val type: BookingLineType,
     val description: String? = null,
+    // The line total, tax included.
     @SerialName("amount_cents")
     val amountCents: Long,
+    // As entered: quantity × unit_price_cents is amount_cents when price_includes_tax, else base_cents.
+    val quantity: Int,
+    @SerialName("unit_price_cents")
+    val unitPriceCents: Long,
+    @SerialName("price_includes_tax")
+    val priceIncludesTax: Boolean,
     val treatment: TaxTreatment,
     @SerialName("exemption_reason")
     val exemptionReason: TaxExemptionReason? = null,
@@ -106,6 +113,9 @@ data class BookingChargeLine(
                 type = line.type,
                 description = line.description,
                 amountCents = line.amountCents,
+                quantity = line.quantity,
+                unitPriceCents = line.unitPriceCents,
+                priceIncludesTax = line.priceIncludesTax,
                 treatment = line.treatment,
                 exemptionReason = line.exemptionReason,
                 overridden = line.overridden,

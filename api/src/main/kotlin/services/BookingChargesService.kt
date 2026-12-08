@@ -68,13 +68,27 @@ class BookingChargesService(
     /** Header (no lines) of each booking that has charges: for booking lists. */
     suspend fun getHeaders(bookingIds: Collection<Uuid>): Map<Uuid, BookingCharges> = chargesRepository.getHeaders(bookingIds)
 
-    /** Computes the charges of [request] without saving them (CHG-005). */
+    /**
+     * Computes the charges of [request] without saving them (CHG-005). Locked charges too: nothing
+     * is saved, and the invoice screen needs the VAT of corrected lines while rectifying.
+     */
     suspend fun preview(
         booking: Booking,
         property: Property,
         request: BookingChargesRequest,
         userId: Uuid,
-    ): ChargesResult = compute(booking, property, request, userId, existing = chargesRepository.get(booking.id))
+    ): ChargesResult = compute(booking, property, request, userId, existing = chargesRepository.get(booking.id), ignoreLock = true)
+
+    /**
+     * Computes corrected charges for a rectifying invoice (INV-007): same rules as [save], but the
+     * charges may be locked, and nothing is saved (the invoicing transaction saves them).
+     */
+    suspend fun computeForRectification(
+        booking: Booking,
+        property: Property,
+        request: BookingChargesRequest,
+        userId: Uuid,
+    ): ChargesResult = compute(booking, property, request, userId, chargesRepository.get(booking.id), ignoreLock = true)
 
     /** Creates or replaces the charges of a booking with [request] (CHG-002). */
     suspend fun save(
@@ -130,7 +144,9 @@ class BookingChargesService(
                             LineSpec(
                                 type = it.type,
                                 description = it.description,
-                                amountCents = it.amountCents,
+                                unitPriceCents = it.unitPriceCents,
+                                quantity = it.quantity,
+                                priceIncludesTax = it.priceIncludesTax,
                                 category = it.taxCategory,
                                 manualTreatment = if (it.overridden) it.treatment else null,
                                 manualExemptionReason = if (it.overridden) it.exemptionReason else null,
@@ -210,11 +226,12 @@ class BookingChargesService(
         request: BookingChargesRequest,
         userId: Uuid,
         existing: BookingCharges?,
+        ignoreLock: Boolean = false,
     ): ChargesResult {
         if (booking.channel == BookingChannel.Owner) {
             throw ConflictException(Errors.ERROR_BOOKING_CHARGES_OWNER_STAY, code = Errors.CODE_BOOKING_CHARGES_OWNER_STAY)
         }
-        existing?.let { requireNotLocked(it) }
+        if (!ignoreLock) existing?.let { requireNotLocked(it) }
         if (property.currency != DEFAULT_CURRENCY) {
             throw BadParamRequestException(
                 Errors.ERROR_BOOKING_CHARGES_UNSUPPORTED_CURRENCY,
@@ -231,7 +248,9 @@ class BookingChargesService(
                         LineSpec(
                             type = line.type,
                             description = line.description?.trim()?.ifEmpty { null },
-                            amountCents = line.amountCents,
+                            unitPriceCents = line.unitPriceCents,
+                            quantity = line.quantity,
+                            priceIncludesTax = line.priceIncludesTax,
                             category = line.taxCategory ?: line.type.defaultCategory,
                             manualTreatment = line.treatment,
                             manualExemptionReason = line.exemptionReason,
@@ -241,6 +260,12 @@ class BookingChargesService(
                 property = property,
                 taxPointDate = taxPointDate,
             )
+        if (lines.sumOf { it.amountCents } > MAX_AMOUNT_CENTS) {
+            throw BadParamRequestException(
+                Errors.ERROR_BOOKING_CHARGES_TOTAL_TOO_HIGH.format(MAX_AMOUNT_CENTS),
+                code = Errors.CODE_BOOKING_CHARGES_INVALID,
+            )
+        }
         val header =
             BookingCharges(
                 bookingId = booking.id,
@@ -273,11 +298,16 @@ class BookingChargesService(
     private data class LineSpec(
         val type: BookingLineType,
         val description: String?,
-        val amountCents: Long,
+        val unitPriceCents: Long,
+        val quantity: Int,
+        val priceIncludesTax: Boolean,
         val category: TaxCategory,
         val manualTreatment: TaxTreatment?,
         val manualExemptionReason: TaxExemptionReason?,
-    )
+    ) {
+        // quantity × unit price: the amount with VAT included, or the base when VAT goes on top.
+        val enteredCents: Long get() = unitPriceCents * quantity
+    }
 
     /**
      * Decides the VAT of each line. With [dropUnappliableTaxable] (recalculations), a line forced
@@ -318,12 +348,20 @@ class BookingChargesService(
             }
             when (decision) {
                 is LineTaxDecision.Taxable -> {
-                    val split = TaxCalculator.split(spec.amountCents, decision.rate.rate)
+                    val split =
+                        if (spec.priceIncludesTax) {
+                            TaxCalculator.split(spec.enteredCents, decision.rate.rate)
+                        } else {
+                            TaxCalculator.addTax(spec.enteredCents, decision.rate.rate)
+                        }
                     BookingChargeLine(
                         position = index + 1,
                         type = spec.type,
                         description = spec.description,
-                        amountCents = spec.amountCents,
+                        amountCents = split.baseCents + split.taxCents,
+                        quantity = spec.quantity,
+                        unitPriceCents = spec.unitPriceCents,
+                        priceIncludesTax = spec.priceIncludesTax,
                         treatment = TaxTreatment.Taxable,
                         exemptionReason = null,
                         taxCategory = spec.category,
@@ -340,7 +378,10 @@ class BookingChargesService(
                         position = index + 1,
                         type = spec.type,
                         description = spec.description,
-                        amountCents = spec.amountCents,
+                        amountCents = spec.enteredCents,
+                        quantity = spec.quantity,
+                        unitPriceCents = spec.unitPriceCents,
+                        priceIncludesTax = spec.priceIncludesTax,
                         treatment = TaxTreatment.Exempt,
                         exemptionReason = decision.reason,
                         taxCategory = spec.category,
@@ -348,7 +389,7 @@ class BookingChargesService(
                         taxRateId = null,
                         taxRegime = null,
                         taxRate = BigDecimal.ZERO.setScale(2),
-                        baseCents = spec.amountCents,
+                        baseCents = spec.enteredCents,
                         taxCents = 0,
                     )
                 LineTaxDecision.NoTaxRate ->
@@ -413,7 +454,11 @@ class BookingChargesService(
             )
         }
         lines.forEach { line ->
-            if (line.amountCents !in 0..MAX_AMOUNT_CENTS) invalid("amount_cents must be between 0 and $MAX_AMOUNT_CENTS")
+            if (line.unitPriceCents !in 0..MAX_AMOUNT_CENTS) invalid("unit_price_cents must be between 0 and $MAX_AMOUNT_CENTS")
+            if (line.quantity !in 1..MAX_QUANTITY) invalid("quantity must be between 1 and $MAX_QUANTITY")
+            if (line.unitPriceCents * line.quantity > MAX_AMOUNT_CENTS) {
+                invalid("quantity × unit_price_cents must not exceed $MAX_AMOUNT_CENTS")
+            }
             if (line.type == BookingLineType.Extra && line.description.isNullOrBlank()) {
                 throw BadParamRequestException(
                     Errors.ERROR_BOOKING_CHARGES_DESCRIPTION_REQUIRED,
@@ -437,7 +482,10 @@ class BookingChargesService(
                 )
             }
         }
-        if (lines.sumOf { it.amountCents } > MAX_AMOUNT_CENTS) invalid("The total must not exceed $MAX_AMOUNT_CENTS cents")
+        // As entered; the total with VAT on top is checked again once computed.
+        if (lines.sumOf { it.unitPriceCents * it.quantity } > MAX_AMOUNT_CENTS) {
+            invalid(Errors.ERROR_BOOKING_CHARGES_TOTAL_TOO_HIGH.format(MAX_AMOUNT_CENTS))
+        }
         request.platformCommissionCents?.let {
             if (it !in 0..MAX_AMOUNT_CENTS) invalid("platform_commission_cents must be between 0 and $MAX_AMOUNT_CENTS")
         }
@@ -453,6 +501,7 @@ class BookingChargesService(
 
     companion object {
         const val MAX_LINES = 50
+        const val MAX_QUANTITY = 9999
         const val MAX_AMOUNT_CENTS = 10_000_000L
         const val MAX_DESCRIPTION_LENGTH = 200
         const val MAX_TAX_POINT_DAYS_FROM_CHECKIN = 365L

@@ -107,6 +107,9 @@ export type Property = {
   // Property provides hotel services (cleaning during the stay, linen change, reception…):
   // stays of 31 nights or more are then taxable. Owners and managers only.
   provides_hotel_services?: boolean | null;
+  // Issuer of its invoices; null = the account's default issuer (specs/invoicing.md INV-002). Owner only.
+  issuer_id?: string | null;
+  tourist_license_number?: string | null;
   // ISO 4217; only EUR is supported for now.
   currency?: string | null;
   // Read-only, from the province: ES-CN, ES-CE, ES-ML for special fiscal regions.
@@ -134,6 +137,9 @@ export type CreatePropertyRequest = {
   has_internet?: boolean;
   rooms_count?: number;
   provides_hotel_services?: boolean;
+  // "" goes back to the default issuer / clears the licence.
+  issuer_id?: string;
+  tourist_license_number?: string;
   currency?: string;
 };
 
@@ -158,6 +164,9 @@ export type UpdatePropertyRequest = {
   has_internet?: boolean;
   rooms_count?: number;
   provides_hotel_services?: boolean;
+  // "" goes back to the default issuer / clears the licence.
+  issuer_id?: string;
+  tourist_license_number?: string;
   currency?: string;
 };
 
@@ -181,6 +190,9 @@ export type PropertyPatch = {
   checkin_time?: string;
   checkout_time?: string;
   provides_hotel_services?: boolean;
+  // "" goes back to the default issuer / clears the licence.
+  issuer_id?: string;
+  tourist_license_number?: string;
   currency?: string;
 };
 

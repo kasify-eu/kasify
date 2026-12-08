@@ -69,6 +69,7 @@ The backend API runs at `http://0.0.0.0:8080` (configured in `createApiConfig()`
 - `getApiTokens()` - List the user's active personal access tokens
 - `createApiToken(data)` - Create a personal access token (raw value returned only once)
 - `revokeApiToken(id)` - Revoke (soft-delete) a personal access token
+- Invoicing (owner only): `getIssuers`, `createIssuer`, `updateIssuer`, `deleteIssuer`, `getInvoiceProposal`, `previewInvoice` (PDF blob), `issueInvoice`, `getBookingInvoices`, `getInvoices(filters)`, `getInvoice`, `previewRectification`, `rectifyInvoice`. PDFs download from `/api/v1/invoices/{id}/pdf` (`invoicePdfUrl` in `~/lib/invoicing`)
 
 ### Handling API errors (localized messages via `code`)
 
@@ -155,6 +156,9 @@ Routes are configured in `app/routes.ts` using React Router's route configuratio
 - `/bookings` - Booking list and management
 - `/bookings/:id` - Booking details
 - `/reports/revenue` - Monthly revenue and VAT from the booking charges (own properties only)
+- `/invoicing` - Issued invoices and rectifying invoices, filterable by year, property, issuer and kind (own properties only)
+- `/bookings/:id/invoice` - Issue a booking's invoice, or rectify it, with a live PDF preview; the booking panel links here
+- `/invoicing/issuers` - Who issues the invoices (person or company, tax ID, fiscal address)
 - `/account` - User account settings
 - `/kinde-auth/:action` - Authentication flow handlers
 - `/signup` - Registration page

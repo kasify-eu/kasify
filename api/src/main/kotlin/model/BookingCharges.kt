@@ -60,7 +60,12 @@ data class BookingChargeLine(
     val position: Int,
     val type: BookingLineType,
     val description: String?,
+    // The line total, tax included.
     val amountCents: Long,
+    // As entered: quantity × unitPriceCents is the amount (VAT included) or the base (VAT on top).
+    val quantity: Int,
+    val unitPriceCents: Long,
+    val priceIncludesTax: Boolean,
     val treatment: TaxTreatment,
     val exemptionReason: TaxExemptionReason?,
     val taxCategory: TaxCategory,
@@ -79,6 +84,9 @@ data class BookingChargeLine(
                 type = row[BookingChargeLinesTable.type],
                 description = row[BookingChargeLinesTable.description],
                 amountCents = row[BookingChargeLinesTable.amountCents],
+                quantity = row[BookingChargeLinesTable.quantity],
+                unitPriceCents = row[BookingChargeLinesTable.unitPriceCents],
+                priceIncludesTax = row[BookingChargeLinesTable.priceIncludesTax],
                 treatment = row[BookingChargeLinesTable.treatment],
                 exemptionReason = row[BookingChargeLinesTable.exemptionReason],
                 taxCategory = row[BookingChargeLinesTable.taxCategory],
