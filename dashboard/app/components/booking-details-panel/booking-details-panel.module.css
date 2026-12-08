@@ -478,7 +478,10 @@
   font-size: 14px;
   font-weight: 600;
 }
-.chargeEditVat {
+/* These inputs also carry the shared .fieldInput (and .bm .fieldInput), whose CSS loads in a
+   different order in the production build: scope the overrides under .chargesForm so they win
+   by specificity, not by load order. */
+.chargesForm .chargeEditVat {
   font-size: 13px;
 }
 .chargeEditLabel {
@@ -503,17 +506,17 @@
   flex: 1;
   min-width: 0;
 }
-.chargeQuantityInput {
+.chargesForm .chargeQuantityInput {
   width: 48px;
   flex: none;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.chargeQuantityInput[aria-invalid="true"] {
+.chargesForm .chargeQuantityInput[aria-invalid="true"] {
   border-color: var(--mantine-color-red-6);
 }
 /* Whether the unit price includes VAT or gets it on top. */
-.chargeAmountCell > .chargePriceBasis {
+.chargesForm .chargeAmountCell > .chargePriceBasis {
   width: 90px;
   flex: none;
   padding: 6px 0 6px 4px;
@@ -523,11 +526,13 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.chargeAmountInput[aria-invalid="true"] {
+.chargesForm .chargeAmountInput[aria-invalid="true"] {
   border-color: var(--mantine-color-red-6);
 }
 .chargeEditCategory {
   grid-column: 1;
+}
+.chargesForm .chargeEditCategory {
   font-size: 12.5px;
 }
 .chargeComputed {
