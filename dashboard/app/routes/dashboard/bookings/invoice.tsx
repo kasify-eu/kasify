@@ -26,7 +26,6 @@ import {
   lineRequestsFrom,
   lineEnteredCents,
   newDraftLine,
-  defaultPriceIncludesTax,
 } from "~/lib/charge-lines";
 import { ContentHeader } from "~/components/content-header";
 import { ChoiceGroup, FormCard, FormSection, StickyFormActions } from "~/components/form-kit";
@@ -135,7 +134,7 @@ function InvoiceScreen({
   const [lines, setLines] = useState<DraftLine[]>(() => {
     if (current) return draftLinesFrom(current.lines, language, true);
     if (booking.charges?.lines?.length) return draftLinesFrom(booking.charges.lines, language);
-    return [newDraftLine("stay", defaultPriceIncludesTax(booking.channel))];
+    return [newDraftLine("stay")];
   });
   const firstGuest = proposal.guests?.[0];
   const [recipientChoice, setRecipientChoice] = useState<string>(
@@ -502,7 +501,6 @@ function InvoiceScreen({
                     onChange={setLines}
                     computed={computedLines}
                     currency={currency}
-                    priceIncludesTax={defaultPriceIncludesTax(booking.channel)}
                   />
                   <dl className={classes.totals}>
                     {freshComputed && (

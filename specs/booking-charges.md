@@ -89,8 +89,8 @@ status: available
     includes VAT (channel prices: Airbnb, Booking…), `false` when VAT goes on top (direct
     bookings). Both are saved as entered and come back in the response; VAT is computed on the
     line, never per unit (CHG-004). Otherwise 400 `booking_charges.invalid`.
-  - UI: each line has a "VAT incl. / + VAT" selector. New lines start with "+ VAT" on direct
-    bookings and "VAT incl." on the other channels.
+  - UI: each line has a "VAT incl. / + VAT" selector. New lines start with "VAT incl.", whatever
+    the channel.
   - Exactly one `stay` line: 400 `booking_charges.stay_line_required`.
   - At most one `tourist_tax` line: 400 `booking_charges.duplicate_line_type`.
   - `extra` lines need a description: 400 `booking_charges.description_required`.

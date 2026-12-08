@@ -9,7 +9,6 @@ import {
   EXTRA_CATEGORIES,
   type DraftLine,
   type TreatmentChoice,
-  defaultPriceIncludesTax,
   draftLinesFrom,
   lineRequestsFrom,
   newDraftLine,
@@ -50,10 +49,10 @@ const emptyCharges: BookingCharges = {
   locked: false,
 };
 
-function draftFrom(charges: BookingCharges | null | undefined, language: string, priceIncludesTax: boolean): Draft {
+function draftFrom(charges: BookingCharges | null | undefined, language: string): Draft {
   if (!charges?.lines?.length) {
     return {
-      lines: [newDraftLine("stay", priceIncludesTax)],
+      lines: [newDraftLine("stay")],
       commission: "",
       taxPointDate: "",
     };
@@ -82,20 +81,17 @@ function requestFrom(draft: Draft): BookingChargesRequest | null {
 
 interface ChargesSectionProps {
   bookingId: string;
-  // The booking's channel: new lines take VAT-included prices except on direct bookings.
-  channel: string | null | undefined;
   charges: BookingCharges | null | undefined;
   onChargesChanged: (charges: BookingCharges | null) => void;
 }
 
-export function ChargesSection({ bookingId, channel, charges, onChargesChanged }: ChargesSectionProps) {
+export function ChargesSection({ bookingId, charges, onChargesChanged }: ChargesSectionProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language || "es";
-  const includesTax = defaultPriceIncludesTax(channel);
   const apiClient = useMemo(() => ApiClient.createFromBrowser(createApiConfig()), []);
 
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<Draft>(() => draftFrom(charges, language, includesTax));
+  const [draft, setDraft] = useState<Draft>(() => draftFrom(charges, language));
   const [preview, setPreview] = useState<BookingCharges | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -106,7 +102,7 @@ export function ChargesSection({ bookingId, channel, charges, onChargesChanged }
   // Leave the form when another booking is opened.
   useEffect(() => {
     setEditing(false);
-    setDraft(draftFrom(charges, language, includesTax));
+    setDraft(draftFrom(charges, language));
     setPreview(null);
     setPreviewError(null);
   }, [bookingId]);
@@ -167,13 +163,13 @@ export function ChargesSection({ bookingId, channel, charges, onChargesChanged }
 
   const stopEditing = () => {
     setEditing(false);
-    setDraft(draftFrom(charges, language, includesTax));
+    setDraft(draftFrom(charges, language));
     setPreview(null);
     setPreviewError(null);
   };
 
   const startEditing = () => {
-    setDraft(draftFrom(charges, language, includesTax));
+    setDraft(draftFrom(charges, language));
     setPreview(null);
     setPreviewError(null);
     setEditing(true);
@@ -188,7 +184,7 @@ export function ChargesSection({ bookingId, channel, charges, onChargesChanged }
   const addLine = (type: BookingLineType) =>
     setDraft((d) => ({
       ...d,
-      lines: [...d.lines, newDraftLine(type, includesTax)],
+      lines: [...d.lines, newDraftLine(type)],
     }));
 
   const handleSave = async () => {
@@ -211,7 +207,7 @@ export function ChargesSection({ bookingId, channel, charges, onChargesChanged }
     try {
       await apiClient.deleteBookingCharges(bookingId);
       onChargesChanged(null);
-      setDraft(draftFrom(null, language, includesTax));
+      setDraft(draftFrom(null, language));
       setDeleteOpened(false);
       showSuccessToast(t("bookingCharges.toast.deleted") as string);
     } catch (err) {

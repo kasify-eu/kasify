@@ -23,18 +23,16 @@ interface LineEditorProps {
     | Pick<InvoiceLine, "treatment" | "tax_rate" | "base_cents" | "tax_cents" | "amount_cents" | "exemption_reason">[]
     | null;
   currency: string;
-  // How new lines take their price: VAT included (channels) or VAT on top (direct bookings).
-  priceIncludesTax: boolean;
 }
 
 /** The invoice's lines as cards: concept, quantity × unit price (VAT included or on top) and VAT. */
-export function LineEditor({ lines, onChange, computed, currency, priceIncludesTax }: LineEditorProps) {
+export function LineEditor({ lines, onChange, computed, currency }: LineEditorProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language || "es";
   const money = (cents: number) => formatCents(cents, currency, language);
   const update = (key: number, patch: Partial<DraftLine>) =>
     onChange(lines.map((line) => (line.key === key ? { ...line, ...patch } : line)));
-  const add = (type: BookingLineType) => onChange([...lines, newDraftLine(type, priceIncludesTax)]);
+  const add = (type: BookingLineType) => onChange([...lines, newDraftLine(type)]);
   const hasTouristTax = lines.some((line) => line.type === "tourist_tax");
 
   return (

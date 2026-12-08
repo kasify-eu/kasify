@@ -38,14 +38,6 @@ export interface DraftLine {
 
 let nextKey = 1;
 
-/**
- * How a new line's price is entered by default: channels (Airbnb, Booking…) give prices with VAT
- * included; direct bookings are usually priced before VAT.
- */
-export function defaultPriceIncludesTax(channel: string | null | undefined): boolean {
-  return (channel ?? "").toLowerCase() !== "direct";
-}
-
 export function newDraftLine(type: BookingLineType, priceIncludesTax = true): DraftLine {
   return {
     key: nextKey++,

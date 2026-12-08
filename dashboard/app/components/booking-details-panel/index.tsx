@@ -609,7 +609,6 @@ export function BookingDetailsPanel({
         content: (
           <ChargesSection
             bookingId={booking.id}
-            channel={booking.channel}
             charges={booking.charges}
             onChargesChanged={(next) => {
               setBooking((prev) => (prev ? { ...prev, charges: next } : prev));
