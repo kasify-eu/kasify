@@ -594,6 +594,8 @@
   "login.benefit.checkin.body": "El registro de viajeros se presenta automáticamente.",
   "login.benefit.locks.title": "Cerraduras inteligentes",
   "login.benefit.locks.body": "Códigos de acceso por reserva con Nuki y UniFi.",
+  "login.benefit.invoices.title": "Facturas con IVA",
+  "login.benefit.invoices.body": "Cada reserva facturada en PDF, con el IVA calculado.",
   "login.euHosted": "Desarrollado y alojado en la UE · Cumple con el RGPD",
   "login.privacy": "Privacidad",
   "login.linksLabel": "Enlaces",
