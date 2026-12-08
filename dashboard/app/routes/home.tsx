@@ -1,6 +1,7 @@
 import {
   IconArrowRight,
   IconCalendar,
+  IconFileInvoice,
   IconKey,
   IconShieldCheck,
   type Icon,
@@ -33,6 +34,7 @@ const BENEFITS: { icon: Icon; key: string }[] = [
   { icon: IconCalendar, key: "calendar" },
   { icon: IconShieldCheck, key: "checkin" },
   { icon: IconKey, key: "locks" },
+  { icon: IconFileInvoice, key: "invoices" },
 ];
 
 export default function Home() {

@@ -594,6 +594,8 @@
   "login.benefit.checkin.body": "Guest registration is filed automatically.",
   "login.benefit.locks.title": "Smart locks",
   "login.benefit.locks.body": "Access codes for every booking with Nuki and UniFi.",
+  "login.benefit.invoices.title": "Invoices with VAT",
+  "login.benefit.invoices.body": "Each booking invoiced as a PDF, with the VAT worked out.",
   "login.euHosted": "Built and hosted in the EU · GDPR-compliant",
   "login.privacy": "Privacy",
   "login.linksLabel": "Links",
