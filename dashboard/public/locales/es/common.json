@@ -154,6 +154,8 @@
   "nav.account": "Cuenta",
   "nav.logout": "Cerrar sesión",
   "nav.documentation": "Documentación",
+  "nav.help": "Ayuda",
+  "nav.helpHint": "Escríbenos en Telegram",
   "nav.section.daily": "Día a día",
   "nav.section.manage": "Gestión",
   "nav.section.settings": "Configuración",

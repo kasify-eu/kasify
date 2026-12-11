@@ -1,6 +1,7 @@
 import {
   IconApps,
   IconBook,
+  IconBrandTelegram,
   IconCalendar,
   IconCalendarMonth,
   IconCheck,
@@ -29,7 +30,7 @@ import {
 import { useTranslation } from "react-i18next";
 import type { SessionUser } from "~/types/user";
 import classes from "./index.module.css";
-import { getDocsUrl } from "~/lib/public-url";
+import { getDocsUrl, getHelpTelegramUrl } from "~/lib/public-url";
 import { clearPreferences } from "~/lib/preferences";
 
 type NavItem = {
@@ -65,6 +66,7 @@ export function MainMenu({
   const fetcher = useFetcher();
   const docsBase = getDocsUrl();
   const docsUrl = i18n.language?.startsWith("es") ? `${docsBase}/es` : docsBase;
+  const helpTelegramUrl = getHelpTelegramUrl();
 
   const sections: NavSection[] = [
     {
@@ -230,6 +232,21 @@ export function MainMenu({
             >
               {t("nav.documentation")}
             </Menu.Item>
+            {helpTelegramUrl && (
+              <>
+                <Menu.Divider />
+                <Menu.Label>{t("nav.help")}</Menu.Label>
+                <Menu.Item
+                  component="a"
+                  href={helpTelegramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  leftSection={<IconBrandTelegram size={18} stroke={1.75} />}
+                >
+                  {t("nav.helpHint")}
+                </Menu.Item>
+              </>
+            )}
             <Menu.Divider />
             <Menu.Label>{t("language.label")}</Menu.Label>
             {LANGUAGES.map((lang) => {
