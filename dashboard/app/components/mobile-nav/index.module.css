@@ -217,6 +217,11 @@
   flex: 1;
 }
 
+.rowHint {
+  font-size: 13px;
+  color: #64748B;
+}
+
 .langToggle {
   display: inline-flex;
   padding: 3px;

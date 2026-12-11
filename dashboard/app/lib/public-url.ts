@@ -3,6 +3,7 @@ declare global {
     __KASIFY_PUBLIC_URL__?: string;
     __KASIFY_DOCS_URL__?: string;
     __KASIFY_LEGAL_URL__?: string;
+    __KASIFY_HELP_TELEGRAM_URL__?: string;
   }
 }
 
@@ -32,4 +33,13 @@ export function getLegalUrl(): string {
       ? process.env.VITE_KASIFY_LEGAL_URL
       : window.__KASIFY_LEGAL_URL__;
   return (url ?? "").replace(/\/$/, "");
+}
+
+// Telegram group where users ask for help. Empty hides the help option in the menu.
+export function getHelpTelegramUrl(): string {
+  const url =
+    typeof window === "undefined"
+      ? process.env.VITE_KASIFY_HELP_TELEGRAM_URL
+      : window.__KASIFY_HELP_TELEGRAM_URL__;
+  return url ?? "";
 }
