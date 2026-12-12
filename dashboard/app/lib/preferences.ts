@@ -20,6 +20,8 @@ export type Preferences = {
   listPeriod: PeriodKey;
   /** The channel filter, lowercase ("airbnb"), shared by /calendar and /bookings; null for all. */
   channel: string | null;
+  /** Sidebar sections ("daily", "manage"…) the user has folded. */
+  collapsedNavSections: string[];
 };
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -28,6 +30,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   propertyId: null,
   listPeriod: DEFAULT_PERIOD,
   channel: null,
+  collapsedNavSections: [],
 };
 
 const KEY_PREFIX = "kasify:prefs:";
@@ -61,7 +64,11 @@ function parse(raw: string | null): Preferences | null {
     if (rawChannel !== null && (typeof rawChannel !== "string" || apiChannel(rawChannel)?.toLowerCase() !== rawChannel)) {
       return null;
     }
-    return { v: 1, calendarView, propertyId, listPeriod, channel: rawChannel };
+    const collapsedNavSections = value.collapsedNavSections ?? []; // Missing in older v1 values.
+    if (!Array.isArray(collapsedNavSections) || !collapsedNavSections.every((k) => typeof k === "string")) {
+      return null;
+    }
+    return { v: 1, calendarView, propertyId, listPeriod, channel: rawChannel, collapsedNavSections };
   } catch {
     return null;
   }
