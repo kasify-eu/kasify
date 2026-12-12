@@ -6,6 +6,7 @@ import {
   IconCalendarMonth,
   IconCheck,
   IconChecklist,
+  IconChevronDown,
   IconFileInvoice,
   IconReportMoney,
   IconHome,
@@ -31,7 +32,7 @@ import { useTranslation } from "react-i18next";
 import type { SessionUser } from "~/types/user";
 import classes from "./index.module.css";
 import { getDocsUrl, getHelpTelegramUrl } from "~/lib/public-url";
-import { clearPreferences } from "~/lib/preferences";
+import { clearPreferences, usePreferences } from "~/lib/preferences";
 
 type NavItem = {
   label: string;
@@ -67,6 +68,16 @@ export function MainMenu({
   const docsBase = getDocsUrl();
   const docsUrl = i18n.language?.startsWith("es") ? `${docsBase}/es` : docsBase;
   const helpTelegramUrl = getHelpTelegramUrl();
+  const [prefs, updatePrefs] = usePreferences();
+  const foldedSections = prefs.collapsedNavSections;
+
+  const toggleSection = (key: string) => {
+    updatePrefs({
+      collapsedNavSections: foldedSections.includes(key)
+        ? foldedSections.filter((k) => k !== key)
+        : [...foldedSections, key],
+    });
+  };
 
   const sections: NavSection[] = [
     {
@@ -174,16 +185,39 @@ export function MainMenu({
       </div>
 
       <div className={classes.navbarMain}>
-        {sections.map((section, index) => (
-          <div key={section.key} className={classes.section} role="group" aria-label={section.label}>
-            {collapsed ? (
-              index > 0 && <div className={classes.sectionDivider} aria-hidden="true" />
-            ) : (
-              <p className={classes.sectionLabel}>{section.label}</p>
-            )}
-            {section.items.map(renderLink)}
-          </div>
-        ))}
+        {sections.map((section, index) => {
+          // The icon-only sidebar has no headers to unfold a section with: it shows everything.
+          const folded = !collapsed && foldedSections.includes(section.key);
+          // A folded section still shows the page you are on.
+          const items = folded ? section.items.filter((item) => isActive(item.path)) : section.items;
+          const itemsId = `nav-section-${section.key}`;
+          return (
+            <div key={section.key} className={classes.section} role="group" aria-label={section.label}>
+              {collapsed ? (
+                index > 0 && <div className={classes.sectionDivider} aria-hidden="true" />
+              ) : (
+                <UnstyledButton
+                  className={classes.sectionToggle}
+                  onClick={() => toggleSection(section.key)}
+                  aria-expanded={!folded}
+                  aria-controls={itemsId}
+                >
+                  <span className={classes.sectionLabel}>{section.label}</span>
+                  <IconChevronDown
+                    size={14}
+                    stroke={2}
+                    className={classes.sectionChevron}
+                    data-folded={folded || undefined}
+                    aria-hidden="true"
+                  />
+                </UnstyledButton>
+              )}
+              <div id={itemsId} className={classes.sectionItems}>
+                {items.map(renderLink)}
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       <div className={classes.navbarBottom}>
