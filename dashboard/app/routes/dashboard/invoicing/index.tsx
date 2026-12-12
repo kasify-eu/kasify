@@ -8,6 +8,7 @@ import type { Route } from "./+types/index";
 import { ApiClient, ApiClientError, createApiConfig, handleApiError } from "~/lib/api-client";
 import { formatCents } from "~/lib/money";
 import { invoicePdfUrl } from "~/lib/invoicing";
+import { InvoiceBookModal } from "./invoice-book-modal";
 import { ListEmpty, ListHeader, ListPage, PillMenu, SearchPill, StatusPill, listClasses } from "~/components/list-kit";
 import { PropertyAccessLevel } from "~/types/properties";
 import type { InvoiceKind } from "~/types/invoicing";
@@ -95,6 +96,7 @@ export default function InvoicesPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState(data.query);
+  const [exporting, setExporting] = useState(false);
 
   const setParams = (patch: Record<string, string>) => {
     const params = new URLSearchParams(searchParams);
@@ -115,7 +117,9 @@ export default function InvoicesPage() {
 
   const years: number[] = [];
   for (let y = currentYear + 1; y >= FIRST_YEAR; y--) years.push(y);
-  const date = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString(language);
+  // Compact (11/12/26) so the date column takes as little room as possible.
+  const date = (value: string) =>
+    new Date(`${value}T00:00:00`).toLocaleDateString(language, { day: "2-digit", month: "2-digit", year: "2-digit" });
   const issuersAction = {
     label: t("invoices.page.issuers") as string,
     icon: <IconBuildingBank size={18} stroke={2} />,
@@ -154,7 +158,19 @@ export default function InvoicesPage() {
   return (
     <Container fluid={true}>
       <ListPage>
-        <ListHeader title={t("invoices.page.title")} summary={t("invoices.page.subtitle")} secondaryAction={issuersAction} />
+        <ListHeader
+          title={t("invoices.page.title")}
+          summary={t("invoices.page.subtitle")}
+          secondaryAction={issuersAction}
+          action={issuers.length > 0 ? { label: t("invoices.book.export") as string, onClick: () => setExporting(true) } : undefined}
+        />
+        <InvoiceBookModal
+          opened={exporting}
+          onClose={() => setExporting(false)}
+          issuers={issuers}
+          initialIssuerId={issuerId}
+          years={years.filter((y) => y <= currentYear)}
+        />
 
         {issuers.length === 0 ? (
           <ListEmpty
@@ -224,39 +240,62 @@ export default function InvoicesPage() {
                   <table className={classes.table}>
                     <thead>
                       <tr>
-                        <th>{t("invoices.page.number")}</th>
-                        <th>{t("invoices.page.date")}</th>
-                        <th>{t("invoices.page.property")}</th>
+                        <th className={classes.date}>{t("invoices.page.date")}</th>
+                        <th className={classes.numberCol}>{t("invoices.page.number")}</th>
+                        <th>
+                          {t("invoices.page.property")}
+                          {issuers.length > 1 && <span className={classes.second}>{t("invoices.issuer")}</span>}
+                        </th>
                         <th>{t("invoices.page.recipient")}</th>
-                        {issuers.length > 1 && <th>{t("invoices.issuer")}</th>}
-                        <th className={classes.num}>{t("invoices.page.base")}</th>
-                        <th className={classes.num}>{t("invoices.page.vat")}</th>
-                        <th className={classes.num}>{t("bookingCharges.total")}</th>
+                        <th className={classes.num}>
+                          {t("bookingCharges.total")}
+                          <span className={classes.second}>
+                            {t("invoices.page.base")} · {t("invoices.page.vat")}
+                          </span>
+                        </th>
                         <th aria-label={t("invoices.download")} />
                       </tr>
                     </thead>
                     <tbody>
                       {invoices.map((invoice) => (
                         <tr key={invoice.id}>
-                          <td>
-                            <span className={classes.number}>{invoice.full_number}</span>{" "}
+                          <td className={classes.date}>{date(invoice.issue_date)}</td>
+                          <td className={classes.numberCol}>
+                            <span className={classes.number}>{invoice.full_number}</span>
                             {invoice.kind === "rectifying" ? (
-                              <StatusPill size="sm" tone="warning">
-                                {t("invoices.kind.rectifying")}
-                              </StatusPill>
+                              <span className={classes.kind}>
+                                <StatusPill tone="warning">{t("invoices.kind.rectifying")}</StatusPill>
+                              </span>
                             ) : (
                               invoice.type === "simplified" && (
-                                <StatusPill size="sm">{t("invoices.type.simplified")}</StatusPill>
+                                <span className={classes.kind}>
+                                  <StatusPill>{t("invoices.type.simplified")}</StatusPill>
+                                </span>
                               )
                             )}
                           </td>
-                          <td>{date(invoice.issue_date)}</td>
-                          <td>{invoice.property_name}</td>
-                          <td>{invoice.recipient_name ?? <span className={classes.muted}>—</span>}</td>
-                          {issuers.length > 1 && <td>{invoice.issuer_name}</td>}
-                          <td className={classes.num}>{formatCents(invoice.base_cents, invoice.currency, language)}</td>
-                          <td className={classes.num}>{formatCents(invoice.tax_cents, invoice.currency, language)}</td>
-                          <td className={classes.num}>{formatCents(invoice.total_cents, invoice.currency, language)}</td>
+                          <td>
+                            {invoice.property_name}
+                            {issuers.length > 1 && <span className={classes.second}>{invoice.issuer_name}</span>}
+                          </td>
+                          <td>
+                            {invoice.recipient_name ? (
+                              <span className={classes.recipient} title={invoice.recipient_name}>
+                                {invoice.recipient_name}
+                              </span>
+                            ) : (
+                              <span className={classes.muted}>—</span>
+                            )}
+                          </td>
+                          <td className={classes.num}>
+                            <span className={classes.total}>
+                              {formatCents(invoice.total_cents, invoice.currency, language)}
+                            </span>
+                            <span className={classes.second}>
+                              {formatCents(invoice.base_cents, invoice.currency, language)} ·{" "}
+                              {formatCents(invoice.tax_cents, invoice.currency, language)}
+                            </span>
+                          </td>
                           <td className={classes.num}>
                             <a
                               className={classes.download}

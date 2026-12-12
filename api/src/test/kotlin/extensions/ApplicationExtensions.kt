@@ -205,6 +205,10 @@ fun Application.configureTestModules(pluginFactory: PluginFactory = MockPluginFa
                     eu.kasify.services.invoicing
                         .InvoiceService(get(), get(), get(), get(), get(), get(), get(), get())
                 }
+                single<eu.kasify.services.invoicing.InvoiceBookService> {
+                    eu.kasify.services.invoicing
+                        .InvoiceBookService(get(), get(), get())
+                }
                 single<BookingCancellationService> { BookingCancellationService(get(), get(), get(), get(), get(), get()) }
                 single<GeoRepository> { GeoRepository() }
                 single<GuestHydrationService> { GuestHydrationService(get(), get()) }

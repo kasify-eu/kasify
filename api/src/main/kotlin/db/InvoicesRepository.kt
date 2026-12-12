@@ -268,6 +268,40 @@ open class InvoicesRepository(
             invoices to total
         }
 
+    /**
+     * Every invoice of [issuerId] issued from [from] to [to] (both included), with their lines, in
+     * order of issue: the rows of the invoice book (INV-009).
+     */
+    open suspend fun listForBook(
+        issuerId: Uuid,
+        from: LocalDate,
+        to: LocalDate,
+    ): List<Invoice> =
+        dbQuery {
+            val rows =
+                InvoicesTable
+                    .selectAll()
+                    .where {
+                        (InvoicesTable.issuerId eq issuerId) and
+                            (InvoicesTable.issueDate greaterEq from) and
+                            (InvoicesTable.issueDate lessEq to)
+                    }.orderBy(InvoicesTable.issuedAt to SortOrder.ASC)
+                    .toList()
+            val lines = linesOf(rows.map { it[InvoicesTable.id] })
+            rows.map { Invoice.from(it, lines[it[InvoicesTable.id]].orEmpty()) }
+        }
+
+    /** Headers (no lines) of the invoices [ids]: the originals that rectifying invoices refer to. */
+    open suspend fun headers(ids: Collection<Uuid>): List<Invoice> {
+        if (ids.isEmpty()) return emptyList()
+        return dbQuery {
+            InvoicesTable
+                .selectAll()
+                .where { InvoicesTable.id inList ids }
+                .map { Invoice.from(it) }
+        }
+    }
+
     private fun linesOf(invoiceIds: List<Uuid>): Map<Uuid, List<InvoiceLine>> {
         if (invoiceIds.isEmpty()) return emptyMap()
         return InvoiceLinesTable

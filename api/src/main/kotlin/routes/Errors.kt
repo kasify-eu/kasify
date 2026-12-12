@@ -280,6 +280,9 @@ object Errors {
     const val ERROR_INVOICES_CANCEL_TAKES_NOTHING = "booking_cancelled takes neither charges nor recipient"
     const val ERROR_INVOICES_RECIPIENT_TAKES_NO_CHARGES = "recipient_changed takes no charges"
     const val ERROR_INVOICES_INVALID_KIND = "kind must be invoice or rectifying"
+    const val CODE_INVOICES_BOOK_INVALID_PERIOD = "invoices.book_invalid_period"
+    const val ERROR_INVOICES_BOOK_INVALID_PERIOD = "The period must have from on or before to, and last a year at most"
+    const val ERROR_INVOICES_BOOK_PARAMS = "issuer_id, from and to are required"
 
     // Shared by the invoicing inputs; format with the field name (and the limit).
     const val ERROR_FIELD_TOO_LONG = "%s must not exceed %d characters"

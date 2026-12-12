@@ -933,4 +933,148 @@ class InvoicesRouteTest : BaseRouteDBTests() {
             // Spanish, but for the issue date's translation, and no bank details.
             listOf("INVOICE", "IBAN").forEach { assertFalse(it in text, "Unexpected \"$it\" in:\n$text") }
         }
+
+    // --- Invoice book (INV-009) ---
+
+    private fun unzip(bytes: ByteArray): Map<String, ByteArray> =
+        java.util.zip.ZipInputStream(bytes.inputStream()).use { zip ->
+            generateSequence { zip.nextEntry }.associate { it.name to zip.readBytes() }
+        }
+
+    private fun pdfText(bytes: ByteArray): String =
+        org.apache.pdfbox.Loader
+            .loadPDF(bytes)
+            .use {
+                org.apache.pdfbox.text
+                    .PDFTextStripper()
+                    .getText(it)
+            }
+
+    @Test
+    fun `exports the invoice book of a period with every invoice PDF`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            val storage = storage()
+            val issuerId = client.createIssuer().str("id")
+            client.charges(booking, smallCharges)
+            client.charges(bigBooking, bigCharges)
+            val small = client.issue(booking).json()
+            client.issue(bigBooking, """{"recipient":$recipient}""")
+            val rect = client.send("POST", "/v1/invoices/${small.str("id")}/rectifications", """{"reason":"booking_cancelled"}""")
+            assertEquals(HttpStatusCode.Created, rect.status, rect.bodyAsText())
+
+            val response = client.send("GET", "/v1/invoices/book?issuer_id=$issuerId&from=$year-10-01&to=$year-12-31")
+
+            assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+            assertEquals(ContentType.Application.Zip.toString(), response.headers[HttpHeaders.ContentType])
+            assertTrue(response.headers[HttpHeaders.ContentDisposition]!!.contains("facturas-X1234567L-$year-T4.zip"))
+            val zipBytes = response.bodyAsBytes()
+            System.getenv("INVOICE_BOOK_DUMP")?.let { java.io.File(it).writeBytes(zipBytes) }
+            val files = unzip(zipBytes)
+            val name = "libro-facturas-emitidas-X1234567L-$year-T4"
+            assertEquals(
+                setOf("$name.pdf", "$name.csv", "facturas/$year-0001.pdf", "facturas/$year-0002.pdf", "facturas/R$year-0001.pdf"),
+                files.keys,
+            )
+            // The invoices are the stored PDFs, byte for byte.
+            assertEquals(3, storage.documents.size)
+            storage.documents.values.forEach { stored -> assertTrue(files.values.any { it.contentEquals(stored) }) }
+
+            // CSV for Spanish Excel: BOM, ';', decimal comma, one row per invoice and rate.
+            val csv = files.getValue("$name.csv").toString(Charsets.UTF_8)
+            assertTrue(csv.startsWith("\uFEFFNúmero;"), csv)
+            val rows =
+                csv
+                    .removePrefix("\uFEFF")
+                    .trimEnd()
+                    .split("\r\n")
+                    .drop(1)
+                    .map { it.split(";") }
+            assertEquals(5, rows.size, csv)
+            assertEquals(listOf("$year-0001", "$year-0001", "$year-0002", "R$year-0001", "R$year-0001"), rows.map { it[0] })
+            assertEquals(listOf("300,00", "10", "30,00", "390,00"), listOf(rows[0][11], rows[0][12], rows[0][13], rows[0][14]))
+            assertEquals(listOf("49,59", "21", "10,41", ""), listOf(rows[1][11], rows[1][12], rows[1][13], rows[1][14]))
+            assertEquals(listOf("John Smith", "Pasaporte", "P123456", "GB"), listOf(rows[2][5], rows[2][6], rows[2][7], rows[2][8]))
+            assertEquals(listOf("Rectificativa (simplificada)", "$year-0001", "-300,00", "-390,00"), listOf(rows[3][3], rows[3][4], rows[3][11], rows[3][14]))
+            assertEquals("Simplificada", rows[0][3])
+            assertEquals("Completa", rows[2][3])
+
+            // The PDF book: issuer, period, rows and totals per rate.
+            val text = pdfText(files.getValue("$name.pdf"))
+            listOf(
+                "LIBRO REGISTRO DE FACTURAS EXPEDIDAS",
+                "Ana García López",
+                "X1234567L",
+                "4º trimestre $year",
+                "$year-0002",
+                "Rectifica $year-0001",
+                "IVA 10 %",
+                "IVA 21 %",
+                "545,45 €",
+                "Total (3 facturas)",
+                "600,00 €",
+            ).forEach { assertTrue(it in text, "Missing \"$it\" in:\n$text") }
+        }
+
+    @Test
+    fun `an empty period still exports the book`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            val issuerId = client.createIssuer().str("id")
+
+            val response = client.send("GET", "/v1/invoices/book?issuer_id=$issuerId&from=$year-01-01&to=$year-12-31")
+
+            assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+            val files = unzip(response.bodyAsBytes())
+            val name = "libro-facturas-emitidas-X1234567L-$year"
+            assertEquals(setOf("$name.pdf", "$name.csv"), files.keys)
+            assertTrue("No hay facturas expedidas en este periodo" in pdfText(files.getValue("$name.pdf")))
+        }
+
+    @Test
+    fun `the book needs a valid period and an issuer of the account`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            val issuerId = client.createIssuer().str("id")
+
+            assertEquals(HttpStatusCode.BadRequest, client.send("GET", "/v1/invoices/book?issuer_id=$issuerId&from=$year-01-01").status)
+            assertEquals(HttpStatusCode.BadRequest, client.send("GET", "/v1/invoices/book?issuer_id=nope&from=$year-01-01&to=$year-03-31").status)
+            assertError(
+                client.send("GET", "/v1/invoices/book?issuer_id=$issuerId&from=$year-03-31&to=$year-01-01"),
+                HttpStatusCode.BadRequest,
+                "invoices.book_invalid_period",
+            )
+            assertError(
+                client.send("GET", "/v1/invoices/book?issuer_id=$issuerId&from=${year - 1}-01-01&to=$year-01-02"),
+                HttpStatusCode.BadRequest,
+                "invoices.book_invalid_period",
+            )
+            assertError(
+                client.send("GET", "/v1/invoices/book?issuer_id=$issuerId&from=$year-01-01&to=$year-03-31", user = stranger),
+                HttpStatusCode.NotFound,
+                "issuers.not_found",
+            )
+        }
+
+    @Test
+    fun `a tampered stored PDF fails the book export`() =
+        testApplication {
+            application { configureTestModules() }
+            val client = createClient()
+            val storage = storage()
+            val issuerId = client.createIssuer().str("id")
+            client.charges(booking, smallCharges)
+            client.issue(booking)
+            val key = storage.documents.keys.single()
+            storage.documents[key] = "tampered".toByteArray()
+
+            assertError(
+                client.send("GET", "/v1/invoices/book?issuer_id=$issuerId&from=$year-01-01&to=$year-12-31"),
+                HttpStatusCode.InternalServerError,
+                "invoices.document_unavailable",
+            )
+        }
 }
