@@ -5,10 +5,10 @@ import { IconAlertTriangle, IconBuildingCommunity, IconLock } from "@tabler/icon
 import dayjs from "dayjs";
 import type { Route } from "./+types/revenue";
 import { ApiClient, ApiClientError, createApiConfig, handleApiError } from "~/lib/api-client";
-import { formatCents, formatRate } from "~/lib/money";
+import { formatCents } from "~/lib/money";
 import { propertyColor } from "~/lib/agenda";
 import { ListEmpty, ListHeader, ListPage, PillMenu, listClasses } from "~/components/list-kit";
-import type { RevenueMonth, RevenueReport } from "~/types/booking-charges";
+import type { RevenueReport } from "~/types/booking-charges";
 import { PropertyAccessLevel } from "~/types/properties";
 import classes from "./revenue.module.css";
 
@@ -165,8 +165,6 @@ function ReportBody({ report, language }: { report: RevenueReport; language: str
     const label = dayjs(`${month}-01`).toDate().toLocaleDateString(language, { month: "long" });
     return label.charAt(0).toUpperCase() + label.slice(1);
   };
-  const rates = (month: RevenueMonth) =>
-    month.by_rate.map((r) => `${formatRate(r.tax_rate, language)}: ${money(r.tax_cents)}`).join(" · ");
 
   return (
     <>
@@ -206,8 +204,6 @@ function ReportBody({ report, language }: { report: RevenueReport; language: str
                 <th className={classes.num}>{t("reports.revenue.total")}</th>
                 <th className={classes.num}>{t("reports.revenue.base")}</th>
                 <th className={classes.num}>{t("reports.revenue.vat")}</th>
-                <th className={classes.num}>{t("reports.revenue.exempt")}</th>
-                <th className={classes.num}>{t("reports.revenue.commission")}</th>
               </tr>
             </thead>
             <tbody>
@@ -217,12 +213,7 @@ function ReportBody({ report, language }: { report: RevenueReport; language: str
                   <td className={classes.num}>{month.bookings}</td>
                   <td className={classes.num}>{money(month.total_cents)}</td>
                   <td className={classes.num}>{money(month.base_cents)}</td>
-                  <td className={classes.num} title={rates(month) || undefined}>
-                    {money(month.tax_cents)}
-                    {month.by_rate.length > 1 && <span className={classes.rates}>{rates(month)}</span>}
-                  </td>
-                  <td className={classes.num}>{money(month.exempt_total_cents)}</td>
-                  <td className={classes.num}>{money(month.platform_commission_cents)}</td>
+                  <td className={classes.num}>{money(month.tax_cents)}</td>
                 </tr>
               ))}
             </tbody>
@@ -233,12 +224,6 @@ function ReportBody({ report, language }: { report: RevenueReport; language: str
                 <td className={classes.num}>{money(report.totals.total_cents)}</td>
                 <td className={classes.num}>{money(report.totals.base_cents)}</td>
                 <td className={classes.num}>{money(report.totals.tax_cents)}</td>
-                <td className={classes.num}>
-                  {money(report.months.reduce((sum, m) => sum + m.exempt_total_cents, 0))}
-                </td>
-                <td className={classes.num}>
-                  {money(report.months.reduce((sum, m) => sum + m.platform_commission_cents, 0))}
-                </td>
               </tr>
             </tfoot>
           </table>
@@ -253,7 +238,6 @@ function ReportBody({ report, language }: { report: RevenueReport; language: str
           })}
         </p>
       )}
-      <p className={classes.footnote}>{t("reports.revenue.disclaimer")}</p>
     </>
   );
 }
