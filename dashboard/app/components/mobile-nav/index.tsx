@@ -1,6 +1,7 @@
 import {
   IconApps,
   IconBook,
+  IconBrandGithub,
   IconBrandTelegram,
   IconCalendar,
   IconCalendarMonth,
@@ -23,7 +24,7 @@ import { useTranslation } from "react-i18next";
 import { useMediaQuery } from "@mantine/hooks";
 import type { SessionUser } from "~/types/user";
 import { clearPreferences } from "~/lib/preferences";
-import { getDocsUrl, getHelpTelegramUrl } from "~/lib/public-url";
+import { getDocsUrl, getGithubUrl, getHelpTelegramUrl } from "~/lib/public-url";
 import classes from "./index.module.css";
 
 interface NavItem {
@@ -85,6 +86,7 @@ export function MobileNav({ user }: { user?: SessionUser | null }) {
   const docsBase = getDocsUrl();
   const docsUrl = i18n.language?.startsWith("es") ? `${docsBase}/es` : docsBase;
   const helpTelegramUrl = getHelpTelegramUrl();
+  const githubUrl = getGithubUrl();
   const changeLanguage = (code: string) => {
     i18n.changeLanguage(code);
     fetcher.submit({ locale: code }, { method: "post", action: "/api/set-locale" });
@@ -211,6 +213,12 @@ export function MobileNav({ user }: { user?: SessionUser | null }) {
               <IconBrandTelegram size={22} stroke={1.75} className={classes.sheetRowIcon} />
               <span className={classes.rowGrow}>{t("nav.help")}</span>
               <span className={classes.rowHint}>{t("nav.helpHint")}</span>
+            </a>
+          )}
+          {githubUrl && (
+            <a href={githubUrl} target="_blank" rel="noopener noreferrer" className={classes.sheetRow}>
+              <IconBrandGithub size={22} stroke={1.75} className={classes.sheetRowIcon} />
+              <span>{t("nav.github")}</span>
             </a>
           )}
           <a href={docsUrl} target="_blank" rel="noopener noreferrer" className={classes.sheetRow}>
