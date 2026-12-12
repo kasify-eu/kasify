@@ -48,3 +48,6 @@ logs/
 ### Claude Code local state ###
 **/.claude/settings.local.json
 .claude/scheduled_tasks.lock
+
+# Local invoice PDFs when the API runs from the repo root without BUCKET_PRIVATE
+/data/
