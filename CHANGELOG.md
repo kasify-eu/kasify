@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.15.0](https://github.com/kasify-eu/kasify/compare/kasify-v0.14.0...kasify-v0.15.0) (2026-12-12)
+
+
+### Features
+
+* **dashboard:** collapsible sections in the sidebar menu ([#30](https://github.com/kasify-eu/kasify/issues/30)) ([3204635](https://github.com/kasify-eu/kasify/commit/3204635344a74b48b98dacb4eb8ad589312112b0))
+* **dashboard:** help option in the user menu linking to the Telegram group ([#28](https://github.com/kasify-eu/kasify/issues/28)) ([a5db666](https://github.com/kasify-eu/kasify/commit/a5db66696f47001900c81baf40a6fca50e9cfdb8))
+* **dashboard:** invoices with VAT among the benefits on the welcome page ([#27](https://github.com/kasify-eu/kasify/issues/27)) ([4d004b5](https://github.com/kasify-eu/kasify/commit/4d004b59ace2159e83e1d60231959fd5e64136ae))
+* **dashboard:** task details in a centered modal like the booking details ([#31](https://github.com/kasify-eu/kasify/issues/31)) ([be3f738](https://github.com/kasify-eu/kasify/commit/be3f73801727a09d0516c6b31fac03decb5b3be3))
+* **invoicing:** export the invoice book, local invoicing seed and a narrower invoices table ([#29](https://github.com/kasify-eu/kasify/issues/29)) ([702ed18](https://github.com/kasify-eu/kasify/commit/702ed18b700b48d8088d37b8d91b5f0d3451f111))
+* **invoicing:** issuers, invoices and rectifying invoices with Spanish PDFs ([#25](https://github.com/kasify-eu/kasify/issues/25)) ([fc813f1](https://github.com/kasify-eu/kasify/commit/fc813f130d09f4ca93e85faf9cbccebcb1da2155))
+
+
+### Bug fixes
+
+* **dashboard:** booking charges form layout in production and invisible create access code button ([#26](https://github.com/kasify-eu/kasify/issues/26)) ([2193e98](https://github.com/kasify-eu/kasify/commit/2193e9806586dac0c5c747bf87c3c354513df13f))
+* guests page 2 failing in production, and error states in the new style ([#23](https://github.com/kasify-eu/kasify/issues/23)) ([c6c2c02](https://github.com/kasify-eu/kasify/commit/c6c2c02f617bc66f86efa180d74cae87ba42ca07))
+
 ## [0.14.0](https://github.com/kasify-eu/kasify/compare/kasify-v0.13.0...kasify-v0.14.0) (2026-12-07)
 
 
