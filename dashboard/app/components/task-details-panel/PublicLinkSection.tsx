@@ -7,11 +7,10 @@ import { getPublicAppUrl } from "~/lib/public-url";
 import classes from "~/components/details-drawer/details-drawer.module.css";
 
 interface PublicLinkSectionProps {
-  sectionNum: string;
   publicToken: string;
 }
 
-export function PublicLinkSection({ sectionNum, publicToken }: PublicLinkSectionProps) {
+export function PublicLinkSection({ publicToken }: PublicLinkSectionProps) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
 
@@ -30,12 +29,6 @@ export function PublicLinkSection({ sectionNum, publicToken }: PublicLinkSection
 
   return (
     <div className={classes.section}>
-      <div className={classes.sectionHead}>
-        <div className={classes.sectionLabel}>
-          <span className={classes.num}>{sectionNum}</span>
-          {t("cleaningDetails.publicLink") as string}
-        </div>
-      </div>
       <Text size="xs" c="dimmed" mb="sm">
         {t("cleaningDetails.publicLinkDescription")}
       </Text>

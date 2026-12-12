@@ -11,7 +11,6 @@ import { IconCalendarEvent, IconClock, IconUser } from "@tabler/icons-react";
 import classes from "~/components/details-drawer/details-drawer.module.css";
 
 interface NextBookingSectionProps {
-  sectionNum: string;
   guestName: string;
   guestSummary: string;
   dateRange: string;
@@ -21,7 +20,6 @@ interface NextBookingSectionProps {
 }
 
 export function NextBookingSection({
-  sectionNum,
   guestName,
   guestSummary,
   dateRange,
@@ -32,12 +30,6 @@ export function NextBookingSection({
   const { t } = useTranslation();
   return (
     <div className={classes.section}>
-      <div className={classes.sectionHead}>
-        <div className={classes.sectionLabel}>
-          <span className={classes.num}>{sectionNum}</span>
-          {t("cleaningDetails.nextBooking") as string}
-        </div>
-      </div>
 
       <Box
         style={{

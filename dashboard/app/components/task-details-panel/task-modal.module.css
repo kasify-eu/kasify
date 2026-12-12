@@ -1,0 +1,62 @@
+/* Task modal: what the booking modal's header doesn't already cover. */
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+
+/* The shared close button aligns itself; inside .actions the row does. */
+.actions > button {
+  align-self: auto;
+}
+
+.menuBtn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid #e7e9f2;
+  background: #fff;
+  color: #334155;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.menuBtn:hover {
+  background: #f1f3fa;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.statusPill[data-status="in_progress"] {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.statusPill[data-status="completed"] {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.schedule {
+  margin-top: 12px;
+}
+
+.cardStack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}

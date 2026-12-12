@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert } from "@mantine/core";
-import { IconTrash } from "@tabler/icons-react";
+import {
+  IconCalendarEvent,
+  IconClipboardText,
+  IconLink,
+  IconTrash,
+  IconUsers,
+} from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import {
   ApiClient,
@@ -9,7 +15,10 @@ import {
   handleApiError,
 } from "~/lib/api-client";
 import { showErrorToast, showSuccessToast } from "~/lib/toast";
-import { DetailsDrawer } from "~/components/details-drawer/details-drawer";
+import {
+  BookingModal,
+  type BookingCardSpec,
+} from "~/components/booking-details-panel/BookingModal";
 import type { Task } from "~/types/tasks";
 import type { PropertyMember } from "~/types/properties";
 import { PropertyAccessLevel } from "~/types/properties";
@@ -17,7 +26,7 @@ import { CheckoutReportSection } from "./CheckoutReportSection";
 import { CrewAssignmentSection } from "./CrewAssignmentSection";
 import { NextBookingSection } from "./NextBookingSection";
 import { PublicLinkSection } from "./PublicLinkSection";
-import { TaskPanelHeader } from "./TaskPanelHeader";
+import { TaskModalHeader } from "./TaskModalHeader";
 import { ConfirmModal } from "~/components/modal-kit";
 
 interface TaskDetailsPanelProps {
@@ -42,9 +51,6 @@ export function TaskDetailsPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleteConfirmOpened, setDeleteConfirmOpened] = useState(false);
-  const [scheduleFrom, setScheduleFrom] = useState<string | null>(null);
-  const [scheduleTo, setScheduleTo] = useState<string | null>(null);
-  const [scheduleSaving, setScheduleSaving] = useState(false);
 
   const { t } = useTranslation();
 
@@ -64,8 +70,6 @@ export function TaskDetailsPanel({
         setOwnerNotes(fetchedTask.notes || "");
         setCheckoutNotes(fetchedTask.job_report || "");
         setAssignedTo(fetchedTask.assigned_to ?? null);
-        setScheduleFrom(fetchedTask.from);
-        setScheduleTo(fetchedTask.to);
 
         const propertyResponse = await apiClient.getProperty(
           fetchedTask.property.id,
@@ -88,8 +92,6 @@ export function TaskDetailsPanel({
       setOwnerNotes("");
       setCheckoutNotes("");
       setAssignedTo(null);
-      setScheduleFrom(null);
-      setScheduleTo(null);
       void fetchTask(taskId);
     }
     if (!opened) {
@@ -97,13 +99,29 @@ export function TaskDetailsPanel({
     }
   }, [taskId, opened, fetchTask]);
 
+  const showSaveError = useCallback(
+    (err: unknown) => {
+      const code = err instanceof ApiClientError ? err.code : null;
+      const key = code ? `bookingDetails.error.${code}` : null;
+      const translated =
+        key && t(key) !== key ? t(key) : handleApiError(err).message;
+      showErrorToast(translated);
+    },
+    [t],
+  );
+
   const handleSaveCheckoutNotes = useCallback(async () => {
     if (!taskId) return;
-    await apiClient.patch(`/tasks/${taskId}`, { job_report: checkoutNotes });
+    try {
+      await apiClient.patch(`/tasks/${taskId}`, { job_report: checkoutNotes });
+    } catch (err) {
+      showSaveError(err);
+      return;
+    }
     setTask((prev) => (prev ? { ...prev, job_report: checkoutNotes } : prev));
     showSuccessToast(t("cleaningDetails.toast.checkoutReportSaved"));
     onUpdate?.();
-  }, [taskId, apiClient, checkoutNotes, t, onUpdate]);
+  }, [taskId, apiClient, checkoutNotes, t, onUpdate, showSaveError]);
 
   const handleSaveCrewAssignment = useCallback(async () => {
     if (!task || !taskId) return;
@@ -113,12 +131,28 @@ export function TaskDetailsPanel({
     if (assignedDirty && assignedTo) payload.assigned_to = assignedTo;
     if (notesDirty) payload.notes = ownerNotes;
     if (Object.keys(payload).length === 0) return;
-    await apiClient.patch(`/tasks/${taskId}`, payload);
+    try {
+      await apiClient.patch(`/tasks/${taskId}`, payload);
+    } catch (err) {
+      showSaveError(err);
+      return;
+    }
+    const member =
+      assignedDirty && assignedTo
+        ? team.find((m) => m.id === assignedTo)
+        : null;
     setTask((prev) =>
       prev
         ? {
             ...prev,
-            ...(assignedDirty && assignedTo ? { assigned_to: assignedTo } : {}),
+            ...(assignedDirty && assignedTo
+              ? {
+                  assigned_to: assignedTo,
+                  assigned_to_name: member
+                    ? `${member.name} ${member.last_name}`
+                    : prev.assigned_to_name,
+                }
+              : {}),
             ...(notesDirty ? { notes: ownerNotes } : {}),
           }
         : prev,
@@ -131,55 +165,26 @@ export function TaskDetailsPanel({
       ),
     );
     onUpdate?.();
-  }, [task, taskId, apiClient, assignedTo, ownerNotes, t, onUpdate]);
+  }, [task, taskId, apiClient, assignedTo, ownerNotes, team, t, onUpdate, showSaveError]);
 
-  const scheduleDirty =
-    !!task && (scheduleFrom !== task.from || scheduleTo !== task.to);
-  const scheduleValid =
-    !scheduleDirty ||
-    (!!scheduleFrom &&
-      !!scheduleTo &&
-      new Date(scheduleFrom) < new Date(scheduleTo));
-
-  const handleCancelSchedule = useCallback(() => {
-    if (!task) return;
-    setScheduleFrom(task.from);
-    setScheduleTo(task.to);
-  }, [task]);
-
-  const handleSaveSchedule = useCallback(async () => {
-    if (!task || !taskId || !scheduleDirty || !scheduleValid) return;
-    const payload: { from?: string; to?: string } = {};
-    if (scheduleFrom !== task.from && scheduleFrom) payload.from = scheduleFrom;
-    if (scheduleTo !== task.to && scheduleTo) payload.to = scheduleTo;
-    setScheduleSaving(true);
-    try {
-      const response = await apiClient.updateTask(taskId, payload);
-      setTask(response.data);
-      setScheduleFrom(response.data.from);
-      setScheduleTo(response.data.to);
-      showSuccessToast(t("cleaningDetails.toast.scheduleSaved"));
-      onUpdate?.();
-    } catch (err) {
-      const code = err instanceof ApiClientError ? err.code : null;
-      const key = code ? `bookingDetails.error.${code}` : null;
-      const translated =
-        key && t(key) !== key ? t(key) : handleApiError(err).message;
-      showErrorToast(translated);
-    } finally {
-      setScheduleSaving(false);
-    }
-  }, [
-    task,
-    taskId,
-    apiClient,
-    scheduleDirty,
-    scheduleValid,
-    scheduleFrom,
-    scheduleTo,
-    t,
-    onUpdate,
-  ]);
+  const handleSaveSchedule = useCallback(
+    async (from: string | null, to: string | null) => {
+      if (!task || !taskId) return;
+      const payload: { from?: string; to?: string } = {};
+      if (from !== task.from && from) payload.from = from;
+      if (to !== task.to && to) payload.to = to;
+      if (Object.keys(payload).length === 0) return;
+      try {
+        const response = await apiClient.updateTask(taskId, payload);
+        setTask(response.data);
+        showSuccessToast(t("cleaningDetails.toast.scheduleSaved"));
+        onUpdate?.();
+      } catch (err) {
+        showSaveError(err);
+      }
+    },
+    [task, taskId, apiClient, t, onUpdate, showSaveError],
+  );
 
   const handleDeleteTask = async () => {
     if (!taskId) return;
@@ -219,107 +224,161 @@ export function TaskDetailsPanel({
         .join(", ")
     : "";
 
+
   const isRedacted = !!task && !task.task_type;
+  const isCompleted = task?.status === "completed";
 
-  let sectionCount = 0;
-  const nextSectionNum = () => String(++sectionCount).padStart(2, "0");
+  const cards: BookingCardSpec[] = [];
+  if (task && !isRedacted) {
+    const assignee = task.assigned_to
+      ? (() => {
+          const member = team.find((m) => m.id === task.assigned_to);
+          return member
+            ? `${member.name} ${member.last_name}`
+            : task.assigned_to_name || null;
+        })()
+      : null;
+    const savedNotes = firstLine(task.notes);
+    cards.push({
+      id: "crew",
+      title: t("cleaningDetails.crewSection") as string,
+      icon: <IconUsers stroke={1.9} />,
+      tone: "hue",
+      summary:
+        [
+          assignee,
+          savedNotes,
+          canEdit ? null : (t("bookingDetails.readOnly") as string),
+        ]
+          .filter(Boolean)
+          .join(" · ") || undefined,
+      pending:
+        !task.assigned_to && canEdit && !isCompleted
+          ? (t("bookingModal.summary.unassigned") as string)
+          : null,
+      content: (
+        <CrewAssignmentSection
+          team={team}
+          assignedTo={assignedTo}
+          originalAssignedTo={task.assigned_to ?? null}
+          notes={ownerNotes}
+          originalNotes={task.notes || ""}
+          onAssignedToChange={setAssignedTo}
+          onNotesChange={setOwnerNotes}
+          onSave={handleSaveCrewAssignment}
+          canEdit={canEdit}
+          disabled={isCompleted}
+        />
+      ),
+    });
 
-  const crewSectionNum = task && !isRedacted ? nextSectionNum() : "";
-  const checkoutSectionNum = task && !isRedacted ? nextSectionNum() : "";
-  const nextBookingSectionNum = task && !isRedacted && nextBooking ? nextSectionNum() : "";
-  const publicLinkSectionNum = task && !isRedacted && task?.public_token ? nextSectionNum() : "";
+    cards.push({
+      id: "report",
+      title: t("cleaningDetails.checkoutReport") as string,
+      icon: <IconClipboardText stroke={1.9} />,
+      tone: "resu",
+      summary:
+        firstLine(task.job_report) ??
+        (t("taskModal.summary.noReport") as string),
+      content: (
+        <CheckoutReportSection
+          notes={checkoutNotes}
+          originalNotes={task.job_report || ""}
+          onChange={setCheckoutNotes}
+          onSave={handleSaveCheckoutNotes}
+          disabled={isCompleted}
+          taskType={task.task_type}
+        />
+      ),
+    });
+
+    if (nextBooking) {
+      const guestName =
+        nextBooking.guest_first_name || (t("cleaningDetails.nextGuest") as string);
+      const dateRange = `${nextBooking.from} → ${nextBooking.to}`;
+      cards.push({
+        id: "nextBooking",
+        title: t("cleaningDetails.nextBooking") as string,
+        icon: <IconCalendarEvent stroke={1.9} />,
+        tone: "res",
+        summary: `${guestName} · ${dateRange}`,
+        content: (
+          <NextBookingSection
+            guestName={guestName}
+            guestSummary={guestSummary}
+            dateRange={dateRange}
+            arrivalTime={nextBooking.arrival_time}
+            channel={nextBooking.channel}
+            specialRequests={nextBooking.special_requests ?? null}
+          />
+        ),
+      });
+    }
+
+    if (task.public_token) {
+      cards.push({
+        id: "publicLink",
+        title: t("cleaningDetails.publicLink") as string,
+        icon: <IconLink stroke={1.9} />,
+        tone: "acc",
+        summary: t("taskModal.summary.publicLink") as string,
+        content: <PublicLinkSection publicToken={task.public_token} />,
+      });
+    }
+  }
 
   return (
     <>
-      <DetailsDrawer
+      <BookingModal
         opened={opened}
         onClose={onClose}
         loading={loading}
-        header={
+        size={960}
+        resetKey={task?.id ?? null}
+        header={(requestClose) =>
           task && (
-            <TaskPanelHeader
+            <TaskModalHeader
               task={task}
-              from={scheduleFrom}
-              to={scheduleTo}
-              onFromChange={setScheduleFrom}
-              onToChange={setScheduleTo}
-              scheduleDirty={scheduleDirty}
-              scheduleValid={scheduleValid}
-              scheduleSaving={scheduleSaving}
-              onSaveSchedule={handleSaveSchedule}
-              onCancelSchedule={handleCancelSchedule}
               canEdit={canEdit}
-              onClose={onClose}
+              onSaveSchedule={handleSaveSchedule}
+              onClose={requestClose}
               onDelete={() => setDeleteConfirmOpened(true)}
             />
           )
         }
-      >
-        {error && (
-          <Alert color="red" mt="md" title={t("cleaningDetails.error")}>
-            {error}
-          </Alert>
-        )}
-
-        {task && isRedacted && (
-          <Alert color="gray" mt="md" title={t("taskDetails.foreignTask.title")}>
-            {t("taskDetails.foreignTask.body")}
-          </Alert>
-        )}
-
-        {task && !isRedacted && (
-          <>
-            <CrewAssignmentSection
-              sectionNum={crewSectionNum}
-              team={team}
-              assignedTo={assignedTo}
-              originalAssignedTo={task.assigned_to ?? null}
-              notes={ownerNotes}
-              originalNotes={task.notes || ""}
-              onAssignedToChange={setAssignedTo}
-              onNotesChange={setOwnerNotes}
-              onSave={handleSaveCrewAssignment}
-              canEdit={canEdit}
-              disabled={task.status === "completed"}
-            />
-
-            <CheckoutReportSection
-              sectionNum={checkoutSectionNum}
-              notes={checkoutNotes}
-              originalNotes={task.job_report || ""}
-              onChange={setCheckoutNotes}
-              onSave={handleSaveCheckoutNotes}
-              disabled={task.status === "completed"}
-              taskType={task.task_type}
-            />
-
-            {nextBooking && (
-              <NextBookingSection
-                sectionNum={nextBookingSectionNum}
-                guestName={nextBooking.guest_first_name || t("cleaningDetails.nextGuest")}
-                guestSummary={guestSummary}
-                dateRange={`${nextBooking.from} → ${nextBooking.to}`}
-                arrivalTime={nextBooking.arrival_time}
-                channel={nextBooking.channel}
-                specialRequests={nextBooking.special_requests ?? null}
-              />
-            )}
-
-            {task.public_token && (
-              <PublicLinkSection
-                sectionNum={publicLinkSectionNum}
-                publicToken={task.public_token}
-              />
-            )}
-          </>
-        )}
-      </DetailsDrawer>
+        notices={
+          (error || isRedacted) && (
+            <>
+              {error && (
+                <Alert
+                  color="red"
+                  radius="lg"
+                  title={t("cleaningDetails.error")}
+                >
+                  {error}
+                </Alert>
+              )}
+              {isRedacted && (
+                <Alert
+                  color="gray"
+                  radius="lg"
+                  title={t("taskDetails.foreignTask.title")}
+                >
+                  {t("taskDetails.foreignTask.body")}
+                </Alert>
+              )}
+            </>
+          )
+        }
+        cards={cards}
+      />
 
       <ConfirmModal
         opened={deleteConfirmOpened}
         onClose={() => setDeleteConfirmOpened(false)}
         onConfirm={handleDeleteTask}
         loading={loading}
+        zIndex={400}
         icon={<IconTrash size={20} />}
         title={t("cleaningDetails.deleteTaskConfirmTitle")}
         body={t("cleaningDetails.deleteTaskConfirmBody")}
@@ -328,4 +387,13 @@ export function TaskDetailsPanel({
       />
     </>
   );
+}
+
+/** First non-empty line of a free-text field, for a closed card's summary. */
+function firstLine(text: string | null | undefined): string | null {
+  const line = text
+    ?.split("\n")
+    .map((l) => l.trim())
+    .find(Boolean);
+  return line || null;
 }

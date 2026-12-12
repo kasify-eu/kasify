@@ -53,6 +53,8 @@ interface BookingModalProps {
   behind?: boolean;
   /** Changes whenever another booking is shown, to reset the open cards. */
   resetKey?: string | null;
+  /** Modal width on desktop. */
+  size?: number;
 }
 
 /**
@@ -70,6 +72,7 @@ export function BookingModal({
   footer,
   behind = false,
   resetKey,
+  size = 1140,
 }: BookingModalProps) {
   const { t } = useTranslation();
   const isMobile = useMediaQuery("(max-width: 48em)") ?? false;
@@ -168,7 +171,7 @@ export function BookingModal({
         onClose={requestClose}
         withCloseButton={false}
         centered
-        size={1140}
+        size={size}
         radius={isMobile ? 0 : 26}
         fullScreen={isMobile}
         padding={0}

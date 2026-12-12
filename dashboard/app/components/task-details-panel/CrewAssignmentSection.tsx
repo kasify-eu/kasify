@@ -4,11 +4,11 @@ import { Text } from "@mantine/core";
 import { CleanerSelect } from "~/components/cleaner-select";
 import { EditableTextarea } from "~/components/editable-textarea";
 import { UnsavedChangesBar } from "~/components/unsaved-changes-bar/unsaved-changes-bar";
+import { useUnsavedEdit } from "~/components/booking-details-panel/unsaved-edits";
 import type { PropertyMember } from "~/types/properties";
 import classes from "~/components/details-drawer/details-drawer.module.css";
 
 interface CrewAssignmentSectionProps {
-  sectionNum: string;
   team: PropertyMember[];
   assignedTo: string | null;
   originalAssignedTo: string | null;
@@ -22,7 +22,6 @@ interface CrewAssignmentSectionProps {
 }
 
 export function CrewAssignmentSection({
-  sectionNum,
   team,
   assignedTo,
   originalAssignedTo,
@@ -37,8 +36,11 @@ export function CrewAssignmentSection({
   const { t } = useTranslation();
   const [saving, setSaving] = useState(false);
 
-  const dirty =
-    assignedTo !== originalAssignedTo || notes !== originalNotes;
+  const assignedDirty = assignedTo !== originalAssignedTo;
+  const notesDirty = notes !== originalNotes;
+  const dirty = canEdit && !disabled && (assignedDirty || notesDirty);
+  // An assignee can't be cleared (the API ignores it), so that alone isn't savable.
+  const canSave = !saving && (notesDirty || (assignedDirty && !!assignedTo));
 
   const handleSave = async () => {
     setSaving(true);
@@ -54,19 +56,19 @@ export function CrewAssignmentSection({
     onNotesChange(originalNotes);
   };
 
+  // Inside the task modal the modal's single save bar takes over.
+  const inModal = useUnsavedEdit("crew", {
+    label: t("cleaningDetails.crewSection") as string,
+    dirty,
+    canSave,
+    saving,
+    save: handleSave,
+    discard: handleCancel,
+  });
+
   if (!canEdit) {
     return (
       <div className={classes.section}>
-        <div className={classes.sectionHead}>
-          <div className={classes.sectionLabel}>
-            <span className={classes.num}>{sectionNum}</span>
-            {t("cleaningDetails.crewSection") as string}
-          </div>
-          <span className={classes.pill}>
-            <span className="dotp" />
-            {t("bookingDetails.readOnly") as string}
-          </span>
-        </div>
         <Text size="xs" c="dimmed" mb={4}>
           {t("cleaningDetails.notesForCrew") as string}
         </Text>
@@ -79,13 +81,6 @@ export function CrewAssignmentSection({
 
   return (
     <div className={classes.section}>
-      <div className={classes.sectionHead}>
-        <div className={classes.sectionLabel}>
-          <span className={classes.num}>{sectionNum}</span>
-          {t("cleaningDetails.crewSection") as string}
-        </div>
-      </div>
-
       <CleanerSelect
         team={team}
         value={assignedTo}
@@ -105,11 +100,12 @@ export function CrewAssignmentSection({
         style={{ marginTop: 14 }}
       />
 
-      {!disabled && dirty && (
+      {dirty && !inModal && (
         <UnsavedChangesBar
           onCancel={handleCancel}
           onSave={handleSave}
           loading={saving}
+          disabled={!canSave}
         />
       )}
     </div>
