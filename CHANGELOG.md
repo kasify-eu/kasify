@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.16.0](https://github.com/kasify-eu/kasify/compare/kasify-v0.15.0...kasify-v0.16.0) (2026-12-12)
+
+
+### Features
+
+* **dashboard:** Finance section in the menu for revenue and invoices ([#35](https://github.com/kasify-eu/kasify/issues/35)) ([55b8959](https://github.com/kasify-eu/kasify/commit/55b89597b8ee1f0a9d1b1fd2884f35cdc2c394f8))
+* **dashboard:** GitHub project link in the help section ([#34](https://github.com/kasify-eu/kasify/issues/34)) ([50389c3](https://github.com/kasify-eu/kasify/commit/50389c3caf549fbb17bd924a6f4e42d53fcdb4ab))
+* **dashboard:** redesign the public task page for phones with the new logo ([#32](https://github.com/kasify-eu/kasify/issues/32)) ([b30c52e](https://github.com/kasify-eu/kasify/commit/b30c52e6e06f0d2e32fc30e1a9550a74b3f07c2a))
+
 ## [0.15.0](https://github.com/kasify-eu/kasify/compare/kasify-v0.14.0...kasify-v0.15.0) (2026-12-12)
 
 

@@ -32,7 +32,7 @@ plugins {
 }
 
 group = "eu.kasify"
-version = "0.15.0" // x-release-please-version
+version = "0.16.0" // x-release-please-version
 
 application {
     mainClass = "io.ktor.server.netty.EngineMain"
