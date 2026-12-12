@@ -7,7 +7,7 @@ summary: >-
   differences. Owner-only.
 status: draft
 owners: [api]
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-11
 paths:
   - "api/src/main/kotlin/**/*Invoice*.kt"
   - "api/src/main/kotlin/**/*Issuer*.kt"
@@ -22,6 +22,9 @@ code:
   - api/src/main/kotlin/services/invoicing/InvoiceService.kt
   - api/src/main/kotlin/services/invoicing/InvoiceBuilder.kt
   - api/src/main/kotlin/services/invoicing/InvoicePdfRenderer.kt
+  - api/src/main/kotlin/services/invoicing/InvoiceBookService.kt
+  - api/src/main/kotlin/services/invoicing/InvoiceBookRenderer.kt
+  - api/src/main/kotlin/model/InvoiceBook.kt
   - api/src/main/kotlin/services/storage/DocumentStorage.kt
   - api/src/main/kotlin/db/IssuersRepository.kt
   - api/src/main/kotlin/db/InvoicesRepository.kt
@@ -213,10 +216,40 @@ status: available
   and a live PDF preview. The booking panel only lists the invoices with their PDFs and links
   to that page.
 
+### INV-009 · Invoice book export
+status: available
+
+- API: `GET /v1/invoices/book?issuer_id=&from=&to=` → `application/zip`
+  (`facturas-{NIF}-{period}.zip`, period `2026-T4`, `2026` or `{from}_{to}`).
+- **Rules**
+  - The book of invoices issued (libro registro de facturas expedidas) of one issuer: every
+    invoice whose issue date falls in `from`..`to`, both included, in order of issue, originals
+    and rectifying ones. `issuer_id`, `from` and `to` are required (400); the period can't go
+    backwards nor last more than a year (400 `invoices.book_invalid_period`); another account's
+    issuer answers 404 `issuers.not_found`. Archived issuers can be exported.
+  - The ZIP holds `libro-facturas-emitidas-{NIF}-{period}.pdf`, the same as `.csv`, and
+    `facturas/{full_number}.pdf` for each invoice. An empty period still gives the book (it says
+    there are no invoices).
+  - One row per invoice and VAT rate (exempt lines in one `Exento` row): number, issue date,
+    operation date, type (Completa, Simplificada, Rectificativa, Rectificativa (simplificada)),
+    the invoice it rectifies, recipient name and tax ID, base, rate, VAT; the invoice total on
+    its first row only. Rectifying invoices count with their sign (by differences). Then the base
+    and VAT per rate, the totals and the amount invoiced.
+  - PDF: A4 landscape, Spanish, DejaVu Sans, the period's name ("4º trimestre 2026", "Año 2026"),
+    a footer with the issuer and page numbers. Rendered on request, never stored.
+  - CSV for Spanish Excel: UTF-8 with BOM, `;`, decimal comma without thousands separator, dates
+    dd/mm/yyyy, CRLF. It also has the recipient's document type and country, the property and
+    the booking reference. Text that Excel would run as a formula gets a leading `'`.
+  - The invoice PDFs are the stored ones, checked against their SHA-256 (INV-008): a missing or
+    altered one fails the whole export with 500 `invoices.document_unavailable`.
+  - It's the readable book for the gestoría, not the AEAT file to import in Pre303 (phase 4).
+- **UI:** "Exportar libro" on `/invoicing` opens a dialog: issuer (when there are several; the
+  page's issuer filter, else the default), year and quarter or whole year (in the first 20 days
+  of a quarter it proposes the one just ended), and downloads the ZIP.
+
 ## Gaps
 
-- Guest fiscal data at check-in, emailing the invoice and the invoice book export arrive in
-  phase 2b.
+- Guest fiscal data at check-in and emailing the invoice arrive in phase 2b.
 - VERI\*FACTU (hash chain, QR, AEAT submission) is not implemented; the columns are reserved.
 - No drafts: a proposal is computed on the fly and nothing is saved until issuing.
 - No exchange of a simplified invoice for a complete one (canje): a `recipient_changed`

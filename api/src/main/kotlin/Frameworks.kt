@@ -60,6 +60,7 @@ import eu.kasify.services.SesHospedajesService
 import eu.kasify.services.SmartlocksService
 import eu.kasify.services.UnifiSessionManager
 import eu.kasify.services.email.EmailTemplateRenderer
+import eu.kasify.services.invoicing.InvoiceBookService
 import eu.kasify.services.invoicing.InvoiceService
 import eu.kasify.services.invoicing.IssuerService
 import eu.kasify.services.notifications.ChannelResolver
@@ -137,6 +138,7 @@ fun Application.configureFrameworks() {
                         }
                     }
                     single<InvoiceService> { InvoiceService(get(), get(), get(), get(), get(), get(), get(), get()) }
+                    single<InvoiceBookService> { InvoiceBookService(get(), get(), get()) }
                     single<BookingCancellationService> { BookingCancellationService(get(), get(), get(), get(), get(), get()) }
                     single<AuthorizationService> { AuthorizationService(get(), get()) }
                     single<UsersRepository> { UsersRepository() }

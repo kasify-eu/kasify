@@ -18,6 +18,7 @@ import eu.kasify.routes.extensions.getPathBooking
 import eu.kasify.routes.extensions.getProperty
 import eu.kasify.security.getKasifyUser
 import eu.kasify.services.AuthorizationService
+import eu.kasify.services.invoicing.InvoiceBookService
 import eu.kasify.services.invoicing.InvoiceService
 import eu.kasify.versionedRouting
 import io.ktor.http.ContentDisposition
@@ -78,6 +79,7 @@ fun Application.configureInvoicesRouting() {
     val propertiesRepository by inject<PropertiesRepository>()
     val authorizationService by inject<AuthorizationService>()
     val invoiceService by inject<InvoiceService>()
+    val invoiceBookService by inject<InvoiceBookService>()
 
     versionedRouting {
         authenticatedAndRateLimited {
@@ -223,6 +225,56 @@ fun Application.configureInvoicesRouting() {
                         schema = jsonSchema<InvoicesPage>()
                     }
                     HttpStatusCode.BadRequest { description = "A malformed filter" }
+                }
+            }
+
+            get("/invoices/book") {
+                val user = call.getKasifyUser()
+                val params = call.request.queryParameters
+
+                fun required(name: String): String = params[name]?.takeIf { it.isNotBlank() } ?: throw BadParamRequestException(Errors.ERROR_INVOICES_BOOK_PARAMS)
+                val issuerId =
+                    runCatching { Uuid.parse(required("issuer_id")) }.getOrNull()
+                        ?: throw BadParamRequestException(Errors.ERROR_FIELD_INCORRECT_FORMAT.format("issuer_id"))
+
+                fun date(name: String): LocalDate = runCatching { LocalDate.parse(required(name)) }.getOrNull() ?: throw BadParamRequestException("$name must be an ISO date")
+                val export = invoiceBookService.export(user.accountId, issuerId, date("from"), date("to"))
+                call.response.header(
+                    HttpHeaders.ContentDisposition,
+                    ContentDisposition.Attachment
+                        .withParameter(ContentDisposition.Parameters.FileName, export.fileName)
+                        .toString(),
+                )
+                call.response.header(HttpHeaders.CacheControl, "private, no-store")
+                call.respondBytes(export.bytes, ContentType.Application.Zip)
+            }.describe {
+                tag("Invoicing")
+                summary = "Export the invoice book"
+                description =
+                    "The book of invoices issued (libro registro de facturas expedidas) of one issuer over a period, as a ZIP: " +
+                    "the book as PDF and as CSV for Excel (one row per invoice and VAT rate, with the totals per rate), and the " +
+                    "stored PDF of every invoice issued in the period, rectifying ones included."
+                parameters {
+                    query("issuer_id") {
+                        description = "The issuer whose book it is"
+                        required = true
+                    }
+                    query("from") {
+                        description = "Issued on or after this date (YYYY-MM-DD)"
+                        required = true
+                    }
+                    query("to") {
+                        description = "Issued on or before this date (YYYY-MM-DD). A year at most after from"
+                        required = true
+                    }
+                }
+                responses {
+                    HttpStatusCode.OK { description = "application/zip" }
+                    HttpStatusCode.BadRequest {
+                        description = "Missing or malformed parameters, or a period backwards or longer than a year (invoices.book_invalid_period)"
+                    }
+                    HttpStatusCode.NotFound { description = "Not found or another account's issuer (issuers.not_found)" }
+                    HttpStatusCode.InternalServerError { description = "A stored invoice PDF can't be read (invoices.document_unavailable)" }
                 }
             }
 

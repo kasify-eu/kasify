@@ -888,6 +888,11 @@ export class ApiClient {
     return this.get<InvoicesPage>("/invoices", params);
   }
 
+  /** ZIP with the invoice book (PDF + CSV) and every invoice PDF of an issuer over a period. */
+  async downloadInvoiceBook(issuerId: string, from: string, to: string): Promise<ApiResponse<Blob>> {
+    return this.get<Blob>("/invoices/book", { issuer_id: issuerId, from, to });
+  }
+
   async getInvoice(invoiceId: string): Promise<ApiResponse<Invoice>> {
     return this.get<Invoice>(`/invoices/${invoiceId}`);
   }

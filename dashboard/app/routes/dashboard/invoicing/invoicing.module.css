@@ -4,7 +4,13 @@
   border: 1px solid var(--mantine-color-gray-2);
   border-radius: 14px;
 }
+/* Invoices table: colours as variables while we settle on the final ones. */
 .table {
+  --invoice-head-bg: var(--mantine-color-gray-2);
+  --invoice-head-fg: var(--mantine-color-gray-8);
+  --invoice-head-border: var(--mantine-color-gray-4);
+  --invoice-row-alt-bg: var(--mantine-color-gray-0);
+  --invoice-row-hover-bg: var(--mantine-color-blue-0);
   width: 100%;
   border-collapse: collapse;
   font-size: 13.5px;
@@ -19,15 +25,24 @@
 .table tbody tr:last-child td {
   border-bottom: 0;
 }
+.table tbody tr:nth-child(even) td {
+  background: var(--invoice-row-alt-bg);
+}
+.table tbody tr:hover td {
+  background: var(--invoice-row-hover-bg);
+}
 .table th {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  font-weight: 600;
-  color: var(--mantine-color-gray-6);
-  background: var(--mantine-color-gray-0);
+  font-weight: 700;
+  color: var(--invoice-head-fg);
+  background: var(--invoice-head-bg);
+  border-bottom: 1px solid var(--invoice-head-border);
 }
+/* Amounts (and the download button) take only the width they need. */
 .table .num {
+  width: 1%;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -38,6 +53,51 @@
 .muted {
   color: var(--mantine-color-gray-5);
 }
+.table .date {
+  width: 1%;
+  padding-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+/* As narrow as its widest number or type pill. */
+.table .numberCol {
+  width: 1%;
+  padding-right: 8px;
+}
+/* Long names are cut; the full name shows on hover (title). */
+.recipient {
+  display: block;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.total {
+  display: block;
+  font-weight: 600;
+}
+/* Second line of a cell: the invoice type under the number, the issuer under the property. */
+.number,
+.second {
+  display: block;
+}
+.second {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--mantine-color-gray-6);
+}
+.table th .second {
+  font-size: 10px;
+  font-weight: 600;
+}
+.kind {
+  display: block;
+  margin-top: 3px;
+  line-height: 0;
+}
+.kind > span {
+  height: 17px;
+  padding: 0 6px;
+  font-size: 10px;
+}
 .download {
   display: inline-flex;
   align-items: center;
@@ -46,9 +106,14 @@
   height: 30px;
   border-radius: 999px;
   color: var(--mantine-color-gray-7);
+  transition:
+    background 120ms ease,
+    color 120ms ease;
 }
-.download:hover {
-  background: var(--mantine-color-gray-1);
+.download:hover,
+.download:focus-visible {
+  background: var(--kasify-accent);
+  color: #fff;
 }
 .pagination {
   margin-top: 16px;
