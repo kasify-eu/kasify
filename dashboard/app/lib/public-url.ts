@@ -4,6 +4,7 @@ declare global {
     __KASIFY_DOCS_URL__?: string;
     __KASIFY_LEGAL_URL__?: string;
     __KASIFY_HELP_TELEGRAM_URL__?: string;
+    __KASIFY_GITHUB_URL__?: string;
   }
 }
 
@@ -41,5 +42,14 @@ export function getHelpTelegramUrl(): string {
     typeof window === "undefined"
       ? process.env.VITE_KASIFY_HELP_TELEGRAM_URL
       : window.__KASIFY_HELP_TELEGRAM_URL__;
+  return url ?? "";
+}
+
+// Project repository on GitHub, linked from the help section. Empty hides the link.
+export function getGithubUrl(): string {
+  const url =
+    typeof window === "undefined"
+      ? process.env.VITE_KASIFY_GITHUB_URL
+      : window.__KASIFY_GITHUB_URL__;
   return url ?? "";
 }

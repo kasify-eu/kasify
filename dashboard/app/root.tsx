@@ -163,8 +163,9 @@ export async function loader({ request }: Route.LoaderArgs) {
   const docsUrl = process.env.VITE_KASIFY_DOCS_URL ?? "";
   const legalUrl = process.env.VITE_KASIFY_LEGAL_URL ?? "";
   const helpTelegramUrl = process.env.VITE_KASIFY_HELP_TELEGRAM_URL ?? "";
+  const githubUrl = process.env.VITE_KASIFY_GITHUB_URL ?? "";
   const analyticsScriptUrl = process.env.ANALYTICS_SCRIPT_URL ?? "";
-  return { locale, resources, publicUrl, docsUrl, legalUrl, helpTelegramUrl, analyticsScriptUrl };
+  return { locale, resources, publicUrl, docsUrl, legalUrl, helpTelegramUrl, githubUrl, analyticsScriptUrl };
 }
 
 export const links: Route.LinksFunction = () => [
@@ -183,6 +184,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const docsUrl = data?.docsUrl ?? "";
   const legalUrl = data?.legalUrl ?? "";
   const helpTelegramUrl = data?.helpTelegramUrl ?? "";
+  const githubUrl = data?.githubUrl ?? "";
   const analyticsScriptUrl = data?.analyticsScriptUrl ?? "";
 
   // Pre-seed i18next with the active locale's namespace so the very first
@@ -199,7 +201,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
     `window.__KASIFY_PUBLIC_URL__=${JSON.stringify(publicUrl)};` +
     `window.__KASIFY_DOCS_URL__=${JSON.stringify(docsUrl)};` +
     `window.__KASIFY_LEGAL_URL__=${JSON.stringify(legalUrl)};` +
-    `window.__KASIFY_HELP_TELEGRAM_URL__=${JSON.stringify(helpTelegramUrl)};`;
+    `window.__KASIFY_HELP_TELEGRAM_URL__=${JSON.stringify(helpTelegramUrl)};` +
+    `window.__KASIFY_GITHUB_URL__=${JSON.stringify(githubUrl)};`;
   const safePublicUrlBootstrap = publicUrlBootstrap.replace(/</g, "\\u003c");
 
   return (
