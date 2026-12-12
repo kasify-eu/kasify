@@ -2,10 +2,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EditableTextarea } from "~/components/editable-textarea";
 import { UnsavedChangesBar } from "~/components/unsaved-changes-bar/unsaved-changes-bar";
+import { useUnsavedEdit } from "~/components/booking-details-panel/unsaved-edits";
 import classes from "~/components/details-drawer/details-drawer.module.css";
 
 interface CheckoutReportSectionProps {
-  sectionNum: string;
   notes: string;
   originalNotes: string;
   onChange: (value: string) => void;
@@ -15,7 +15,6 @@ interface CheckoutReportSectionProps {
 }
 
 export function CheckoutReportSection({
-  sectionNum,
   notes,
   originalNotes,
   onChange,
@@ -26,7 +25,7 @@ export function CheckoutReportSection({
   const { t } = useTranslation();
   const [saving, setSaving] = useState(false);
 
-  const dirty = notes !== originalNotes;
+  const dirty = !disabled && notes !== originalNotes;
 
   const handleSave = async () => {
     setSaving(true);
@@ -41,6 +40,16 @@ export function CheckoutReportSection({
     onChange(originalNotes);
   };
 
+  // Inside the task modal the modal's single save bar takes over.
+  const inModal = useUnsavedEdit("report", {
+    label: t("cleaningDetails.checkoutReport") as string,
+    dirty,
+    canSave: !saving,
+    saving,
+    save: handleSave,
+    discard: handleCancel,
+  });
+
   const placeholder =
     taskType === "maintenance"
       ? (t("cleaningDetails.checkoutReportPlaceholderMaintenance") as string)
@@ -48,12 +57,6 @@ export function CheckoutReportSection({
 
   return (
     <div className={classes.section}>
-      <div className={classes.sectionHead}>
-        <div className={classes.sectionLabel}>
-          <span className={classes.num}>{sectionNum}</span>
-          {t("cleaningDetails.checkoutReport") as string}
-        </div>
-      </div>
       <EditableTextarea
         label={t("cleaningDetails.notesOnCondition") as string}
         value={notes}
@@ -63,7 +66,7 @@ export function CheckoutReportSection({
         disabled={disabled}
         rows={6}
       />
-      {!disabled && dirty && (
+      {dirty && !inModal && (
         <UnsavedChangesBar
           onCancel={handleCancel}
           onSave={handleSave}
