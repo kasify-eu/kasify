@@ -48,6 +48,11 @@ const MORE_SECTIONS: { labelKey: string; items: NavItem[] }[] = [
     items: [
       { labelKey: "nav.properties", icon: IconHome, path: "/properties" },
       { labelKey: "nav.guests", icon: IconUsers, path: "/guests" },
+    ],
+  },
+  {
+    labelKey: "nav.section.finance",
+    items: [
       { labelKey: "nav.revenue", icon: IconReportMoney, path: "/reports/revenue" },
       { labelKey: "nav.invoicing", icon: IconFileInvoice, path: "/invoicing" },
     ],

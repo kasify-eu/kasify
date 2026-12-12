@@ -98,6 +98,12 @@ export function MainMenu({
         { label: t("nav.properties"), icon: IconHome, path: "/properties" },
         { label: t("nav.bookings"), icon: IconTicket, path: "/bookings" },
         { label: t("nav.guests"), icon: IconUsers, path: "/guests" },
+      ],
+    },
+    {
+      key: "finance",
+      label: t("nav.section.finance"),
+      items: [
         { label: t("nav.revenue"), icon: IconReportMoney, path: "/reports/revenue" },
         { label: t("nav.invoicing"), icon: IconFileInvoice, path: "/invoicing" },
       ],
