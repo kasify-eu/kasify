@@ -1,6 +1,7 @@
 import {
   IconApps,
   IconBook,
+  IconBrandGithub,
   IconBrandTelegram,
   IconCalendar,
   IconCalendarMonth,
@@ -30,7 +31,7 @@ import {
 import { useTranslation } from "react-i18next";
 import type { SessionUser } from "~/types/user";
 import classes from "./index.module.css";
-import { getDocsUrl, getHelpTelegramUrl } from "~/lib/public-url";
+import { getDocsUrl, getGithubUrl, getHelpTelegramUrl } from "~/lib/public-url";
 import { clearPreferences } from "~/lib/preferences";
 
 type NavItem = {
@@ -67,6 +68,7 @@ export function MainMenu({
   const docsBase = getDocsUrl();
   const docsUrl = i18n.language?.startsWith("es") ? `${docsBase}/es` : docsBase;
   const helpTelegramUrl = getHelpTelegramUrl();
+  const githubUrl = getGithubUrl();
 
   const sections: NavSection[] = [
     {
@@ -232,19 +234,32 @@ export function MainMenu({
             >
               {t("nav.documentation")}
             </Menu.Item>
-            {helpTelegramUrl && (
+            {(helpTelegramUrl || githubUrl) && (
               <>
                 <Menu.Divider />
                 <Menu.Label>{t("nav.help")}</Menu.Label>
-                <Menu.Item
-                  component="a"
-                  href={helpTelegramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  leftSection={<IconBrandTelegram size={18} stroke={1.75} />}
-                >
-                  {t("nav.helpHint")}
-                </Menu.Item>
+                {helpTelegramUrl && (
+                  <Menu.Item
+                    component="a"
+                    href={helpTelegramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    leftSection={<IconBrandTelegram size={18} stroke={1.75} />}
+                  >
+                    {t("nav.helpHint")}
+                  </Menu.Item>
+                )}
+                {githubUrl && (
+                  <Menu.Item
+                    component="a"
+                    href={githubUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    leftSection={<IconBrandGithub size={18} stroke={1.75} />}
+                  >
+                    {t("nav.github")}
+                  </Menu.Item>
+                )}
               </>
             )}
             <Menu.Divider />
