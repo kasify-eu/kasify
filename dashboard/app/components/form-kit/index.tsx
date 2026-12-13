@@ -425,6 +425,8 @@ interface StickyFormActionsProps {
   /** Short helper or live summary on the left, e.g. "Los campos con * son obligatorios". */
   hint?: ReactNode;
   submitIcon?: ReactNode;
+  /** Something must be fixed first: the submit button can't be pressed. */
+  submitDisabled?: boolean;
 }
 
 export function StickyFormActions({
@@ -435,6 +437,7 @@ export function StickyFormActions({
   submitting = false,
   hint,
   submitIcon,
+  submitDisabled = false,
 }: StickyFormActionsProps) {
   return (
     <div className={classes.actionsBar}>
@@ -443,7 +446,12 @@ export function StickyFormActions({
         <button type="button" className={classes.btnSecondary} onClick={onCancel} disabled={submitting}>
           {cancelLabel}
         </button>
-        <button type="submit" className={classes.btnPrimary} disabled={submitting} aria-busy={submitting}>
+        <button
+          type="submit"
+          className={classes.btnPrimary}
+          disabled={submitting || submitDisabled}
+          aria-busy={submitting}
+        >
           {submitting ? <Loader size={16} color="white" /> : submitIcon}
           {submitting && submittingLabel ? submittingLabel : submitLabel}
         </button>

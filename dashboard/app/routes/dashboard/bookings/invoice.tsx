@@ -4,6 +4,7 @@ import { Link, useLoaderData, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Container, Loader, Textarea } from "@mantine/core";
 import {
+  IconAlertCircle,
   IconAlertTriangle,
   IconFileInvoice,
   IconInfoCircle,
@@ -249,8 +250,8 @@ function InvoiceScreen({
       ["issuer", !cancelled],
       ["booking", true],
       ["reason", !cancelled && mode === "rectify"],
-      ["lines", !cancelled && editsLines && blocking.length === 0],
       ["recipient", !cancelled && editsRecipient && blocking.length === 0],
+      ["lines", !cancelled && editsLines && blocking.length === 0],
       ["notes", !cancelled && blocking.length === 0],
     ] as const
   )
@@ -343,6 +344,7 @@ function InvoiceScreen({
       setError(t("bookingCharges.invalidAmounts") as string);
       return;
     }
+    if (recipientIncomplete) return;
     setConfirmOpened(true);
   };
 
@@ -390,8 +392,12 @@ function InvoiceScreen({
     editingRecipient ||
     recipientEdited ||
     (effectiveType === "complete" && !hasNameAndAddress);
+  // The issue date is the day it's issued (INV-004), never the check-out: issuing before the stay
+  // ends dates the invoice today.
+  const stayNotOver = mode === "issue" && !cancelled && booking.to.slice(0, 10) > proposal.issue_date;
+  // A complete invoice can't be issued without the customer's name and full address.
+  const recipientIncomplete = effectiveType === "complete" && editsRecipient && !hasNameAndAddress;
   const warnings = [
-    ...(effectiveType === "complete" && editsRecipient && !hasNameAndAddress ? ["recipient_incomplete"] : []),
     ...(effectiveType === "complete" && editsRecipient && hasNameAndAddress && !cleaned?.tax_id
       ? ["recipient_tax_id_missing"]
       : []),
@@ -534,6 +540,57 @@ function InvoiceScreen({
                 </FormSection>
               )}
 
+              {/* Type and customer */}
+              {editsRecipient && blocking.length === 0 && (
+                <FormSection step={stepOf("recipient")} title={t("invoices.recipient.title") as string}>
+                  {mode === "issue" && (
+                    <div
+                      className={classes.typeCards}
+                      role="radiogroup"
+                      aria-label={t("invoices.type.label") as string}
+                    >
+                      {(["simplified", "complete"] as InvoiceType[]).map((value) => {
+                        const disabled = value === "simplified" && completeRequired;
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            role="radio"
+                            aria-checked={effectiveType === value}
+                            disabled={disabled}
+                            className={classes.typeCard}
+                            data-selected={effectiveType === value || undefined}
+                            onClick={() => setType(value)}
+                          >
+                            <strong>{t(`invoices.type.${value}`) as string}</strong>
+                            <span>{t(`invoices.type.${value}Help`) as string}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {/* Issuing, the type cards already say it ("up to 400 €"); rectifying shows no cards. */}
+                  {becomesComplete && <p className={classes.hint}>{t("invoices.type.becomesComplete") as string}</p>}
+                  <RecipientSourcePicker
+                    sources={sources}
+                    value={source.value}
+                    onChange={pickRecipientSource}
+                    edited={recipientEdited}
+                    onRestore={() =>
+                      setRecipientDrafts(({ [source.value]: _restored, ...others }) => others)
+                    }
+                  />
+                  {showRecipientForm ? (
+                    <RecipientFields value={recipient} onChange={setRecipient} />
+                  ) : (
+                    <RecipientSummary
+                      value={recipient}
+                      onEdit={() => setEditingRecipient(true)}
+                    />
+                  )}
+                </FormSection>
+              )}
+
               {/* Lines */}
               {editsLines && blocking.length === 0 && (
                 <FormSection
@@ -595,57 +652,6 @@ function InvoiceScreen({
                 </FormSection>
               )}
 
-              {/* Type and customer */}
-              {editsRecipient && blocking.length === 0 && (
-                <FormSection step={stepOf("recipient")} title={t("invoices.recipient.title") as string}>
-                  {mode === "issue" && (
-                    <div
-                      className={classes.typeCards}
-                      role="radiogroup"
-                      aria-label={t("invoices.type.label") as string}
-                    >
-                      {(["simplified", "complete"] as InvoiceType[]).map((value) => {
-                        const disabled = value === "simplified" && completeRequired;
-                        return (
-                          <button
-                            key={value}
-                            type="button"
-                            role="radio"
-                            aria-checked={effectiveType === value}
-                            disabled={disabled}
-                            className={classes.typeCard}
-                            data-selected={effectiveType === value || undefined}
-                            onClick={() => setType(value)}
-                          >
-                            <strong>{t(`invoices.type.${value}`) as string}</strong>
-                            <span>{t(`invoices.type.${value}Help`) as string}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {/* Issuing, the type cards already say it ("up to 400 €"); rectifying shows no cards. */}
-                  {becomesComplete && <p className={classes.hint}>{t("invoices.type.becomesComplete") as string}</p>}
-                  <RecipientSourcePicker
-                    sources={sources}
-                    value={source.value}
-                    onChange={pickRecipientSource}
-                    edited={recipientEdited}
-                    onRestore={() =>
-                      setRecipientDrafts(({ [source.value]: _restored, ...others }) => others)
-                    }
-                  />
-                  {showRecipientForm ? (
-                    <RecipientFields value={recipient} onChange={setRecipient} />
-                  ) : (
-                    <RecipientSummary
-                      value={recipient}
-                      onEdit={() => setEditingRecipient(true)}
-                    />
-                  )}
-                </FormSection>
-              )}
-
               {blocking.length === 0 && (
                 <FormSection step={stepOf("notes")} title={t("invoices.notes") as string}>
                   <Textarea
@@ -660,6 +666,27 @@ function InvoiceScreen({
                 </FormSection>
               )}
 
+              {stayNotOver && (
+                <p className={invoicing.notice}>
+                  <IconAlertTriangle size={16} />
+                  <span>
+                    {
+                      t("invoices.warning.stay_not_over", {
+                        checkOut: date(booking.to),
+                        today: date(proposal.issue_date),
+                        // React escapes the text already: i18next's own escaping would show "/" as "&#x2F;".
+                        interpolation: { escapeValue: false },
+                      }) as string
+                    }
+                  </span>
+                </p>
+              )}
+              {recipientIncomplete && (
+                <p className={invoicing.notice} data-tone="danger" role="alert">
+                  <IconAlertCircle size={16} />
+                  <span>{t("invoices.warning.recipient_incomplete") as string}</span>
+                </p>
+              )}
               {warnings.map((warning) => (
                 <p key={warning} className={invoicing.notice}>
                   <IconAlertTriangle size={16} />
@@ -680,6 +707,7 @@ function InvoiceScreen({
                     mode === "issue" ? (t("invoices.issue") as string) : (t("invoices.rectifyModal.issue") as string)
                   }
                   submitting={issuing}
+                  submitDisabled={recipientIncomplete}
                   submitIcon={<IconFileInvoice size={16} />}
                   hint={
                     totalCents !== null && editsLines ? `${t("bookingCharges.total")}: ${money(totalCents)}` : undefined

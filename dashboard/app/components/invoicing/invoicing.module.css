@@ -107,6 +107,15 @@
 .iconLink:hover {
   background: var(--mantine-color-gray-0);
 }
+/* Remove a line: the primary color on hover. */
+.lineRemove {
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.lineRemove:hover {
+  border-color: var(--kasify-accent, #4f46e5);
+  background: var(--kasify-accent-soft, #eef2ff);
+  color: var(--kasify-accent, #4f46e5);
+}
 
 .summary {
   display: grid;
@@ -168,20 +177,44 @@
   margin: 6px 0 0;
 }
 
-/* Invoice screen: line cards */
+/* Invoice screen: the lines, grouped by space like a paper invoice's items: a bold head row
+   (what and how much), its fields under it, and a hairline before the next line. */
+.lineList {
+  display: flex;
+  flex-direction: column;
+}
 .lineCard {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--mantine-color-gray-3);
-  border-radius: 12px;
-  background: var(--mantine-color-gray-0);
+  padding: 18px 0;
+}
+.lineCard:first-child {
+  padding-top: 4px;
+}
+.lineCard + .lineCard {
+  border-top: 1px solid var(--mantine-color-gray-2);
+}
+/* The line's fields and result, hung from its title by a rule on the far left. */
+.lineCardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 16px;
+  border-left: 2px solid var(--mantine-color-gray-5);
 }
 .lineCardHead {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 28px;
+}
+.lineCardTotal {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--mantine-color-dark-7);
+  font-variant-numeric: tabular-nums;
 }
 /* Extras: product type (it decides the VAT rate), then the description. */
 .lineCardConceptRow {
@@ -192,8 +225,10 @@
 }
 .lineCardTitle {
   flex: 1;
-  font-weight: 600;
-  font-size: 14px;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  color: var(--mantine-color-dark-7);
 }
 .lineCardGrid {
   display: grid;
@@ -217,18 +252,17 @@
   color: var(--mantine-color-dark-6);
   cursor: pointer;
 }
+/* Under the fields, their result: the VAT the line carries, and its amount on the right. */
 .lineCardFoot {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--mantine-color-gray-3);
   font-size: 12.5px;
   color: var(--mantine-color-gray-6);
   font-variant-numeric: tabular-nums;
-}
-.lineCardFoot strong {
-  font-size: 14px;
-  color: var(--mantine-color-dark-7);
 }
 .addLineRow {
   display: flex;

@@ -470,8 +470,14 @@
   border-color: var(--indigo-700);
 }
 
+/* Disabled: blocked until something is fixed, or busy while the form is sent. */
 .btnPrimary:disabled,
 .btnSecondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btnPrimary:disabled[aria-busy="true"],
+.btnSecondary:disabled:has(~ [aria-busy="true"]) {
   opacity: 0.7;
   cursor: progress;
 }

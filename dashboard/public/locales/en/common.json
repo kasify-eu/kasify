@@ -2043,6 +2043,7 @@
   "invoices.warning.recipient_tax_id_missing": "The customer's tax ID or passport number is recommended.",
   "invoices.warning.recipient_incomplete": "The customer's data is incomplete: a complete invoice needs name and full address.",
   "invoices.warning.booking_cancelled": "The booking is cancelled. Invoice it only if a cancellation fee was charged.",
+  "invoices.warning.stay_not_over": "The stay hasn't ended yet (check-out on {{checkOut}}). The invoice will be dated today, {{today}}.",
   "invoices.warning.tourist_license_missing": "The property has no tourist licence number; add it in the property's settings so it shows on the invoice.",
   "invoices.type.label": "Invoice type",
   "invoices.type.complete": "Complete",

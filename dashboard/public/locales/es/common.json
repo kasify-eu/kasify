@@ -2045,6 +2045,7 @@
   "invoices.warning.recipient_tax_id_missing": "Se recomienda indicar el NIF o pasaporte del cliente.",
   "invoices.warning.recipient_incomplete": "Faltan datos del cliente: una factura completa necesita nombre y dirección completa.",
   "invoices.warning.booking_cancelled": "La reserva está cancelada. Factúrala solo si se cobró una penalización.",
+  "invoices.warning.stay_not_over": "La reserva aún no ha terminado (salida el {{checkOut}}). La factura saldrá con fecha de hoy, {{today}}.",
   "invoices.warning.tourist_license_missing": "El inmueble no tiene número de licencia turística; añádelo en sus ajustes para que figure en la factura.",
   "invoices.type.label": "Tipo de factura",
   "invoices.type.complete": "Completa",

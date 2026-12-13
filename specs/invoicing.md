@@ -143,6 +143,9 @@ status: available
     (409 `invoices.owner_stay`); needs charges (409 `invoices.no_charges`), an issuer (409
     `invoices.no_issuer`) and a non-zero total (400 `invoices.zero_total`).
   - Issue date: today in the property's time zone. Operation date: the charges' tax point date.
+    Issuing before the check-out, the invoice screen warns that the invoice will be dated today.
+    A complete invoice without the customer's name and full address can't be issued from the
+    screen: a red alert says what is missing and the issue button stays disabled.
   - The lines are a copy of the charge lines, with their quantity, unit price and whether it
     includes VAT (a rectifying invoice cancels lines with the unit price negated). Issuer,
     recipient and booking data are snapshotted on the invoice.
