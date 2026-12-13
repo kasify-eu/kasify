@@ -1,0 +1,14 @@
+{{document_label}} de tu estancia en {{property_name}}
+
+Hola, te enviamos adjunta en PDF la {{document_label_lower}} {{invoice_number}} que {{issuer_name}} ha emitido por tu estancia.
+
+Detalles
+--------------------------
+Número: {{invoice_number}}
+Fecha: {{issue_date}}
+Estancia: {{property_name}}, {{check_in}} -> {{check_out}}
+Total: {{total}}
+
+Si tienes alguna pregunta sobre la factura, responde a este correo o contacta con {{issuer_name}}.
+
+Enviado por Kasify en nombre de {{issuer_name}}.

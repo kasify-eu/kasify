@@ -7,10 +7,12 @@ import eu.kasify.db.PropertiesRepository
 import eu.kasify.db.model.InvoiceKind
 import eu.kasify.model.api.BookingInvoicesResponse
 import eu.kasify.model.api.Invoice
+import eu.kasify.model.api.InvoiceEmail
 import eu.kasify.model.api.InvoiceProposal
 import eu.kasify.model.api.InvoicesPage
 import eu.kasify.model.api.requests.IssueInvoiceRequest
 import eu.kasify.model.api.requests.RectifyInvoiceRequest
+import eu.kasify.model.api.requests.SendInvoiceEmailRequest
 import eu.kasify.routes.exceptions.BadParamRequestException
 import eu.kasify.routes.exceptions.NotFoundException
 import eu.kasify.routes.extensions.getPageableWithLimit
@@ -19,6 +21,7 @@ import eu.kasify.routes.extensions.getProperty
 import eu.kasify.security.getKasifyUser
 import eu.kasify.services.AuthorizationService
 import eu.kasify.services.invoicing.InvoiceBookService
+import eu.kasify.services.invoicing.InvoiceEmailService
 import eu.kasify.services.invoicing.InvoiceService
 import eu.kasify.versionedRouting
 import io.ktor.http.ContentDisposition
@@ -80,6 +83,7 @@ fun Application.configureInvoicesRouting() {
     val authorizationService by inject<AuthorizationService>()
     val invoiceService by inject<InvoiceService>()
     val invoiceBookService by inject<InvoiceBookService>()
+    val invoiceEmailService by inject<InvoiceEmailService>()
 
     versionedRouting {
         authenticatedAndRateLimited {
@@ -166,7 +170,7 @@ fun Application.configureInvoicesRouting() {
                 val booking = call.getPathBooking(bookingsRepository)
                 val property = call.getProperty(propertiesRepository, booking.propertyId)
                 authorizationService.requireOwner(user, property)
-                call.respond(invoiceService.listForBooking(booking.id))
+                call.respond(invoiceService.listForBooking(booking))
             }.describe {
                 tag("Invoicing")
                 summary = "Invoices of a booking"
@@ -308,6 +312,36 @@ fun Application.configureInvoicesRouting() {
                     HttpStatusCode.OK { description = "application/pdf" }
                     HttpStatusCode.NotFound { description = "Not found or another account's (code: invoices.not_found)" }
                     HttpStatusCode.InternalServerError { description = "The stored PDF can't be read (invoices.document_unavailable)" }
+                }
+            }
+
+            post("/invoices/{id}/emails") {
+                val user = call.getKasifyUser()
+                val invoice = invoiceService.getForAccount(call.pathUuid("id", "Invoice id"), user.accountId)
+                val booking = bookingsRepository.getBooking(invoice.bookingId) ?: throw notFound()
+                val property = call.getProperty(propertiesRepository, booking.propertyId)
+                authorizationService.requireOwner(user, property)
+                val request = call.receive<SendInvoiceEmailRequest>()
+                call.respond(HttpStatusCode.Created, invoiceEmailService.send(invoice, request, user.userId))
+            }.describe {
+                tag("Invoicing")
+                summary = "Email an invoice"
+                description =
+                    "Emails the invoice to `email` with its stored PDF attached, in `locale` (es, en; default es). " +
+                    "Replies go to the issuer's email. Sent in the background: the invoice's `emails` show the status " +
+                    "(sending, sent, failed). Any invoice can be sent, as many times as needed."
+                parameters { path("id") { description = "Invoice id" } }
+                requestBody {
+                    required = true
+                    schema = jsonSchema<SendInvoiceEmailRequest>()
+                }
+                responses {
+                    HttpStatusCode.Created {
+                        description = "The email, queued"
+                        schema = jsonSchema<InvoiceEmail>()
+                    }
+                    HttpStatusCode.BadRequest { description = "Not a valid email address (invoices.invalid_email)" }
+                    HttpStatusCode.NotFound { description = "Not found or another account's (code: invoices.not_found)" }
                 }
             }
 

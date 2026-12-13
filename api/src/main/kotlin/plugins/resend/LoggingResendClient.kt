@@ -21,6 +21,8 @@ class LoggingResendClient : ResendClient {
                 appendLine("to:      ${message.to}")
                 appendLine("subject: ${message.subject}")
                 if (message.tags.isNotEmpty()) appendLine("tags:    ${message.tags}")
+                message.replyTo?.let { appendLine("replyTo: $it") }
+                message.attachments.forEach { appendLine("attach:  ${it.fileName} (${it.contentType}, ${it.bytes.size} bytes)") }
                 appendLine("text:")
                 appendLine(message.text)
                 appendLine("html:")

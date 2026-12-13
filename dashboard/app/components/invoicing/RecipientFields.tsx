@@ -1,15 +1,12 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Select, TextInput } from "@mantine/core";
-import { IconBuilding, IconUser } from "@tabler/icons-react";
-import { ChoiceGroup } from "~/components/form-kit";
 import { countryOptions } from "~/lib/countries";
 import { detectTaxId, inferRecipientKind } from "~/lib/invoicing";
-import type { GuestRecipient, InvoiceRecipient, RecipientKind, TaxIdType } from "~/types/invoicing";
+import type { InvoiceRecipient, TaxIdType } from "~/types/invoicing";
 import classes from "./invoicing.module.css";
 
 const TAX_ID_TYPES: TaxIdType[] = ["nif", "vat_number", "passport", "national_id", "residence_certificate", "other"];
-export const OTHER_CUSTOMER = "other";
 
 interface RecipientFieldsProps {
   value: InvoiceRecipient;
@@ -18,8 +15,8 @@ interface RecipientFieldsProps {
 }
 
 /**
- * The invoice's recipient: name, tax ID and address. Whether it's a company follows from the tax
- * ID (a Spanish company NIF or an EU VAT number); the owner can still change it.
+ * The invoice's recipient: name or company name, tax ID and address. There is no person/company
+ * choice: a Spanish company NIF or an EU VAT number makes it a company, anything else a person.
  */
 export function RecipientFields({ value, onChange, disabled }: RecipientFieldsProps) {
   const { t, i18n } = useTranslation();
@@ -30,19 +27,8 @@ export function RecipientFields({ value, onChange, disabled }: RecipientFieldsPr
 
   return (
     <div className={classes.fields}>
-      <ChoiceGroup
-        label={t("invoices.recipient.kind") as string}
-        value={value.kind}
-        disabled={disabled}
-        onChange={(kind) => set({ kind: kind as RecipientKind })}
-        options={[
-          { value: "person", label: t("invoices.recipient.kindPerson") as string, icon: <IconUser size={16} /> },
-          { value: "company", label: t("invoices.recipient.kindCompany") as string, icon: <IconBuilding size={16} /> },
-        ]}
-        description={value.kind === "company" ? (t("invoices.recipient.isCompanyHelp") as string) : undefined}
-      />
       <TextInput
-        label={t(value.kind === "company" ? "invoices.recipient.companyName" : "invoices.recipient.nameOrCompany") as string}
+        label={t("invoices.recipient.nameOrCompany") as string}
         value={value.name}
         maxLength={200}
         disabled={disabled}
@@ -108,37 +94,5 @@ export function RecipientFields({ value, onChange, disabled }: RecipientFieldsPr
         />
       </div>
     </div>
-  );
-}
-
-interface RecipientPickerProps {
-  guests: GuestRecipient[];
-  // The picked guest id, or OTHER_CUSTOMER.
-  selected: string;
-  onSelect: (selected: string, recipient: InvoiceRecipient | null) => void;
-}
-
-/** "Bill to": one of the booking's registered guests, or another customer typed by hand. */
-export function RecipientPicker({ guests, selected, onSelect }: RecipientPickerProps) {
-  const { t } = useTranslation();
-  const data = [
-    ...guests.map((guest) => ({
-      value: guest.guest_id,
-      label: [guest.recipient.name, guest.recipient.tax_id?.number].filter(Boolean).join(" · "),
-    })),
-    { value: OTHER_CUSTOMER, label: t("invoices.recipient.otherCustomer") as string },
-  ];
-  return (
-    <Select
-      label={t("invoices.recipient.billTo") as string}
-      description={guests.length === 0 ? (t("invoices.recipient.noGuests") as string) : undefined}
-      value={selected}
-      allowDeselect={false}
-      data={data}
-      onChange={(value) => {
-        const next = value ?? OTHER_CUSTOMER;
-        onSelect(next, guests.find((guest) => guest.guest_id === next)?.recipient ?? null);
-      }}
-    />
   );
 }

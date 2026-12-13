@@ -53,6 +53,7 @@ import type {
   BookingInvoicesResponse,
   Invoice,
   InvoiceFilters,
+  InvoiceEmail,
   InvoiceProposal,
   InvoicesPage,
   IssueInvoiceRequest,
@@ -61,6 +62,7 @@ import type {
   IssuerRequest,
   IssuersResponse,
   RectifyInvoiceRequest,
+  SendInvoiceEmailRequest,
 } from "~/types/invoicing";
 import type {
   ApiToken,
@@ -895,6 +897,11 @@ export class ApiClient {
 
   async getInvoice(invoiceId: string): Promise<ApiResponse<Invoice>> {
     return this.get<Invoice>(`/invoices/${invoiceId}`);
+  }
+
+  /** Emails the invoice with its PDF attached; delivered in the background. */
+  async sendInvoiceEmail(invoiceId: string, request: SendInvoiceEmailRequest): Promise<ApiResponse<InvoiceEmail>> {
+    return this.post<InvoiceEmail>(`/invoices/${invoiceId}/emails`, request);
   }
 
   async previewRectification(invoiceId: string, request: RectifyInvoiceRequest): Promise<ApiResponse<Blob>> {

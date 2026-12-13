@@ -1,16 +1,19 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import {
   IconArrowRight,
   IconDownload,
   IconInfoCircle,
+  IconMail,
   IconUserPlus,
 } from "@tabler/icons-react";
 import { ApiClient, createApiConfig } from "~/lib/api-client";
 import { formatCents } from "~/lib/money";
 import { invoicePdfUrl, translateApiError } from "~/lib/invoicing";
-import type { Invoice, InvoiceBlocker, InvoiceProposal, InvoiceSummary } from "~/types/invoicing";
+import { SendInvoiceEmailModal } from "~/components/invoicing/SendInvoiceEmailModal";
+import type { Invoice, InvoiceBlocker, InvoiceEmail, InvoiceProposal, InvoiceSummary } from "~/types/invoicing";
 import invoicing from "~/components/invoicing/invoicing.module.css";
 import shared from "~/components/details-drawer/details-drawer.module.css";
 
@@ -36,13 +39,18 @@ export function InvoiceSection({ bookingId, invoices, chargesKey }: InvoiceSecti
 
   const [proposal, setProposal] = useState<InvoiceProposal | null>(null);
   const [chain, setChain] = useState<Invoice[] | null>(null);
+  const [suggestedEmail, setSuggestedEmail] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     setLoadError(null);
     const load = hasInvoices
-      ? apiClient.getBookingInvoices(bookingId).then((r) => active && setChain(r.data.invoices))
+      ? apiClient.getBookingInvoices(bookingId).then((r) => {
+          if (!active) return;
+          setChain(r.data.invoices);
+          setSuggestedEmail(r.data.suggested_email ?? null);
+        })
       : apiClient.getInvoiceProposal(bookingId).then((r) => active && setProposal(r.data));
     load.catch((err) => active && setLoadError(translateApiError(t, err, "invoices.loadError")));
     return () => {
@@ -56,7 +64,21 @@ export function InvoiceSection({ bookingId, invoices, chargesKey }: InvoiceSecti
 
   if (hasInvoices) {
     if (!chain) return <p className={classes.invoiceMeta}>{t("invoices.loading") as string}</p>;
-    return <IssuedInvoices bookingId={bookingId} chain={chain} money={money} />;
+    return (
+      <IssuedInvoices
+        bookingId={bookingId}
+        chain={chain}
+        money={money}
+        suggestedEmail={suggestedEmail}
+        onSent={(invoiceId, email) =>
+          setChain((prev) =>
+            prev?.map((invoice) =>
+              invoice.id === invoiceId ? { ...invoice, emails: [...invoice.emails, email] } : invoice,
+            ) ?? prev,
+          )
+        }
+      />
+    );
   }
 
   if (!proposal) return <p className={classes.invoiceMeta}>{t("invoices.loading") as string}</p>;
@@ -133,17 +155,32 @@ function InvoiceEmpty({
   );
 }
 
+/** The last time [invoice] was emailed, as a line under it (INV-011). */
+function lastEmailLine(email: InvoiceEmail | undefined, t: TFunction, language: string) {
+  if (!email) return null;
+  const when = new Date(email.created_at).toLocaleDateString(language);
+  return {
+    tone: email.status === "failed" ? "danger" : undefined,
+    text: t(`invoices.email.status.${email.status}`, { email: email.email, date: when }) as string,
+  };
+}
+
 function IssuedInvoices({
   bookingId,
   chain,
   money,
+  suggestedEmail,
+  onSent,
 }: {
   bookingId: string;
   chain: Invoice[];
   money: (cents: number, currency?: string) => string;
+  suggestedEmail: string | null;
+  onSent: (invoiceId: string, email: InvoiceEmail) => void;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language || "es";
+  const [sending, setSending] = useState<Invoice | null>(null);
   const original = chain.find((invoice) => invoice.kind === "invoice");
   const cancelled = chain.some((invoice) => invoice.rectification_reason === "booking_cancelled");
   const date = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString(language);
@@ -162,6 +199,16 @@ function IssuedInvoices({
                 · {date(invoice.issue_date)}
                 {invoice.recipient?.name ? ` · ${invoice.recipient.name}` : ""}
               </span>
+              {(() => {
+                const line = lastEmailLine(invoice.emails[invoice.emails.length - 1], t, language);
+                return (
+                  line && (
+                    <span className={classes.invoiceMeta} data-tone={line.tone}>
+                      {line.text}
+                    </span>
+                  )
+                );
+              })()}
             </div>
             <span className={classes.invoiceAmount}>{money(invoice.total_cents, invoice.currency)}</span>
             <a
@@ -172,9 +219,24 @@ function IssuedInvoices({
             >
               <IconDownload size={16} />
             </a>
+            <button
+              type="button"
+              className={classes.iconLink}
+              onClick={() => setSending(invoice)}
+              aria-label={t("invoices.email.action") as string}
+              title={t("invoices.email.action") as string}
+            >
+              <IconMail size={16} />
+            </button>
           </li>
         ))}
       </ul>
+      <SendInvoiceEmailModal
+        invoice={sending}
+        suggestedEmail={suggestedEmail}
+        onClose={() => setSending(null)}
+        onSent={onSent}
+      />
       {cancelled ? (
         <p className={classes.notice} data-tone="info">
           <IconInfoCircle size={16} />

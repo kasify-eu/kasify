@@ -26,6 +26,7 @@ import {
   IconLink,
   IconMapPin,
   IconPhone,
+  IconReceipt,
   IconRosetteDiscountCheckFilled,
   IconSignature,
   IconSparkles,
@@ -45,6 +46,13 @@ import type { GeoCountry } from "~/types/geo";
 import { SPAIN_ALPHA3 } from "~/types/geo";
 import { GeoLocationSelect } from "~/components/geo-location-select";
 import { KeyboardSelect } from "~/components/keyboard-select";
+import {
+  EMPTY_INVOICE_ANSWER,
+  InvoiceQuestion,
+  invoiceAnswerError,
+  toInvoiceAnswer,
+  type InvoiceAnswerDraft,
+} from "~/components/checkin/InvoiceQuestion";
 import { KitButton, kitModalProps, modalClasses } from "~/components/modal-kit";
 import type { Route } from "./+types/guest";
 
@@ -201,6 +209,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
       registeredCount: 0,
       propertyName: null,
       hasMinors: false,
+      invoiceQuestion: false,
       error: "notFound" as const,
     };
   }
@@ -221,6 +230,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
       registeredCount: checkin.guests.length,
       propertyName: checkin.property.name,
       hasMinors: checkin.has_minors,
+      invoiceQuestion: checkin.invoice_question,
       error: null,
     };
   } catch (err) {
@@ -232,6 +242,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
         registeredCount: 0,
         propertyName: null,
         hasMinors: false,
+        invoiceQuestion: false,
         error: "notFound" as const,
       };
     }
@@ -241,6 +252,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
       registeredCount: 0,
       propertyName: null,
       hasMinors: false,
+      invoiceQuestion: false,
       error: "loadFailed" as const,
     };
   }
@@ -267,8 +279,12 @@ function SectionHeader({
 }
 
 export default function GuestRegistrationPage() {
-  const { bookingCode, totalGuests, registeredCount, propertyName, error } =
+  const { bookingCode, totalGuests, registeredCount, propertyName, invoiceQuestion, error } =
     useLoaderData<typeof loader>();
+  // Asked of the booking's first guest only.
+  const showInvoiceQuestion = invoiceQuestion && registeredCount === 0;
+  const [invoiceAnswer, setInvoiceAnswer] = useState<InvoiceAnswerDraft>(EMPTY_INVOICE_ANSWER);
+  const [invoiceError, setInvoiceError] = useState<string | null>(null);
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [form, setForm] = useState<GuestFormData>(INITIAL_FORM);
@@ -471,7 +487,9 @@ export default function GuestRegistrationPage() {
     }
 
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    const invoiceProblem = showInvoiceQuestion ? invoiceAnswerError(invoiceAnswer) : null;
+    setInvoiceError(invoiceProblem);
+    return Object.keys(newErrors).length === 0 && !invoiceProblem;
   };
 
   const handleSubmit = async () => {
@@ -518,6 +536,7 @@ export default function GuestRegistrationPage() {
         : null,
       marketing_consent:
         isMarketingEligible && form.marketingConsent && !!form.email.trim(),
+      invoice: showInvoiceQuestion ? toInvoiceAnswer(invoiceAnswer) : undefined,
     };
 
     const firstName = form.firstName.trim();
@@ -947,6 +966,25 @@ export default function GuestRegistrationPage() {
                 error={errors.relationshipCode}
               />
             </Paper>
+            )}
+
+            {/* Invoice — who it's made out to. Optional; first guest only. */}
+            {showInvoiceQuestion && <Divider hiddenFrom="xs" mt="xs" mb="lg" />}
+            {showInvoiceQuestion && (
+              <InvoiceQuestion
+                value={invoiceAnswer}
+                onChange={(next) => {
+                  setInvoiceAnswer(next);
+                  if (invoiceError) setInvoiceError(null);
+                }}
+                error={invoiceError}
+                header={
+                  <SectionHeader
+                    icon={<IconReceipt size={20} color="var(--mantine-color-blue-7)" />}
+                    title={t("checkinGuest.invoice.title")}
+                  />
+                }
+              />
             )}
 
             {/* Marketing opt-in — strictly optional (GDPR consent, so never

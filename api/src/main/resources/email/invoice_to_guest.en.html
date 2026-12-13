@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Invoice {{invoice_number}}</title>
+  </head>
+  <body style="margin:0;padding:0;background:#f4f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111;-webkit-font-smoothing:antialiased;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f6;padding:40px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:14px;padding:40px;max-width:560px;box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+            <tr>
+              <td style="padding-bottom:32px;">
+                <span style="font-size:12px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:#8b8b92;">{{issuer_name}}</span>
+              </td>
+            </tr>
+            <tr>
+              <td style="font-size:24px;font-weight:700;line-height:1.25;padding-bottom:12px;color:#0f0f11;">
+                {{document_label}} for your stay at {{property_name}}
+              </td>
+            </tr>
+            <tr>
+              <td style="font-size:15px;line-height:1.6;color:#3a3a40;padding-bottom:28px;">
+                Hello, please find attached as a PDF the {{document_label_lower}} <strong>{{invoice_number}}</strong> issued by <strong>{{issuer_name}}</strong> for your stay.
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:0 0 8px 0;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td style="border-top:1px solid #ececee;height:1px;line-height:1px;font-size:1px;">&nbsp;</td>
+                    <td align="center" style="padding:0 12px;font-size:11px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:#9a9aa1;white-space:nowrap;">
+                      details
+                    </td>
+                    <td style="border-top:1px solid #ececee;height:1px;line-height:1px;font-size:1px;">&nbsp;</td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="font-size:14px;line-height:1.7;color:#3a3a40;padding:24px 0 28px 0;">
+                <strong>Number:</strong> {{invoice_number}}<br />
+                <strong>Date:</strong> {{issue_date}}<br />
+                <strong>Stay:</strong> {{property_name}}, {{check_in}} → {{check_out}}<br />
+                <strong>Total:</strong> {{total}}
+              </td>
+            </tr>
+            <tr>
+              <td style="font-size:12px;color:#8b8b92;line-height:1.55;padding-top:8px;border-top:1px solid #ececee;">
+                If you have any questions about the invoice, reply to this email or contact {{issuer_name}}.
+              </td>
+            </tr>
+          </table>
+          <div style="font-size:11px;color:#9a9aa1;padding-top:16px;">
+            Sent by Kasify on behalf of {{issuer_name}}.
+          </div>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

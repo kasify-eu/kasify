@@ -41,13 +41,15 @@ export function cleanRecipient(recipient: InvoiceRecipient | null | undefined): 
   if (!recipient) return undefined;
   const text = (value?: string | null) => value?.trim() || undefined;
   const taxNumber = recipient.tax_id?.number?.trim();
+  const taxId =
+    recipient.tax_id && taxNumber
+      ? { type: recipient.tax_id.type, number: taxNumber, country: recipient.tax_id.country || "ES" }
+      : undefined;
   const cleaned: InvoiceRecipient = {
-    kind: recipient.kind,
+    // No person/company choice in the form: the tax ID decides.
+    kind: inferRecipientKind(taxId),
     name: recipient.name.trim(),
-    tax_id:
-      recipient.tax_id && taxNumber
-        ? { type: recipient.tax_id.type, number: taxNumber, country: recipient.tax_id.country || "ES" }
-        : undefined,
+    tax_id: taxId,
     address: text(recipient.address),
     postal_code: text(recipient.postal_code),
     city: text(recipient.city),

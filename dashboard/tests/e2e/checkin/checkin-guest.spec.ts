@@ -310,3 +310,85 @@ test.describe("checkin guest page — submission", () => {
     ).toHaveValue("France");
   });
 });
+
+test.describe("checkin guest page — invoice details", () => {
+  const registration = (page: Page) =>
+    page.waitForRequest((r) => r.method() === "POST" && /\/checkin\/INVOICE\/guests$/.test(r.url()));
+
+  test("asks the first guest only when the property issues invoices", async ({ page }) => {
+    await gotoGuest(page, "INVOICE");
+    await expect(page.getByRole("radio", { name: "For another person or a company" })).toBeVisible();
+
+    await gotoGuest(page, "ACTIVE");
+    await expect(page.getByRole("radio", { name: "For another person or a company" })).toHaveCount(0);
+  });
+
+  test("the question is optional", async ({ page }) => {
+    await gotoGuest(page, "INVOICE");
+    await fillValidFranceGuest(page);
+    const request = registration(page);
+    await submitButton(page).click();
+
+    expect((await request).postDataJSON().invoice).toBeUndefined();
+    await expect(page.getByText("Registration signed")).toBeVisible();
+  });
+
+  test("another person or a company: one form, a company by its tax ID", async ({ page }) => {
+    await gotoGuest(page, "INVOICE");
+    await fillValidFranceGuest(page);
+    await page.getByRole("radio", { name: "For another person or a company" }).check();
+    // No person/company choice: one "name or company name" field.
+    await expect(page.getByText("Customer type")).toHaveCount(0);
+    await page.getByLabel("Name or company name", { exact: true }).fill("Acme Hostelería SL");
+    await page.getByLabel("Address", { exact: true }).fill("Gran Vía 1");
+    await page.getByLabel("Postal code", { exact: true }).fill("28013");
+    // The guest's own residence city comes first.
+    await page.getByLabel("City", { exact: true }).nth(1).fill("Madrid");
+    await selectOption(page, "Country", "Spain");
+
+    await page.getByLabel("Tax ID, NIE or passport", { exact: true }).fill("B12345674");
+    const email = page.getByLabel("Email to send you the invoice", { exact: true });
+    await email.fill("billing@acme.test");
+    await expect(email).toHaveValue("billing@acme.test");
+    const request = registration(page);
+    await submitButton(page).click();
+
+    const invoice = (await request).postDataJSON().invoice;
+    expect(invoice.choice).toBe("other");
+    expect(invoice.email).toBe("billing@acme.test");
+    expect(invoice.recipient).toMatchObject({
+      kind: "company",
+      name: "Acme Hostelería SL",
+      address: "Gran Vía 1",
+      postal_code: "28013",
+      city: "Madrid",
+      country: "ES",
+    });
+    expect(invoice.recipient.tax_id.number).toBe("B12345674");
+  });
+
+  test("a tax ID needs its issuing country", async ({ page }) => {
+    await gotoGuest(page, "INVOICE");
+    await fillValidFranceGuest(page);
+    await page.getByRole("radio", { name: "For another person or a company" }).check();
+    await page.getByLabel("Name or company name", { exact: true }).fill("John Smith");
+    await page.getByLabel("Tax ID, NIE or passport", { exact: true }).fill("X1234567");
+    // Clearing the issuing country: picking the selected option again deselects it.
+    const issuedBy = page.getByRole("textbox", { name: "Issued by", exact: true });
+    await issuedBy.click();
+    await page.getByRole("option", { name: "Spain", exact: true }).click();
+    await expect(issuedBy).toHaveValue("");
+    await page.getByLabel("Address", { exact: true }).fill("1 High St");
+    await page.getByLabel("Postal code", { exact: true }).fill("SW1A 1AA");
+    await page.getByLabel("City", { exact: true }).nth(1).fill("London");
+    await selectOption(page, "Country", "United Kingdom");
+
+    let posted = false;
+    page.on("request", (r) => {
+      if (r.method() === "POST" && /\/checkin\/INVOICE\/guests$/.test(r.url())) posted = true;
+    });
+    await submitButton(page).click();
+    await expect(page.getByText("Select the country that issued the invoice's tax ID.")).toBeVisible();
+    expect(posted).toBe(false);
+  });
+});

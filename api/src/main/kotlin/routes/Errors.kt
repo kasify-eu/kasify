@@ -272,6 +272,8 @@ object Errors {
     const val ERROR_INVOICES_NOTHING_TO_RECTIFY = "The rectifying invoice would change nothing"
     const val CODE_INVOICES_DOCUMENT_UNAVAILABLE = "invoices.document_unavailable"
     const val ERROR_INVOICES_DOCUMENT_UNAVAILABLE = "The invoice PDF can't be read right now"
+    const val CODE_INVOICES_INVALID_EMAIL = "invoices.invalid_email"
+    const val ERROR_INVOICES_INVALID_EMAIL = "email must be a valid email address"
     const val CODE_INVOICES_CHANGED = "invoices.changed"
     const val ERROR_INVOICES_CHANGED = "The booking's invoices changed meanwhile: review the rectifying invoice and try again"
     const val ERROR_INVOICES_CHARGES_REQUIRED = "amounts_changed needs the corrected charges"

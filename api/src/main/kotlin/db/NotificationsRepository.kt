@@ -30,28 +30,35 @@ data class NewNotification(
     val maxAttempts: Int = 5,
 )
 
+/**
+ * Inserts the outbox rows (status `pending`, due immediately) in the caller's transaction, so a
+ * notification can be written together with the record it belongs to. Returns the number inserted.
+ */
+fun insertNotifications(rows: List<NewNotification>): Int {
+    if (rows.isEmpty()) return 0
+    val now = OffsetDateTime.now()
+    return NotificationsTable
+        .batchInsert(rows) { row ->
+            this[NotificationsTable.groupId] = row.groupId
+            this[NotificationsTable.userId] = row.userId
+            this[NotificationsTable.emailOverride] = row.emailOverride
+            this[NotificationsTable.eventType] = row.eventType.dbValue
+            this[NotificationsTable.channel] = row.channel
+            this[NotificationsTable.payload] = row.payload
+            this[NotificationsTable.status] = NotificationStatus.Pending
+            this[NotificationsTable.attemptCount] = 0
+            this[NotificationsTable.maxAttempts] = row.maxAttempts
+            this[NotificationsTable.nextAttemptAt] = now
+            this[NotificationsTable.createdAt] = now
+            this[NotificationsTable.updatedAt] = now
+        }.size
+}
+
 open class NotificationsRepository {
     /** Inserts the outbox rows (status `pending`, due immediately). Returns the number inserted. */
     open suspend fun enqueue(rows: List<NewNotification>): Int {
         if (rows.isEmpty()) return 0
-        return dbQuery {
-            val now = OffsetDateTime.now()
-            NotificationsTable
-                .batchInsert(rows) { row ->
-                    this[NotificationsTable.groupId] = row.groupId
-                    this[NotificationsTable.userId] = row.userId
-                    this[NotificationsTable.emailOverride] = row.emailOverride
-                    this[NotificationsTable.eventType] = row.eventType.dbValue
-                    this[NotificationsTable.channel] = row.channel
-                    this[NotificationsTable.payload] = row.payload
-                    this[NotificationsTable.status] = NotificationStatus.Pending
-                    this[NotificationsTable.attemptCount] = 0
-                    this[NotificationsTable.maxAttempts] = row.maxAttempts
-                    this[NotificationsTable.nextAttemptAt] = now
-                    this[NotificationsTable.createdAt] = now
-                    this[NotificationsTable.updatedAt] = now
-                }.size
-        }
+        return dbQuery { insertNotifications(rows) }
     }
 
     /**

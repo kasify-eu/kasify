@@ -12,6 +12,7 @@ import eu.kasify.db.FilesRepository
 import eu.kasify.db.GeoRepository
 import eu.kasify.db.GuestsRepository
 import eu.kasify.db.IntegrationsRepository
+import eu.kasify.db.InvoiceRequestsRepository
 import eu.kasify.db.InvoicesRepository
 import eu.kasify.db.IssuersRepository
 import eu.kasify.db.MarketingSuppressionsRepository
@@ -60,9 +61,12 @@ import eu.kasify.services.SesHospedajesService
 import eu.kasify.services.SmartlocksService
 import eu.kasify.services.UnifiSessionManager
 import eu.kasify.services.email.EmailTemplateRenderer
+import eu.kasify.services.invoicing.InvoiceAttachmentLoader
 import eu.kasify.services.invoicing.InvoiceBookService
+import eu.kasify.services.invoicing.InvoiceEmailService
 import eu.kasify.services.invoicing.InvoiceService
 import eu.kasify.services.invoicing.IssuerService
+import eu.kasify.services.notifications.AttachmentLoader
 import eu.kasify.services.notifications.ChannelResolver
 import eu.kasify.services.notifications.NotificationService
 import eu.kasify.services.storage.DocumentStorage
@@ -119,6 +123,7 @@ fun Application.configureFrameworks() {
                     single<BookingChargesService> { BookingChargesService(get(), get(), get(), get()) }
                     single<IssuersRepository> { IssuersRepository() }
                     single<InvoicesRepository> { InvoicesRepository(get()) }
+                    single<InvoiceRequestsRepository> { InvoiceRequestsRepository() }
                     single<IssuerService> { IssuerService(get(), get()) }
                     // Private documents (invoice PDFs): the private R2 bucket, or a local folder in
                     // development. Production refuses to start without BUCKET_PRIVATE.
@@ -137,8 +142,10 @@ fun Application.configureFrameworks() {
                             )
                         }
                     }
-                    single<InvoiceService> { InvoiceService(get(), get(), get(), get(), get(), get(), get(), get()) }
+                    single<InvoiceService> { InvoiceService(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
                     single<InvoiceBookService> { InvoiceBookService(get(), get(), get()) }
+                    single<InvoiceEmailService> { InvoiceEmailService(get(), get()) }
+                    single<AttachmentLoader> { InvoiceAttachmentLoader(get(), get()) }
                     single<BookingCancellationService> { BookingCancellationService(get(), get(), get(), get(), get(), get()) }
                     single<AuthorizationService> { AuthorizationService(get(), get()) }
                     single<UsersRepository> { UsersRepository() }
@@ -149,7 +156,7 @@ fun Application.configureFrameworks() {
                     single<GeoRepository> { GeoRepository() }
                     single<GuestHydrationService> { GuestHydrationService(get(), get()) }
                     single<MarketingSuppressionsRepository> { MarketingSuppressionsRepository() }
-                    single<CheckinService> { CheckinService(get(), get(), get(), get(), get(), get(), get()) }
+                    single<CheckinService> { CheckinService(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
                     single<MarketingService> { MarketingService(get(), get()) }
                     single<SesHospedajesSubmissionsRepository> { SesHospedajesSubmissionsRepository() }
                     single<SesCommunicationsRepository> { SesCommunicationsRepository() }

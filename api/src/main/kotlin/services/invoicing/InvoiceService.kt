@@ -4,22 +4,26 @@ import eu.kasify.db.BookingChargesRepository
 import eu.kasify.db.GeoRepository
 import eu.kasify.db.GuestsRepository
 import eu.kasify.db.InvoiceFilter
+import eu.kasify.db.InvoiceRequestsRepository
 import eu.kasify.db.InvoicesRepository
 import eu.kasify.db.IssuersRepository
 import eu.kasify.db.RenderedDocument
 import eu.kasify.db.StaleInvoiceChainException
 import eu.kasify.db.model.BookingChannel
 import eu.kasify.db.model.InvoiceKind
+import eu.kasify.db.model.InvoiceRequestChoice
 import eu.kasify.db.model.InvoiceType
 import eu.kasify.db.model.RectificationReason
 import eu.kasify.model.Booking
 import eu.kasify.model.BookingCharges
 import eu.kasify.model.Invoice
 import eu.kasify.model.InvoiceDraft
+import eu.kasify.model.InvoiceRequest
 import eu.kasify.model.Issuer
 import eu.kasify.model.Property
 import eu.kasify.model.StoredDocument
 import eu.kasify.model.api.BookingInvoicesResponse
+import eu.kasify.model.api.CheckinInvoiceRequest
 import eu.kasify.model.api.GuestRecipient
 import eu.kasify.model.api.InvoiceBlocker
 import eu.kasify.model.api.InvoiceProposal
@@ -44,6 +48,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.uuid.Uuid
 import eu.kasify.model.api.Invoice as ApiInvoice
+import eu.kasify.model.api.InvoiceEmail as ApiInvoiceEmail
 import eu.kasify.model.api.InvoiceLine as ApiInvoiceLine
 
 private val logger = KotlinLogging.logger {}
@@ -73,6 +78,7 @@ class InvoiceService(
     private val issuersRepository: IssuersRepository,
     private val geoRepository: GeoRepository,
     private val guestsRepository: GuestsRepository,
+    private val invoiceRequestsRepository: InvoiceRequestsRepository,
     private val storage: DocumentStorage,
     private val renderer: InvoicePdfRenderer = InvoicePdfRenderer(),
     private val clock: Clock = Clock.systemUTC(),
@@ -96,8 +102,25 @@ class InvoiceService(
                 if (issuer == null) add(InvoiceBlocker.NoIssuer)
             }
         val guests = guestRecipients(booking)
-        val recipient = guests.firstOrNull()?.recipient ?: InvoiceBuilder.proposeRecipient(booking, null, emptyMap(), null)
-        val type = InvoiceBuilder.chooseType(null, total, if (total > InvoiceBuilder.SIMPLIFIED_LIMIT_CENTS) recipient else null)
+        val savedRequest = invoiceRequestsRepository.get(booking.id)
+        // "For me" by a guest who was deleted since: as if nobody had answered.
+        val checkinRequest =
+            savedRequest?.takeUnless { request ->
+                request.choice == InvoiceRequestChoice.Guest && guests.none { it.guestId == request.guestId }
+            }
+        // What the guest asked for at check-in comes first (INV-010): a complete invoice to them or
+        // to whom they typed. Otherwise the first registered guest, else the principal guest.
+        val requested =
+            when (checkinRequest?.choice) {
+                InvoiceRequestChoice.Guest ->
+                    guests.find { it.guestId == checkinRequest.guestId }?.recipient
+                InvoiceRequestChoice.Other -> checkinRequest.recipient
+                null -> null
+            }
+        val recipient =
+            requested ?: guests.firstOrNull()?.recipient ?: InvoiceBuilder.proposeRecipient(booking, null, emptyMap(), null)
+        val wantsComplete = requested != null || total > InvoiceBuilder.SIMPLIFIED_LIMIT_CENTS
+        val type = InvoiceBuilder.chooseType(null, total, if (wantsComplete) recipient else null)
         return InvoiceProposal(
             canIssue = blocking.isEmpty(),
             blocking = blocking,
@@ -116,8 +139,24 @@ class InvoiceService(
             taxSummary = ApiInvoiceLine.summarize(lines),
             lines = lines.map { ApiInvoiceLine.from(it) },
             invoices = invoices.map { InvoiceSummary.from(it) },
+            checkinRequest = checkinRequest?.let { CheckinInvoiceRequest.from(it) },
+            suggestedEmail = suggestedEmail(booking, savedRequest),
         )
     }
+
+    /**
+     * Where to email the booking's invoices (INV-011): the address given at check-in, else the
+     * first registered guest's, else the booking's principal guest's.
+     */
+    suspend fun suggestedEmail(booking: Booking): String? = suggestedEmail(booking, invoiceRequestsRepository.get(booking.id))
+
+    private suspend fun suggestedEmail(
+        booking: Booking,
+        checkinRequest: InvoiceRequest?,
+    ): String? =
+        checkinRequest?.email?.takeIf { it.isNotBlank() }
+            ?: guestsRepository.getAllGuestsByBooking(booking.id).firstNotNullOfOrNull { it.email?.takeIf(String::isNotBlank) }
+            ?: booking.guestEmail?.takeIf { it.isNotBlank() }
 
     /** The PDF [issue] would produce, watermarked DRAFT and without number. */
     suspend fun preview(
@@ -164,12 +203,18 @@ class InvoiceService(
         return invoice
     }
 
-    suspend fun toApi(invoice: Invoice): ApiInvoice = toApi(invoicesRepository.listForBooking(invoice.bookingId), invoice)
+    suspend fun toApi(invoice: Invoice): ApiInvoice = toApi(invoicesRepository.listForBooking(invoice.bookingId), invoice, emailsOf(listOf(invoice.id)))
 
-    suspend fun listForBooking(bookingId: Uuid): BookingInvoicesResponse {
-        val chain = invoicesRepository.listForBooking(bookingId)
-        return BookingInvoicesResponse(chain.map { toApi(chain, it) })
+    suspend fun listForBooking(booking: Booking): BookingInvoicesResponse {
+        val chain = invoicesRepository.listForBooking(booking.id)
+        val emails = emailsOf(chain.map { it.id })
+        return BookingInvoicesResponse(chain.map { toApi(chain, it, emails) }, suggestedEmail(booking))
     }
+
+    private suspend fun emailsOf(invoiceIds: List<Uuid>): Map<Uuid, List<ApiInvoiceEmail>> =
+        invoiceRequestsRepository
+            .listEmails(invoiceIds)
+            .groupBy({ it.invoiceId }, { ApiInvoiceEmail.from(it) })
 
     suspend fun list(
         filter: InvoiceFilter,
@@ -199,9 +244,11 @@ class InvoiceService(
     private fun toApi(
         chain: List<Invoice>,
         invoice: Invoice,
+        emails: Map<Uuid, List<ApiInvoiceEmail>>,
     ): ApiInvoice =
         ApiInvoice.from(
             invoice,
+            emails = emails[invoice.id].orEmpty(),
             rectifies = invoice.rectifiesInvoiceId?.let { id -> chain.find { it.id == id } }?.let { ApiInvoice.refOf(it) },
             rectifiedBy =
                 if (invoice.kind == InvoiceKind.Invoice) {

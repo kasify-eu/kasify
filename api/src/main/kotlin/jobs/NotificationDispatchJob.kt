@@ -13,6 +13,7 @@ import eu.kasify.plugins.telegram.LoggingTelegramClient
 import eu.kasify.plugins.telegram.TelegramClientImpl
 import eu.kasify.services.email.EmailTemplateRenderer
 import eu.kasify.services.notifications.EmailChannel
+import eu.kasify.services.notifications.KoinAttachmentLoader
 import eu.kasify.services.notifications.NotificationChannel
 import eu.kasify.services.notifications.NotificationDeliveryException
 import eu.kasify.services.notifications.NotificationMetrics
@@ -163,7 +164,7 @@ class NotificationDispatchJob(
             return buildMap {
                 put(
                     NotificationChannelType.Email,
-                    EmailChannel(resendClient, EmailTemplateRenderer(), emailConfig),
+                    EmailChannel(resendClient, EmailTemplateRenderer(), emailConfig, KoinAttachmentLoader),
                 )
                 if (telegramConfig.enabled) {
                     val telegramClient =

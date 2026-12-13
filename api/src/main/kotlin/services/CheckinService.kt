@@ -3,25 +3,33 @@ package eu.kasify.services
 import eu.kasify.db.BookingsRepository
 import eu.kasify.db.GeoRepository
 import eu.kasify.db.GuestsRepository
+import eu.kasify.db.InvoiceRequestsRepository
 import eu.kasify.db.PropertiesRepository
 import eu.kasify.db.PropertyAccessRepository
 import eu.kasify.db.UsersRepository
+import eu.kasify.db.model.BookingChannel
 import eu.kasify.db.model.BookingStatus
+import eu.kasify.db.model.InvoiceRequestChoice
 import eu.kasify.db.model.PropertyAccessLevel
 import eu.kasify.model.Booking
 import eu.kasify.model.Guest
 import eu.kasify.model.Property
 import eu.kasify.model.api.CheckinGuest
+import eu.kasify.model.api.requests.CheckinInvoiceAnswer
 import eu.kasify.model.api.requests.GUEST_MINOR_AGE
 import eu.kasify.model.api.requests.GuestRegistrationRequest
 import eu.kasify.model.api.requests.MARKETING_CONSENT_VERSION
+import eu.kasify.model.api.requests.MAX_INVOICE_EMAIL_LENGTH
 import eu.kasify.model.api.responses.CheckinResponse
 import eu.kasify.routes.Errors
 import eu.kasify.routes.exceptions.BadParamRequestException
 import eu.kasify.routes.exceptions.InternalServerException
 import eu.kasify.routes.exceptions.NotFoundException
+import eu.kasify.services.invoicing.InvoiceBuilder
+import eu.kasify.services.invoicing.IssuerService
 import eu.kasify.services.notifications.NotificationService
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.sentry.Sentry
 import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 import java.time.Period
@@ -36,6 +44,8 @@ class CheckinService(
     private val usersRepository: UsersRepository,
     private val propertyAccessRepository: PropertyAccessRepository,
     private val notificationService: NotificationService,
+    private val issuerService: IssuerService,
+    private val invoiceRequestsRepository: InvoiceRequestsRepository,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -48,7 +58,7 @@ class CheckinService(
                 ?: throw NotFoundException("Property not found")
         val guests = guestsRepository.getAllGuestsByBooking(booking.id)
 
-        return buildResponse(booking, property, guests)
+        return buildResponse(booking, property, guests, asksInvoice(booking, property, guests.size))
     }
 
     suspend fun registerGuest(
@@ -62,14 +72,73 @@ class CheckinService(
             propertiesRepository.getProperty(booking.propertyId)
                 ?: throw NotFoundException("Property not found")
 
-        createGuestForBooking(booking, property, request)
+        // Asked of the first guest only (INV-010): decided before the guest is saved.
+        val asksInvoice = asksInvoice(booking, property, guestsRepository.getAllGuestsByBooking(booking.id).size)
+
+        val guest = createGuestForBooking(booking, property, request)
+
+        if (asksInvoice && request.invoice != null) {
+            // The guest is registered already: a failed answer must not turn that into an error the
+            // guest retries (they'd be registered twice). The owner still picks the recipient.
+            try {
+                saveInvoiceAnswer(booking.id, guest.id, guest.email, request.invoice)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(e) { "Could not save the invoice answer of booking ${booking.id}" }
+                Sentry.captureException(e)
+            }
+        }
 
         val updatedBooking =
             bookingsRepository.getBookingByCheckinCode(checkinCode)
                 ?: throw NotFoundException("Booking not found")
         val updatedGuests = guestsRepository.getAllGuestsByBooking(booking.id)
 
-        return buildResponse(updatedBooking, property, updatedGuests)
+        return buildResponse(updatedBooking, property, updatedGuests, asksInvoice = false)
+    }
+
+    /**
+     * Whether the check-in asks who the invoice is made out to (INV-010): before the first guest
+     * registers, when the property asks for it, has an issuer (its own or the account's default)
+     * and isn't an owner stay, and nobody answered yet.
+     */
+    private suspend fun asksInvoice(
+        booking: Booking,
+        property: Property,
+        registeredGuests: Int,
+    ): Boolean =
+        registeredGuests == 0 &&
+            property.checkinAsksInvoice &&
+            booking.channel != BookingChannel.Owner &&
+            issuerService.resolveForProperty(property) != null &&
+            invoiceRequestsRepository.get(booking.id) == null
+
+    /** Saves the first guest's invoice answer. The recipient's kind follows the choice. */
+    private suspend fun saveInvoiceAnswer(
+        bookingId: Uuid,
+        guestId: Uuid,
+        guestEmail: String?,
+        answer: CheckinInvoiceAnswer,
+    ) {
+        val recipient =
+            if (answer.choice.typesRecipient) {
+                // One "name or company name" field: a company NIF or a VAT number makes it a company.
+                InvoiceBuilder.normalize(answer.recipient?.let { it.copy(kind = InvoiceBuilder.inferKind(it.taxId)) })
+            } else {
+                null
+            }
+        // The guest's own email when none was given, if it fits where the invoice's goes.
+        val email =
+            answer.email?.trim()?.ifEmpty { null }
+                ?: guestEmail?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_INVOICE_EMAIL_LENGTH }
+        invoiceRequestsRepository.saveIfAbsent(
+            bookingId = bookingId,
+            choice = answer.choice,
+            guestId = guestId.takeIf { answer.choice == InvoiceRequestChoice.Guest },
+            recipient = recipient,
+            email = email,
+        )
     }
 
     /**
@@ -323,6 +392,7 @@ class CheckinService(
         booking: Booking,
         property: Property,
         guests: List<Guest>,
+        asksInvoice: Boolean,
     ): CheckinResponse {
         val closed = isClosed(booking, property)
         val visibleGuests = if (closed) emptyList() else guests
@@ -333,6 +403,7 @@ class CheckinService(
             checkinCompleted = isCompleted(booking),
             checkinClosed = closed,
             hasMinors = hasMinors(booking, guests),
+            invoiceQuestion = asksInvoice && !closed,
         )
     }
 

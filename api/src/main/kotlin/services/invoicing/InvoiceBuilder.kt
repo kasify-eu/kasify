@@ -94,6 +94,19 @@ object InvoiceBuilder {
             if (needsExemptionNote(lines) && exemptionNote.isNullOrBlank()) add(InvoiceWarning.ExemptionNoteRequired)
         }
 
+    private val spanishCompanyNif = Regex("^[ABCDEFGHJNPQRSUVW]\\d{7}[0-9A-J]$")
+
+    /**
+     * Whether [taxId] belongs to a company: an EU VAT number or a Spanish company NIF. The same
+     * rule as the dashboard's `inferRecipientKind`.
+     */
+    fun inferKind(taxId: TaxId?): RecipientKind {
+        if (taxId == null || taxId.number.isBlank()) return RecipientKind.Person
+        if (taxId.type == TaxIdType.VatNumber) return RecipientKind.Company
+        val number = taxId.number.uppercase().replace(Regex("[\\s.-]"), "")
+        return if (taxId.type == TaxIdType.Nif && spanishCompanyNif.matches(number)) RecipientKind.Company else RecipientKind.Person
+    }
+
     /** Trims every field, uppercases countries and drops blank optional fields. Null when blank. */
     fun normalize(recipient: InvoiceRecipient?): InvoiceRecipient? {
         if (recipient == null || recipient.isBlank) return null

@@ -2,6 +2,8 @@ package eu.kasify.model.api.requests
 
 import eu.kasify.db.model.DocumentType
 import eu.kasify.db.model.Gender
+import eu.kasify.db.model.InvoiceRequestChoice
+import eu.kasify.model.api.InvoiceRecipient
 import eu.kasify.serialization.JavaLocalDateSerializer
 import io.ktor.server.plugins.requestvalidation.ValidationResult
 import kotlinx.serialization.SerialName
@@ -63,7 +65,22 @@ data class GuestRegistrationRequest(
     // the service layer only stamps consent for adults (18+) who provided an email.
     @SerialName("marketing_consent")
     val marketingConsent: Boolean = false,
+    // Who the invoice should be made out to (INV-010). Only read from the booking's first guest
+    // when the check-in asks for it (`invoice_question` on the snapshot); ignored otherwise.
+    val invoice: CheckinInvoiceAnswer? = null,
 )
+
+/** The guest's answer to "who should the invoice be made out to?" (INV-010). */
+@Serializable
+data class CheckinInvoiceAnswer(
+    val choice: InvoiceRequestChoice,
+    // Required for `person` and `company`: name and full address; a company also its tax ID.
+    val recipient: InvoiceRecipient? = null,
+    // Where to send the invoice; for `guest`, the guest's own email when omitted.
+    val email: String? = null,
+)
+
+const val MAX_INVOICE_EMAIL_LENGTH = 200
 
 /**
  * Privacy-policy version in force when the guest opted in to marketing
@@ -125,6 +142,7 @@ private val PHONE_REGEX = Regex("^[0-9 ()-]{6,20}$")
 private val PHONE_PREFIX_REGEX = Regex("^\\+\\d{1,4}$")
 private val ALPHA3_REGEX = Regex("^[A-Z]{3}$")
 private val GENERIC_EMAIL_REGEX = Regex(EMAIL_REGEX)
+private val ISO_ALPHA2 = Regex("^[A-Za-z]{2}$")
 
 const val SPAIN_ALPHA3 = "ESP"
 
@@ -283,7 +301,57 @@ fun GuestRegistrationRequest.validate(): ValidationResult {
         }
     }
 
+    invoice?.let { validateInvoiceAnswer(it, errors) }
+
     return if (errors.isEmpty()) ValidationResult.Valid else ValidationResult.Invalid(errors)
+}
+
+/**
+ * The invoice answer of the check-in (INV-010): a typed recipient needs what a complete invoice
+ * needs (name and full address), within the invoices' lengths. Its `kind` follows the tax ID
+ * (the service sets it).
+ */
+private fun validateInvoiceAnswer(
+    answer: CheckinInvoiceAnswer,
+    errors: MutableList<String>,
+) {
+    if (!answer.email.isNullOrBlank() &&
+        (answer.email.length > MAX_INVOICE_EMAIL_LENGTH || !GENERIC_EMAIL_REGEX.matches(answer.email.trim()))
+    ) {
+        errors.add("invoice.email format is invalid")
+    }
+    if (!answer.choice.typesRecipient) return
+    val recipient = answer.recipient
+    if (recipient == null) {
+        errors.add("invoice.recipient is required for ${answer.choice.dbValue}")
+        return
+    }
+
+    fun required(
+        field: String,
+        value: String?,
+        max: Int,
+    ) {
+        when {
+            value.isNullOrBlank() -> errors.add("invoice.recipient.$field is required")
+            value.trim().length > max -> errors.add("invoice.recipient.$field must not exceed $max characters")
+        }
+    }
+    required("name", recipient.name, 200)
+    required("address", recipient.address, 300)
+    required("postal_code", recipient.postalCode, 20)
+    required("city", recipient.city, 100)
+    required("country", recipient.country, 2)
+    if (!recipient.country.isNullOrBlank() && !ISO_ALPHA2.matches(recipient.country.trim())) {
+        errors.add("invoice.recipient.country must be a 2-letter ISO 3166-1 alpha-2 code")
+    }
+    if (!recipient.province.isNullOrBlank() && recipient.province.length > 100) {
+        errors.add("invoice.recipient.province must not exceed 100 characters")
+    }
+    val taxId = recipient.taxId
+    if (taxId != null && (taxId.number.trim().length > 30 || !ISO_ALPHA2.matches(taxId.country.trim()))) {
+        errors.add("invoice.recipient.tax_id is invalid")
+    }
 }
 
 private fun validateName(

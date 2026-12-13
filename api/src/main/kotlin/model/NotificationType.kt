@@ -16,6 +16,9 @@ enum class NotificationType(
     SesBookingRejected("ses_booking_rejected"),
     SesCommunicationAccepted("ses_communication_accepted"),
     SesCommunicationFailed("ses_communication_failed"),
+
+    // An invoice emailed to the guest, with its PDF attached (INV-011). Email only.
+    InvoiceToGuest("invoice_to_guest"),
     ;
 
     companion object {

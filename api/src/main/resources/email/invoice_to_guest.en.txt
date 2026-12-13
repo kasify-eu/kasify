@@ -1,0 +1,14 @@
+{{document_label}} for your stay at {{property_name}}
+
+Hello, please find attached as a PDF the {{document_label_lower}} {{invoice_number}} issued by {{issuer_name}} for your stay.
+
+Details
+--------------------------
+Number: {{invoice_number}}
+Date: {{issue_date}}
+Stay: {{property_name}}, {{check_in}} -> {{check_out}}
+Total: {{total}}
+
+If you have any questions about the invoice, reply to this email or contact {{issuer_name}}.
+
+Sent by Kasify on behalf of {{issuer_name}}.

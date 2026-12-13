@@ -48,6 +48,9 @@ data class PropertyPatch(
     // Printed on invoices; "" clears it.
     @SerialName("tourist_license_number")
     val touristLicenseNumber: String? = null,
+    // Whether the guest check-in asks for the invoice details (INV-010). Omitted: unchanged.
+    @SerialName("checkin_asks_invoice")
+    val checkinAsksInvoice: Boolean? = null,
     // ISO 4217; only EUR is accepted for now (400 booking_charges.unsupported_currency).
     val currency: String? = null,
     @SerialName("checkin_time")

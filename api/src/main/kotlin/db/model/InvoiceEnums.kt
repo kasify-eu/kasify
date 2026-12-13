@@ -98,3 +98,22 @@ enum class InvoiceLineSource(
 }
 
 object InvoiceLineSourceSerializer : DbValueEnumSerializer<InvoiceLineSource>("InvoiceLineSource", InvoiceLineSource.entries)
+
+/** The guest's answer at check-in to "who should the invoice be made out to?" (INV-010). */
+@Serializable(with = InvoiceRequestChoiceSerializer::class)
+enum class InvoiceRequestChoice(
+    override val dbValue: String,
+) : DbValueEnum {
+    /** The guest who answered, with their check-in data. */
+    Guest("guest"),
+
+    /** Another person or a company, typed by the guest. */
+    Other("other"),
+    ;
+
+    /** True when the guest typed the recipient. */
+    val typesRecipient: Boolean get() = this == Other
+}
+
+object InvoiceRequestChoiceSerializer :
+    DbValueEnumSerializer<InvoiceRequestChoice>("InvoiceRequestChoice", InvoiceRequestChoice.entries)

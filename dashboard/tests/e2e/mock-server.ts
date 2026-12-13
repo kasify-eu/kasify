@@ -4,6 +4,7 @@ import {
   closedCheckin,
   completedCheckin,
   dupDocCheckin,
+  invoiceCheckin,
   lastGuestCheckin,
   minorsCheckin,
 } from "./fixtures/checkin";
@@ -18,6 +19,7 @@ const checkinFixtures: Record<string, () => unknown> = {
   MINORS: minorsCheckin,
   LASTGUEST: lastGuestCheckin,
   DUPDOC: dupDocCheckin,
+  INVOICE: invoiceCheckin,
 };
 
 function json(status: number, body: unknown) {

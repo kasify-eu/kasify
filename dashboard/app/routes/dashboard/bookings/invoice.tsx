@@ -19,7 +19,7 @@ import type { Route } from "./+types/invoice";
 import { ApiClient, createApiConfig, handleApiError } from "~/lib/api-client";
 import { formatCents, formatRate } from "~/lib/money";
 import { showSuccessToast } from "~/lib/toast";
-import { cleanRecipient, emptyRecipient, translateApiError } from "~/lib/invoicing";
+import { cleanRecipient, translateApiError } from "~/lib/invoicing";
 import {
   type DraftLine,
   draftLinesFrom,
@@ -32,7 +32,12 @@ import { ContentHeader } from "~/components/content-header";
 import { ChoiceGroup, FormCard, FormSection, StickyFormActions } from "~/components/form-kit";
 import { ConfirmModal } from "~/components/modal-kit";
 import { LineEditor } from "~/components/invoicing/LineEditor";
-import { OTHER_CUSTOMER, RecipientFields, RecipientPicker } from "~/components/invoicing/RecipientFields";
+import { RecipientFields } from "~/components/invoicing/RecipientFields";
+import {
+  RecipientSourcePicker,
+  defaultRecipientSource,
+  recipientSources,
+} from "~/components/invoicing/RecipientSourcePicker";
 import type { BookingCharges, BookingChargesRequest } from "~/types/booking-charges";
 import type {
   Invoice,
@@ -137,13 +142,24 @@ function InvoiceScreen({
     if (booking.charges?.lines?.length) return draftLinesFrom(booking.charges.lines, language);
     return [newDraftLine("stay", defaultPriceIncludesTax(booking.channel))];
   });
-  const firstGuest = proposal.guests?.[0];
-  const [recipientChoice, setRecipientChoice] = useState<string>(
-    mode === "issue" && firstGuest ? firstGuest.guest_id : OTHER_CUSTOMER,
+  // Every source of customer data (what the guest asked for at check-in, the guests, the corrected
+  // invoice's customer…), each with its own edits: switching never loses what was typed.
+  const sources = useMemo(
+    () =>
+      recipientSources(
+        t,
+        proposal,
+        mode === "rectify" && original ? { number: original.full_number, recipient: current?.recipient ?? null } : null,
+      ),
+    [t, proposal, mode, original, current],
   );
-  const [recipient, setRecipient] = useState<InvoiceRecipient>(
-    (mode === "rectify" ? current?.recipient : proposal.recipient) ?? emptyRecipient,
-  );
+  const [recipientChoice, setRecipientChoice] = useState(() => defaultRecipientSource(sources, mode === "rectify"));
+  const [recipientDrafts, setRecipientDrafts] = useState<Record<string, InvoiceRecipient>>({});
+  const source = sources.find((s) => s.value === recipientChoice) ?? sources[sources.length - 1];
+  const recipient = recipientDrafts[source.value] ?? source.recipient;
+  const setRecipient = (next: InvoiceRecipient) => setRecipientDrafts((drafts) => ({ ...drafts, [source.value]: next }));
+  const recipientEdited =
+    source.value in recipientDrafts && JSON.stringify(recipientDrafts[source.value]) !== JSON.stringify(source.recipient);
   const [type, setType] = useState<InvoiceType>(proposal.type);
   const [reason, setReason] = useState<RectificationReason>("amounts_changed");
   const [note, setNote] = useState("");
@@ -580,18 +596,16 @@ function InvoiceScreen({
                       })}
                     </div>
                   )}
-                  {(mode === "issue" ? completeRequired : becomesComplete) && (
-                    <p className={classes.hint}>
-                      {t(mode === "issue" ? "invoices.type.completeRequired" : "invoices.type.becomesComplete") as string}
-                    </p>
-                  )}
-                  <RecipientPicker
-                    guests={proposal.guests ?? []}
-                    selected={recipientChoice}
-                    onSelect={(choice, guestRecipient) => {
-                      setRecipientChoice(choice);
-                      setRecipient(guestRecipient ?? emptyRecipient);
-                    }}
+                  {/* Issuing, the type cards already say it ("up to 400 €"); rectifying shows no cards. */}
+                  {becomesComplete && <p className={classes.hint}>{t("invoices.type.becomesComplete") as string}</p>}
+                  <RecipientSourcePicker
+                    sources={sources}
+                    value={source.value}
+                    onChange={setRecipientChoice}
+                    edited={recipientEdited}
+                    onRestore={() =>
+                      setRecipientDrafts(({ [source.value]: _restored, ...others }) => others)
+                    }
                   />
                   <RecipientFields value={recipient} onChange={setRecipient} />
                 </FormSection>

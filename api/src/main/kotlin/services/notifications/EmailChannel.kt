@@ -17,6 +17,7 @@ open class EmailChannel(
     private val resendClient: ResendClient,
     private val templateRenderer: EmailTemplateRenderer,
     private val config: EmailConfig,
+    private val attachmentLoader: AttachmentLoader? = null,
 ) : NotificationChannel {
     override val channel = NotificationChannelType.Email
 
@@ -43,6 +44,20 @@ open class EmailChannel(
                 )
             }
 
+        val attachments =
+            payload.attachments.map { attachment ->
+                val loader =
+                    attachmentLoader
+                        ?: throw NotificationDeliveryException("No attachment loader for ${attachment.kind}", retryable = false)
+                try {
+                    loader.load(attachment)
+                } catch (e: NotificationDeliveryException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw NotificationDeliveryException("Failed to load attachment ${attachment.kind} ${attachment.id}: ${e.message}", cause = e)
+                }
+            }
+
         val message =
             EmailMessage(
                 to = to,
@@ -51,6 +66,8 @@ open class EmailChannel(
                 html = rendered.html,
                 text = rendered.text,
                 tags = payload.tags,
+                replyTo = payload.replyTo,
+                attachments = attachments,
             )
 
         return try {
