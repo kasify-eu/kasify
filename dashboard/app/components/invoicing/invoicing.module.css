@@ -358,3 +358,46 @@
 .restoreLink:hover {
   text-decoration: underline;
 }
+
+/* The picked guest's data, read-only, in place of the form */
+.recipientSummary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: 12px;
+  background: var(--mantine-color-gray-0);
+}
+.recipientSummaryText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13.5px;
+  color: var(--mantine-color-gray-7);
+  overflow-wrap: anywhere;
+}
+.recipientSummaryText strong {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--mantine-color-dark-7);
+}
+.recipientSummaryMissing {
+  color: var(--mantine-color-gray-6);
+  font-style: italic;
+}
+.recipientSummaryEdit {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mantine-color-indigo-7);
+}
+.recipientSummaryEdit:hover {
+  text-decoration: underline;
+}

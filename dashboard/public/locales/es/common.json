@@ -2205,6 +2205,7 @@
   "invoices.recipient.nameOrCompany": "Nombre o razón social",
   "invoices.recipient.taxId": "NIF, NIE o pasaporte",
   "invoices.recipient.billTo": "Facturar a",
+  "invoices.recipient.edit": "Editar datos",
   "invoices.recipient.noGuests": "Aún no se ha registrado ningún huésped: escribe los datos del cliente.",
   "invoices.type.simplifiedHelp": "Hasta 400 €. Los datos del cliente son opcionales.",
   "invoices.type.completeHelp": "Con nombre, dirección y NIF del cliente. Obligatoria por encima de 400 €.",

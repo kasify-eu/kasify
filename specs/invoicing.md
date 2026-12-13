@@ -287,8 +287,10 @@ status: available
   the property's taxes section. On the invoice screen, "Bill to" lists every source of customer
   data, grouped: what the guest gave at check-in (starred, picked when the screen opens), the
   registered guests ("Name · guest N"), the corrected invoice's customer when rectifying, the
-  booking's main guest when nobody registered, and other details typed by hand. Each source keeps
-  its own edits when switching, with "Undo my changes" to go back to its data.
+  booking's main guest when nobody registered, and other details typed by hand. A guest's data
+  show read-only, with "Edit details" to open the form (it opens by itself when a complete invoice
+  needs data they lack); leaving a guest drops what was typed in its data. The other sources show
+  the form and keep their edits when switching. "Undo my changes" goes back to a source's data.
 
 ### INV-011 · Email the invoice
 status: available

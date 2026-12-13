@@ -2203,6 +2203,7 @@
   "invoices.recipient.nameOrCompany": "Name or company name",
   "invoices.recipient.taxId": "Tax ID, NIE or passport",
   "invoices.recipient.billTo": "Bill to",
+  "invoices.recipient.edit": "Edit details",
   "invoices.recipient.noGuests": "No guest has registered yet: type the customer's details.",
   "invoices.type.simplifiedHelp": "Up to 400 €. The customer's details are optional.",
   "invoices.type.completeHelp": "With the customer's name, address and tax ID. Required over 400 €.",

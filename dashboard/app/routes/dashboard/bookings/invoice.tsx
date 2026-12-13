@@ -5,14 +5,9 @@ import { useTranslation } from "react-i18next";
 import { Container, Loader, Textarea } from "@mantine/core";
 import {
   IconAlertTriangle,
-  IconBuildingBank,
-  IconCalendarEvent,
   IconFileInvoice,
   IconInfoCircle,
-  IconListDetails,
-  IconReceipt,
   IconScale,
-  IconUser,
 } from "@tabler/icons-react";
 import dayjs from "dayjs";
 import type { Route } from "./+types/invoice";
@@ -32,7 +27,7 @@ import { ContentHeader } from "~/components/content-header";
 import { ChoiceGroup, FormCard, FormSection, StickyFormActions } from "~/components/form-kit";
 import { ConfirmModal } from "~/components/modal-kit";
 import { LineEditor } from "~/components/invoicing/LineEditor";
-import { RecipientFields } from "~/components/invoicing/RecipientFields";
+import { RecipientFields, RecipientSummary } from "~/components/invoicing/RecipientFields";
 import {
   RecipientSourcePicker,
   defaultRecipientSource,
@@ -158,6 +153,17 @@ function InvoiceScreen({
   const source = sources.find((s) => s.value === recipientChoice) ?? sources[sources.length - 1];
   const recipient = recipientDrafts[source.value] ?? source.recipient;
   const setRecipient = (next: InvoiceRecipient) => setRecipientDrafts((drafts) => ({ ...drafts, [source.value]: next }));
+  // The picked guest's form, opened with "Edit details".
+  const [editingRecipient, setEditingRecipient] = useState(false);
+  const shownReadOnly = (kind: string) => kind === "checkin" || kind === "guest";
+  // Leaving a guest drops what was typed in its data: coming back shows them as registered, read-only.
+  const pickRecipientSource = (next: string) => {
+    if (shownReadOnly(source.kind)) {
+      setRecipientDrafts(({ [source.value]: _dropped, ...others }) => others);
+    }
+    setEditingRecipient(false);
+    setRecipientChoice(next);
+  };
   const recipientEdited =
     source.value in recipientDrafts && JSON.stringify(recipientDrafts[source.value]) !== JSON.stringify(source.recipient);
   const [type, setType] = useState<InvoiceType>(proposal.type);
@@ -236,6 +242,21 @@ function InvoiceScreen({
   const becomesComplete =
     mode === "rectify" && reason === "amounts_changed" && original?.type === "simplified" && completeRequired;
   const editsRecipient = mode === "issue" || reason === "recipient_changed" || reason === "other" || becomesComplete;
+
+  // The sections are numbered as the steps to issue: only the ones shown count.
+  const shownSections = (
+    [
+      ["issuer", !cancelled],
+      ["booking", true],
+      ["reason", !cancelled && mode === "rectify"],
+      ["lines", !cancelled && editsLines && blocking.length === 0],
+      ["recipient", !cancelled && editsRecipient && blocking.length === 0],
+      ["notes", !cancelled && blocking.length === 0],
+    ] as const
+  )
+    .filter(([, shown]) => shown)
+    .map(([section]) => section);
+  const stepOf = (section: (typeof shownSections)[number]) => shownSections.indexOf(section) + 1;
 
   const issueRequest = (): IssueInvoiceRequest | null => {
     const charges = chargesRequest();
@@ -362,6 +383,13 @@ function InvoiceScreen({
     cleaned.city &&
     cleaned.country
   );
+  // A guest's data show read-only: the form opens for other data, on "Edit details", once edited,
+  // or when a complete invoice needs something those data lack.
+  const showRecipientForm =
+    !shownReadOnly(source.kind) ||
+    editingRecipient ||
+    recipientEdited ||
+    (effectiveType === "complete" && !hasNameAndAddress);
   const warnings = [
     ...(effectiveType === "complete" && editsRecipient && !hasNameAndAddress ? ["recipient_incomplete"] : []),
     ...(effectiveType === "complete" && editsRecipient && hasNameAndAddress && !cleaned?.tax_id
@@ -403,7 +431,7 @@ function InvoiceScreen({
           {/* Issuer: the property's (INV-002), changed in the property settings */}
           {!cancelled && (
             <FormSection
-              icon={IconBuildingBank}
+              step={stepOf("issuer")}
               title={t("invoices.issuer") as string}
               action={
                 mode === "issue" && booking.property?.id ? (
@@ -440,7 +468,7 @@ function InvoiceScreen({
           )}
 
           {/* The booking */}
-          <FormSection icon={IconCalendarEvent} title={t("invoices.screen.booking") as string}>
+          <FormSection step={stepOf("booking")} title={t("invoices.screen.booking") as string}>
             <dl className={invoicing.summary}>
               <dt>{t("invoices.page.property") as string}</dt>
               <dd>{booking.property?.name}</dd>
@@ -480,7 +508,7 @@ function InvoiceScreen({
             <>
               {/* Rectification reason */}
               {mode === "rectify" && (
-                <FormSection icon={IconReceipt} title={t("invoices.rectifyModal.reason") as string}>
+                <FormSection step={stepOf("reason")} title={t("invoices.rectifyModal.reason") as string}>
                   <ChoiceGroup
                     label={t("invoices.rectifyModal.reason") as string}
                     value={reason}
@@ -509,7 +537,7 @@ function InvoiceScreen({
               {/* Lines */}
               {editsLines && blocking.length === 0 && (
                 <FormSection
-                  icon={IconListDetails}
+                  step={stepOf("lines")}
                   title={t("invoices.screen.lines") as string}
                   description={t("invoices.screen.linesHelp") as string}
                 >
@@ -569,7 +597,7 @@ function InvoiceScreen({
 
               {/* Type and customer */}
               {editsRecipient && blocking.length === 0 && (
-                <FormSection icon={IconUser} title={t("invoices.recipient.title") as string}>
+                <FormSection step={stepOf("recipient")} title={t("invoices.recipient.title") as string}>
                   {mode === "issue" && (
                     <div
                       className={classes.typeCards}
@@ -601,18 +629,25 @@ function InvoiceScreen({
                   <RecipientSourcePicker
                     sources={sources}
                     value={source.value}
-                    onChange={setRecipientChoice}
+                    onChange={pickRecipientSource}
                     edited={recipientEdited}
                     onRestore={() =>
                       setRecipientDrafts(({ [source.value]: _restored, ...others }) => others)
                     }
                   />
-                  <RecipientFields value={recipient} onChange={setRecipient} />
+                  {showRecipientForm ? (
+                    <RecipientFields value={recipient} onChange={setRecipient} />
+                  ) : (
+                    <RecipientSummary
+                      value={recipient}
+                      onEdit={() => setEditingRecipient(true)}
+                    />
+                  )}
                 </FormSection>
               )}
 
               {blocking.length === 0 && (
-                <FormSection icon={IconFileInvoice} title={t("invoices.notes") as string}>
+                <FormSection step={stepOf("notes")} title={t("invoices.notes") as string}>
                   <Textarea
                     aria-label={t("invoices.notes") as string}
                     placeholder={t("invoices.screen.notesPlaceholder") as string}

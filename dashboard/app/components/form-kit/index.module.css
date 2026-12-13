@@ -49,6 +49,22 @@
   color: var(--indigo-600);
 }
 
+/* A numbered step in place of the icon: a small solid tile, centred on the title's first line. */
+.sectionStep {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin-top: 6px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--indigo-600);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .sectionHeadText {
   flex: 1 1 220px;
   min-width: 0;
@@ -71,6 +87,9 @@
 @media (max-width: 640px) {
   .sectionAction {
     margin-left: 54px;
+  }
+  .sectionHead:has(.sectionStep) .sectionAction {
+    margin-left: 42px;
   }
 }
 

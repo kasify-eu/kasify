@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Select, TextInput } from "@mantine/core";
+import { Select, TextInput, UnstyledButton } from "@mantine/core";
+import { IconPencil } from "@tabler/icons-react";
 import { countryOptions } from "~/lib/countries";
 import { detectTaxId, inferRecipientKind } from "~/lib/invoicing";
 import type { InvoiceRecipient, TaxIdType } from "~/types/invoicing";
@@ -93,6 +94,50 @@ export function RecipientFields({ value, onChange, disabled }: RecipientFieldsPr
           onChange={(country) => set({ country: country ?? "" })}
         />
       </div>
+    </div>
+  );
+}
+
+interface RecipientSummaryProps {
+  value: InvoiceRecipient;
+  onEdit: () => void;
+}
+
+/**
+ * The picked customer's data as they will appear on the invoice, read-only, with a button to open
+ * the form: a registered guest's data rarely need changing.
+ */
+export function RecipientSummary({ value, onEdit }: RecipientSummaryProps) {
+  const { t, i18n } = useTranslation();
+  const countryName = useMemo(() => {
+    if (!value.country) return null;
+    try {
+      return new Intl.DisplayNames([i18n.language || "es"], { type: "region" }).of(value.country) ?? value.country;
+    } catch {
+      return value.country;
+    }
+  }, [value.country, i18n.language]);
+  const taxId = value.tax_id?.number
+    ? `${t(`invoices.taxIdType.${value.tax_id.type}`) as string} ${value.tax_id.number}`
+    : null;
+  const place = [[value.postal_code, value.city].filter(Boolean).join(" "), value.province, countryName]
+    .filter(Boolean)
+    .join(", ");
+
+  return (
+    <div className={classes.recipientSummary}>
+      <div className={classes.recipientSummaryText}>
+        <strong>{value.name}</strong>
+        <span className={taxId ? undefined : classes.recipientSummaryMissing}>
+          {taxId ?? (t("invoices.source.noTaxId") as string)}
+        </span>
+        {value.address && <span>{value.address}</span>}
+        {place && <span>{place}</span>}
+      </div>
+      <UnstyledButton className={classes.recipientSummaryEdit} onClick={onEdit}>
+        <IconPencil size={14} />
+        {t("invoices.recipient.edit") as string}
+      </UnstyledButton>
     </div>
   );
 }

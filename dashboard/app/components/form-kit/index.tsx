@@ -72,7 +72,10 @@ export function FormCard({ children, onSubmit, method, enterToAdvance = true }: 
 /* ── FormSection ──────────────────────────────────────── */
 
 interface FormSectionProps {
-  icon: Icon;
+  /** The header's mark: an icon, or with [step] the step's number in its place. */
+  icon?: Icon;
+  /** Numbers the section as a step of the form (1, 2, 3…) instead of showing an icon. */
+  step?: number;
   title: string;
   description?: string;
   /** Small "Opcional" tag next to the title. */
@@ -82,14 +85,30 @@ interface FormSectionProps {
   children: ReactNode;
 }
 
-export function FormSection({ icon: SectionIcon, title, description, optionalLabel, action, children }: FormSectionProps) {
+export function FormSection({
+  icon: SectionIcon,
+  step,
+  title,
+  description,
+  optionalLabel,
+  action,
+  children,
+}: FormSectionProps) {
   const titleId = useId();
   return (
     <section className={classes.section} aria-labelledby={titleId}>
       <header className={classes.sectionHead}>
-        <span className={classes.sectionIcon} aria-hidden="true">
-          <SectionIcon size={20} stroke={1.75} />
-        </span>
+        {step !== undefined ? (
+          <span className={classes.sectionStep} aria-hidden="true">
+            {step}
+          </span>
+        ) : (
+          SectionIcon && (
+            <span className={classes.sectionIcon} aria-hidden="true">
+              <SectionIcon size={20} stroke={1.75} />
+            </span>
+          )
+        )}
         <div className={classes.sectionHeadText}>
           <h2 id={titleId} className={classes.sectionTitle}>
             {title}
