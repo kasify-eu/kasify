@@ -193,6 +193,7 @@ fun Application.configureTestModules(pluginFactory: PluginFactory = MockPluginFa
                 single<eu.kasify.services.BookingChargesService> { eu.kasify.services.BookingChargesService(get(), get(), get(), get()) }
                 single<eu.kasify.db.IssuersRepository> { eu.kasify.db.IssuersRepository() }
                 single<eu.kasify.db.InvoicesRepository> { eu.kasify.db.InvoicesRepository(get()) }
+                single<eu.kasify.db.InvoiceRequestsRepository> { eu.kasify.db.InvoiceRequestsRepository() }
                 single<eu.kasify.services.invoicing.IssuerService> {
                     eu.kasify.services.invoicing
                         .IssuerService(get(), get())
@@ -203,17 +204,25 @@ fun Application.configureTestModules(pluginFactory: PluginFactory = MockPluginFa
                 }
                 single<eu.kasify.services.invoicing.InvoiceService> {
                     eu.kasify.services.invoicing
-                        .InvoiceService(get(), get(), get(), get(), get(), get(), get(), get())
+                        .InvoiceService(get(), get(), get(), get(), get(), get(), get(), get(), get())
                 }
                 single<eu.kasify.services.invoicing.InvoiceBookService> {
                     eu.kasify.services.invoicing
                         .InvoiceBookService(get(), get(), get())
                 }
+                single<eu.kasify.services.invoicing.InvoiceEmailService> {
+                    eu.kasify.services.invoicing
+                        .InvoiceEmailService(get(), get())
+                }
+                single<eu.kasify.services.notifications.AttachmentLoader> {
+                    eu.kasify.services.invoicing
+                        .InvoiceAttachmentLoader(get(), get())
+                }
                 single<BookingCancellationService> { BookingCancellationService(get(), get(), get(), get(), get(), get()) }
                 single<GeoRepository> { GeoRepository() }
                 single<GuestHydrationService> { GuestHydrationService(get(), get()) }
                 single<eu.kasify.db.MarketingSuppressionsRepository> { eu.kasify.db.MarketingSuppressionsRepository() }
-                single<CheckinService> { CheckinService(get(), get(), get(), get(), get(), get(), get()) }
+                single<CheckinService> { CheckinService(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
                 single<eu.kasify.services.MarketingService> { eu.kasify.services.MarketingService(get(), get()) }
                 single<BookingAccessCodesRepository> { BookingAccessCodesRepository() }
                 // Use MockPluginFactory to avoid calling real external APIs in tests

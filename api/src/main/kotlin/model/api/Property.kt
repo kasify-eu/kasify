@@ -100,6 +100,10 @@ data class Property(
     @VisibleTo(Visibility.MANAGER)
     @SerialName("tourist_license_number")
     val touristLicenseNumber: String? = null,
+    // Whether the guest check-in asks for the invoice details (INV-010). Owner only.
+    @VisibleTo(Visibility.OWNER)
+    @SerialName("checkin_asks_invoice")
+    val checkinAsksInvoice: Boolean? = null,
     @VisibleTo(Visibility.MANAGER)
     @SerialName("has_internet")
     val hasInternet: Boolean? = null,
@@ -170,6 +174,7 @@ data class Property(
                 taxRegionCode = property.taxRegionCode,
                 issuerId = property.issuerId,
                 touristLicenseNumber = property.touristLicenseNumber,
+                checkinAsksInvoice = property.checkinAsksInvoice,
                 hasInternet = property.hasInternet,
                 roomsCount = property.roomsCount,
                 coverImageUrl = property.coverImageUrl,

@@ -19,6 +19,7 @@ function base(overrides: Partial<CheckinResponse> = {}): CheckinResponse {
     checkin_completed: false,
     checkin_closed: false,
     has_minors: false,
+    invoice_question: false,
     ...overrides,
   };
 }
@@ -73,4 +74,9 @@ export function lastGuestCheckin(overrides: Partial<CheckinResponse> = {}): Chec
 // Booking whose guest POST always fails with a duplicate-document conflict.
 export function dupDocCheckin(overrides: Partial<CheckinResponse> = {}): CheckinResponse {
   return base({ booking_code: "DUPDOC", ...overrides });
+}
+
+// The property issues invoices and nobody registered yet: the form asks who the invoice is for.
+export function invoiceCheckin(overrides: Partial<CheckinResponse> = {}): CheckinResponse {
+  return base({ booking_code: "INVOICE", invoice_question: true, ...overrides });
 }

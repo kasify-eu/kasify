@@ -3,11 +3,11 @@ id: invoicing
 title: Invoicing
 summary: >-
   Invoices of bookings: issuers, complete and simplified invoices numbered per issuer and year,
-  a Spanish PDF stored once in a private bucket, and rectifying invoices by
-  differences. Owner-only.
+  a Spanish PDF stored once in a private bucket, rectifying invoices by differences, the
+  guest's invoice details asked at check-in and invoices emailed to the guest. Owner-only.
 status: draft
 owners: [api]
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-12
 paths:
   - "api/src/main/kotlin/**/*Invoice*.kt"
   - "api/src/main/kotlin/**/*Issuer*.kt"
@@ -15,6 +15,7 @@ paths:
   - "api/src/main/kotlin/services/storage/**"
   - "dashboard/app/types/invoicing.ts"
   - "dashboard/app/routes/dashboard/invoicing/**"
+  - "dashboard/app/components/checkin/**"
 code:
   - api/src/main/kotlin/routes/Issuers.kt
   - api/src/main/kotlin/routes/Invoices.kt
@@ -24,13 +25,20 @@ code:
   - api/src/main/kotlin/services/invoicing/InvoicePdfRenderer.kt
   - api/src/main/kotlin/services/invoicing/InvoiceBookService.kt
   - api/src/main/kotlin/services/invoicing/InvoiceBookRenderer.kt
+  - api/src/main/kotlin/services/invoicing/InvoiceEmailService.kt
+  - api/src/main/kotlin/services/invoicing/InvoiceAttachmentLoader.kt
+  - api/src/main/kotlin/services/CheckinService.kt
+  - api/src/main/kotlin/db/InvoiceRequestsRepository.kt
   - api/src/main/kotlin/model/InvoiceBook.kt
   - api/src/main/kotlin/services/storage/DocumentStorage.kt
   - api/src/main/kotlin/db/IssuersRepository.kt
   - api/src/main/kotlin/db/InvoicesRepository.kt
   - api/src/main/resources/db/migration/V8__issuers_and_invoices.sql
+  - api/src/main/resources/db/migration/V9__invoice_requests_and_emails.sql
 tests:
   - api/src/test/kotlin/routes/InvoicesRouteTest.kt
+  - api/src/test/kotlin/routes/InvoiceCheckinAndEmailRouteTest.kt
+  - dashboard/tests/e2e/checkin/checkin-guest.spec.ts
 related: [booking-charges, bookings]
 ---
 
@@ -105,12 +113,15 @@ status: available
   (same body as issuing, returns the PDF watermarked BORRADOR across the page, saves nothing).
 - **Rules**
   - `blocking`: `no_issuer`, `no_charges`, `owner_stay`, `already_issued`, `zero_total`.
-  - The proposed recipient is the first registered guest, else the booking's principal guest
-    (DNI/NIE → `nif` ES; passport → nationality). `guests` lists every registered guest as a
-    ready-made recipient (`guest_id`, `recipient`) so the owner can bill any of them.
+  - The proposed recipient is what the guest asked for at check-in (INV-010), else the first
+    registered guest, else the booking's principal guest (DNI/NIE → `nif` ES; passport →
+    nationality). `guests` lists every registered guest as a ready-made recipient (`guest_id`,
+    `recipient`) so the owner can bill any of them. `checkin_request` returns the guest's answer
+    and `suggested_email` where to email the invoice (INV-011).
   - The body may carry edited `charges` (as in CHG-002): the preview uses them without saving.
-  - Type: `complete` when the total is over 400 € or recipient data is given, otherwise
-    `simplified`; the owner can force `complete`. Over 400 € a simplified invoice is refused
+  - Type: `complete` when the total is over 400 €, recipient data is given, or the guest asked at
+    check-in for an invoice to themselves, another person or a company; otherwise `simplified`.
+    The owner can force `complete`. Over 400 € a simplified invoice is refused
     (400 `invoices.simplified_over_limit`).
   - A complete invoice needs the recipient's name and full address (400
     `invoices.recipient_required`); a company also needs its tax ID (400
@@ -132,6 +143,9 @@ status: available
     (409 `invoices.owner_stay`); needs charges (409 `invoices.no_charges`), an issuer (409
     `invoices.no_issuer`) and a non-zero total (400 `invoices.zero_total`).
   - Issue date: today in the property's time zone. Operation date: the charges' tax point date.
+    Issuing before the check-out, the invoice screen warns that the invoice will be dated today.
+    A complete invoice without the customer's name and full address can't be issued from the
+    screen: a red alert says what is missing and the issue button stays disabled.
   - The lines are a copy of the charge lines, with their quantity, unit price and whether it
     includes VAT (a rectifying invoice cancels lines with the unit price negated). Issuer,
     recipient and booking data are snapshotted on the invoice.
@@ -212,8 +226,9 @@ status: available
   - The bucket should have an R2 bucket lock (retention 6 years, Código de Comercio art. 30).
 - **UI:** `/bookings/{id}/invoice` issues and rectifies on one page: booking summary, issuer,
   editable lines (quantity × unit price, with VAT included or on top), simplified/complete
-  cards, "Bill to" (a registered guest or another customer; company inferred from the tax ID)
-  and a live PDF preview. The booking panel only lists the invoices with their PDFs and links
+  cards, "Bill to" (see INV-010) with one customer form — "name or company name", tax ID and
+  address, no person/company choice: a company NIF or an EU VAT number makes it a company — and
+  a live PDF preview. The booking panel only lists the invoices with their PDFs and links
   to that page.
 
 ### INV-009 · Invoice book export
@@ -247,9 +262,61 @@ status: available
   page's issuer filter, else the default), year and quarter or whole year (in the first 20 days
   of a quarter it proposes the one just ended), and downloads the ZIP.
 
+### INV-010 · Invoice details at check-in
+status: available
+
+- API: `invoice_question` on `GET /v1/checkin/{code}`; `invoice` on `POST /v1/checkin/{code}/guests`
+  (`choice`, `recipient`, `email`); `checkin_asks_invoice` on the property (PUT/PATCH, owner-only
+  in responses); `checkin_request` on the proposal (INV-003).
+- **Rules**
+  - The check-in asks "who should the invoice be made out to?" before the first guest registers,
+    when the property asks for it (`checkin_asks_invoice`, on by default), has an issuer (its own
+    or the account's default, so it turns on by itself with the first issuer), isn't an owner
+    stay and nobody answered yet. Later guests aren't asked; an answer they send is ignored.
+  - Choices: `guest` ("for me": the guest who answers, with their check-in data) or `other`
+    ("for another person or a company", typed by the guest). There is no "no invoice" choice:
+    every stay is invoiced. Optional: without an answer the proposal works as before.
+  - A typed recipient needs what a complete invoice needs: name (or company name), address,
+    postal code, city and country (400 `validation_error`). Its `kind` follows the tax ID: an EU
+    VAT number or a Spanish company NIF makes it a company, anything else a person.
+  - `email` is where to send the invoice; for `guest`, the guest's own email when omitted.
+  - One answer per booking, kept in `booking_invoice_requests`, apart from `guests`: the
+    traveller registry goes to SES, the invoice details don't. The first answer wins.
+  - The owner reviews it on the invoice screen and can bill someone else; once issued, the
+    recipient is copied into the invoice (INV-004).
+- **UI:** an "Invoice" section in the first guest's form: "for me" or "for another person or a
+  company"; the latter shows one form with "name or company name", tax ID and address. An
+  optional email. "Ask for the invoice details at check-in" in
+  the property's taxes section. On the invoice screen, "Bill to" lists every source of customer
+  data, grouped: what the guest gave at check-in (starred, picked when the screen opens), the
+  registered guests ("Name · guest N"), the corrected invoice's customer when rectifying, the
+  booking's main guest when nobody registered, and other details typed by hand. A guest's data
+  show read-only, with "Edit details" to open the form (it opens by itself when a complete invoice
+  needs data they lack); leaving a guest drops what was typed in its data. The other sources show
+  the form and keep their edits when switching. "Undo my changes" goes back to a source's data.
+
+### INV-011 · Email the invoice
+status: available
+
+- API: `POST /v1/invoices/{id}/emails` (`email`, `locale` es|en, default es) → 201 with the email;
+  `emails` (each with `status` sending | sent | failed) on every invoice; `suggested_email` on
+  `GET /v1/bookings/{id}/invoices` and on the proposal.
+- **Rules**
+  - Owner only, like the rest (another account's invoice: 404 `invoices.not_found`). Any
+    invoice, original or rectifying, as many times as needed. A bad address: 400
+    `invoices.invalid_email`.
+  - Delivered through the notifications outbox (`invoice_to_guest`, email only) with retries; the
+    stored PDF is attached when sending, checked against its SHA-256 (INV-008), never
+    re-rendered. Replies go to the issuer's email when it has one.
+  - Each send is recorded in `invoice_emails`; its status is the one of its notification.
+  - The suggested address: the one given at check-in, else the first registered guest's, else
+    the booking's principal guest's.
+- **UI:** a mail button on each invoice of the booking panel opens "Send invoice": the address
+  (the last one used, else the suggested one) and the email's language. Under each invoice, the
+  last send and its status.
+
 ## Gaps
 
-- Guest fiscal data at check-in and emailing the invoice arrive in phase 2b.
 - VERI\*FACTU (hash chain, QR, AEAT submission) is not implemented; the columns are reserved.
 - No drafts: a proposal is computed on the fly and nothing is saved until issuing.
 - No exchange of a simplified invoice for a complete one (canje): a `recipient_changed`

@@ -1,3 +1,5 @@
+import type { InvoiceRecipient, InvoiceRequestChoice } from "./invoicing";
+
 type CheckinPropertyInfo = {
   name: string;
   address: string;
@@ -26,6 +28,18 @@ export type CheckinResponse = {
   // Booking-derived hint: true when children/infants > 0. Used by the form to
   // ask accompanying adults to declare their "parentesco" to the minor(s).
   has_minors: boolean;
+  // True when the next guest's form should ask who the invoice is made out to:
+  // only before the first guest registers, and when the property asks for it.
+  invoice_question: boolean;
+};
+
+/** The guest's answer to "who should the invoice be made out to?". */
+export type CheckinInvoiceAnswer = {
+  choice: InvoiceRequestChoice;
+  // Required for "person" and "company": name and full address; a company also its tax ID.
+  recipient?: InvoiceRecipient | null;
+  // Where to send the invoice; for "guest", the guest's own email when omitted.
+  email?: string | null;
 };
 
 type GuestDocumentType = "DNI" | "NIE" | "Passport" | "Other";
@@ -56,6 +70,8 @@ export type GuestRegistrationRequest = {
   // Optional marketing opt-in (GDPR consent). The backend only records it for
   // adults (18+) who provided an email.
   marketing_consent?: boolean;
+  // Who the invoice is made out to; only read when `invoice_question` was true.
+  invoice?: CheckinInvoiceAnswer | null;
 };
 
 // Confirmation returned by POST /marketing/unsubscribe/{token}. The email is

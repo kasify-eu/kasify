@@ -58,3 +58,21 @@ body, html {
     font-size: 18px;
   }
 }
+/* Dropdown options (Select, MultiSelect, Autocomplete…) with the main menu's hover and active
+   look (components/menu): Mantine's own hover is almost white. */
+:is(.mantine-Select-option, .mantine-MultiSelect-option, .mantine-Autocomplete-option, .mantine-Combobox-option) {
+  border-radius: 8px;
+  color: var(--kasify-ink-2);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+:is(.mantine-Select-option, .mantine-MultiSelect-option, .mantine-Autocomplete-option, .mantine-Combobox-option):where(
+    :not([data-combobox-disabled])
+  ):is(:hover, [data-combobox-selected]) {
+  background-color: var(--kasify-line-2);
+  color: var(--kasify-ink);
+}
+:is(.mantine-Select-option, .mantine-MultiSelect-option, .mantine-Autocomplete-option, .mantine-Combobox-option)[data-checked] {
+  background-color: var(--kasify-accent-soft);
+  color: var(--kasify-ink);
+  font-weight: 600;
+}

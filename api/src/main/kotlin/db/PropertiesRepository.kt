@@ -107,6 +107,7 @@ open class PropertiesRepository {
                     property.touristLicenseNumber?.let { value ->
                         it[PropertiesTable.touristLicenseNumber] = value.trim().ifEmpty { null }
                     }
+                    property.checkinAsksInvoice?.let { value -> it[PropertiesTable.checkinAsksInvoice] = value }
                 }[PropertiesTable.id]
         }
 
@@ -142,6 +143,7 @@ open class PropertiesRepository {
                     ?.ifEmpty { null }
                     ?.let(Uuid::parse),
             touristLicenseNumber = property.touristLicenseNumber?.trim()?.ifEmpty { null },
+            checkinAsksInvoice = property.checkinAsksInvoice ?: true,
         )
     }
 
@@ -356,6 +358,7 @@ open class PropertiesRepository {
                     property.touristLicenseNumber?.let { value ->
                         it[PropertiesTable.touristLicenseNumber] = value.trim().ifEmpty { null }
                     }
+                    property.checkinAsksInvoice?.let { value -> it[PropertiesTable.checkinAsksInvoice] = value }
                 }.singleOrNull()
                 ?.let { Property.from(it) }
                 ?.let { it.copy(taxRegionCode = taxRegionCodeOf(it.provinceId)) }
@@ -405,6 +408,7 @@ open class PropertiesRepository {
                     patch.currency?.let { value -> it[PropertiesTable.currency] = value.uppercase() }
                     patch.issuerId?.let { value -> it[PropertiesTable.issuerId] = value.trim().ifEmpty { null }?.let(Uuid::parse) }
                     patch.touristLicenseNumber?.let { value -> it[PropertiesTable.touristLicenseNumber] = value.trim().ifEmpty { null } }
+                    patch.checkinAsksInvoice?.let { value -> it[PropertiesTable.checkinAsksInvoice] = value }
                     patch.checkinTime?.let { value ->
                         parseTimeOfDay(value)?.let { time -> it[PropertiesTable.checkinTime] = time }
                     }

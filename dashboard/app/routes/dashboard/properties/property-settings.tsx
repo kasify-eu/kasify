@@ -169,6 +169,7 @@ export default function PropertySettings() {
       providesHotelServices: property?.provides_hotel_services ?? false,
       issuerId: property?.issuer_id ?? "",
       touristLicenseNumber: property?.tourist_license_number ?? "",
+      checkinAsksInvoice: property?.checkin_asks_invoice ?? true,
     },
     validate: {
       name: (value) =>
@@ -322,6 +323,7 @@ export default function PropertySettings() {
         // Owner only; "" goes back to the account's default issuer.
         issuer_id: canEditInvoicing ? values.issuerId : undefined,
         tourist_license_number: canEditTaxes ? values.touristLicenseNumber.trim() : undefined,
+        checkin_asks_invoice: canEditInvoicing ? values.checkinAsksInvoice : undefined,
       };
       if (values.countryCode === SPAIN_ALPHA3) {
         payload.province_id = values.provinceId;
@@ -664,6 +666,20 @@ export default function PropertySettings() {
                 />
               )}
             </FieldRow>
+            {canEditInvoicing && (
+              <Switch
+                label={t("propertySettings.fieldCheckinAsksInvoice")}
+                description={t("propertySettings.fieldCheckinAsksInvoiceDescription")}
+                checked={form.values.checkinAsksInvoice}
+                onChange={(e) => form.setFieldValue("checkinAsksInvoice", e.currentTarget.checked)}
+                size="md"
+                color="var(--kasify-accent, #4F46E5)"
+                styles={{
+                  label: { fontSize: 13, fontWeight: 500, color: "var(--kasify-ink-2, #334155)", paddingBottom: 0 },
+                  description: { fontSize: 12.5, marginBottom: 0 },
+                }}
+              />
+            )}
           </FormSection>
         )}
 

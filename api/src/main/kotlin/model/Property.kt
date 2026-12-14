@@ -44,6 +44,7 @@ data class Property(
     // Issuer of its invoices; null: the account's default issuer (INV-002).
     val issuerId: Uuid? = null,
     val touristLicenseNumber: String? = null,
+    val checkinAsksInvoice: Boolean = true,
 ) {
     companion object : MapModel<Property> {
         override fun from(row: ResultRow): Property =
@@ -76,6 +77,7 @@ data class Property(
                 currency = row[PropertiesTable.currency],
                 issuerId = row[PropertiesTable.issuerId],
                 touristLicenseNumber = row[PropertiesTable.touristLicenseNumber],
+                checkinAsksInvoice = row[PropertiesTable.checkinAsksInvoice],
                 taxRegionCode = if (row.hasValue(ProvincesTable.taxRegionCode)) row[ProvincesTable.taxRegionCode] else null,
             )
     }

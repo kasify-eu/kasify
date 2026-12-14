@@ -110,6 +110,8 @@ export type Property = {
   // Issuer of its invoices; null = the account's default issuer (specs/invoicing.md INV-002). Owner only.
   issuer_id?: string | null;
   tourist_license_number?: string | null;
+  // Whether the guest check-in asks who the invoice is made out to. Owner only.
+  checkin_asks_invoice?: boolean | null;
   // ISO 4217; only EUR is supported for now.
   currency?: string | null;
   // Read-only, from the province: ES-CN, ES-CE, ES-ML for special fiscal regions.
@@ -140,6 +142,7 @@ export type CreatePropertyRequest = {
   // "" goes back to the default issuer / clears the licence.
   issuer_id?: string;
   tourist_license_number?: string;
+  checkin_asks_invoice?: boolean;
   currency?: string;
 };
 
@@ -167,6 +170,7 @@ export type UpdatePropertyRequest = {
   // "" goes back to the default issuer / clears the licence.
   issuer_id?: string;
   tourist_license_number?: string;
+  checkin_asks_invoice?: boolean;
   currency?: string;
 };
 
@@ -193,6 +197,7 @@ export type PropertyPatch = {
   // "" goes back to the default issuer / clears the licence.
   issuer_id?: string;
   tourist_license_number?: string;
+  checkin_asks_invoice?: boolean;
   currency?: string;
 };
 

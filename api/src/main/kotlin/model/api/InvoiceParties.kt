@@ -1,6 +1,7 @@
 package eu.kasify.model.api
 
 import eu.kasify.db.model.BookingChannel
+import eu.kasify.db.model.DbValueEnum
 import eu.kasify.db.model.IssuerType
 import eu.kasify.serialization.JavaLocalDateSerializer
 import kotlinx.serialization.SerialName
@@ -15,30 +16,33 @@ import java.time.LocalDate
 
 /** Kind of tax identification, with the same values VERI*FACTU uses for foreign IDs (IDType). */
 @Serializable
-enum class TaxIdType {
+enum class TaxIdType(
+    // Its value in the `tax_id_type` Postgres enum: the same as in JSON.
+    override val dbValue: String,
+) : DbValueEnum {
     // Spanish NIF / NIE.
     @SerialName("nif")
-    Nif,
+    Nif("nif"),
 
     // VAT number of another EU country (02).
     @SerialName("vat_number")
-    VatNumber,
+    VatNumber("vat_number"),
 
     // Passport (03).
     @SerialName("passport")
-    Passport,
+    Passport("passport"),
 
     // Official ID document of the country of residence (04).
     @SerialName("national_id")
-    NationalId,
+    NationalId("national_id"),
 
     // Certificate of residence (05).
     @SerialName("residence_certificate")
-    ResidenceCertificate,
+    ResidenceCertificate("residence_certificate"),
 
     // Other supporting document (06).
     @SerialName("other")
-    Other,
+    Other("other"),
 }
 
 @Serializable
@@ -51,12 +55,15 @@ data class TaxId(
 
 /** Whether the recipient is a person or a company. */
 @Serializable
-enum class RecipientKind {
+enum class RecipientKind(
+    // Its value in the `recipient_kind` Postgres enum: the same as in JSON.
+    override val dbValue: String,
+) : DbValueEnum {
     @SerialName("person")
-    Person,
+    Person("person"),
 
     @SerialName("company")
-    Company,
+    Company("company"),
 }
 
 /** Who the invoice is addressed to. */

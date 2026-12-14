@@ -58,6 +58,9 @@ object PropertiesTable : Table(name = "properties") {
     val issuerId = uuid("issuer_id").nullable()
     val touristLicenseNumber = text("tourist_license_number").nullable()
 
+    // Whether the guest check-in asks for the invoice details (INV-010).
+    val checkinAsksInvoice = bool("checkin_asks_invoice").default(true)
+
     val deletedAt = timestampWithTimeZone("deleted_at").nullable()
     val createdAt = timestampWithTimeZone("created_at")
     val updatedAt = timestampWithTimeZone("updated_at")

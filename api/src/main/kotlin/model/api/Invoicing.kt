@@ -3,6 +3,7 @@ package eu.kasify.model.api
 import eu.kasify.db.model.BookingLineType
 import eu.kasify.db.model.InvoiceKind
 import eu.kasify.db.model.InvoiceLineSource
+import eu.kasify.db.model.InvoiceRequestChoice
 import eu.kasify.db.model.InvoiceType
 import eu.kasify.db.model.IssuerType
 import eu.kasify.db.model.RectificationReason
@@ -12,6 +13,7 @@ import eu.kasify.db.model.TaxRegime
 import eu.kasify.db.model.TaxTreatment
 import eu.kasify.model.Country
 import eu.kasify.model.IssuerWithStats
+import eu.kasify.model.NotificationStatus
 import eu.kasify.model.api.responses.PaginatedResponse
 import eu.kasify.serialization.JavaLocalDateSerializer
 import eu.kasify.serialization.JavaOffsetDateTimeSerializer
@@ -244,12 +246,15 @@ data class Invoice(
     // Rectifying invoices of this one, oldest first (original invoices only).
     @SerialName("rectified_by")
     val rectifiedBy: List<InvoiceRef> = emptyList(),
+    // Every time it was emailed, oldest first (INV-011). No default: the dashboard needs [].
+    val emails: List<InvoiceEmail>,
 ) {
     companion object {
         fun from(
             invoice: eu.kasify.model.Invoice,
             rectifies: InvoiceRef? = null,
             rectifiedBy: List<InvoiceRef> = emptyList(),
+            emails: List<InvoiceEmail> = emptyList(),
         ): Invoice =
             Invoice(
                 id = invoice.id,
@@ -277,6 +282,7 @@ data class Invoice(
                 rectificationNote = invoice.rectificationNote,
                 rectifies = rectifies,
                 rectifiedBy = rectifiedBy,
+                emails = emails,
             )
 
         fun refOf(invoice: eu.kasify.model.Invoice): InvoiceRef = InvoiceRef(invoice.id, invoice.fullNumber, invoice.issueDate, invoice.rectificationReason)
@@ -353,6 +359,9 @@ data class InvoicesPage(
 @Serializable
 data class BookingInvoicesResponse(
     val invoices: List<Invoice>,
+    // Where to email the invoices (INV-011), as in the proposal.
+    @SerialName("suggested_email")
+    val suggestedEmail: String? = null,
 )
 
 /** Why an invoice can't be issued right now (INV-003). */
@@ -440,4 +449,80 @@ data class InvoiceProposal(
     val lines: List<InvoiceLine>,
     // The booking's invoices already issued, if any.
     val invoices: List<InvoiceSummary>,
+    // What the guest answered at check-in about the invoice (INV-010), if asked.
+    @SerialName("checkin_request")
+    val checkinRequest: CheckinInvoiceRequest? = null,
+    // Where to email the invoice (INV-011): the address given at check-in, else the first
+    // registered guest's, else the booking's principal guest's.
+    @SerialName("suggested_email")
+    val suggestedEmail: String? = null,
 )
+
+/** The guest's answer at check-in to "who should the invoice be made out to?" (INV-010). */
+@Serializable
+data class CheckinInvoiceRequest(
+    val choice: InvoiceRequestChoice,
+    // The guest who answered, for `guest`.
+    @SerialName("guest_id")
+    val guestId: Uuid? = null,
+    // Typed by the guest, for `person` and `company`.
+    val recipient: InvoiceRecipient? = null,
+    val email: String? = null,
+    @Serializable(with = JavaOffsetDateTimeSerializer::class)
+    @SerialName("created_at")
+    val createdAt: OffsetDateTime,
+) {
+    companion object {
+        fun from(request: eu.kasify.model.InvoiceRequest): CheckinInvoiceRequest =
+            CheckinInvoiceRequest(
+                choice = request.choice,
+                guestId = request.guestId,
+                recipient = request.recipient,
+                email = request.email,
+                createdAt = request.createdAt,
+            )
+    }
+}
+
+/** Delivery of an emailed invoice (INV-011). */
+@Serializable
+enum class InvoiceEmailStatus {
+    // Queued or being sent.
+    @SerialName("sending")
+    Sending,
+
+    @SerialName("sent")
+    Sent,
+
+    // Every attempt failed.
+    @SerialName("failed")
+    Failed,
+}
+
+/** An invoice emailed to someone (INV-011). */
+@Serializable
+data class InvoiceEmail(
+    val id: Uuid,
+    val email: String,
+    val locale: String,
+    val status: InvoiceEmailStatus,
+    @Serializable(with = JavaOffsetDateTimeSerializer::class)
+    @SerialName("created_at")
+    val createdAt: OffsetDateTime,
+) {
+    companion object {
+        fun from(email: eu.kasify.model.InvoiceEmail): InvoiceEmail =
+            InvoiceEmail(
+                id = email.id,
+                email = email.email,
+                locale = email.locale,
+                status =
+                    when (email.status) {
+                        NotificationStatus.Sent -> InvoiceEmailStatus.Sent
+                        NotificationStatus.Dead -> InvoiceEmailStatus.Failed
+                        else -> InvoiceEmailStatus.Sending
+                    },
+                createdAt = email.createdAt,
+            )
+    }
+}

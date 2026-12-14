@@ -1,0 +1,1 @@
+{{document_label}} {{invoice_number}} · {{property_name}}

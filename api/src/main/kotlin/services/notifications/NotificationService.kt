@@ -402,14 +402,32 @@ open class NotificationService(
         }
     }
 
+    /**
+     * The outbox row of an invoice emailed to [email] (INV-011): email only. Not enqueued here: the
+     * caller writes it in the same transaction as its `invoice_emails` record, so neither exists
+     * without the other.
+     */
+    fun invoiceEmail(
+        email: String,
+        payload: NotificationPayload,
+    ): NewNotification =
+        NewNotification(
+            groupId = Uuid.random(),
+            userId = null,
+            emailOverride = email,
+            eventType = NotificationType.InvoiceToGuest,
+            channel = NotificationChannelType.Email,
+            payload = payload,
+        )
+
     private suspend fun insert(
         userId: Uuid?,
         emailOverride: String?,
         type: NotificationType,
         channels: List<NotificationChannelType>,
         payload: NotificationPayload,
-    ) {
-        if (channels.isEmpty()) return
+    ): Uuid? {
+        if (channels.isEmpty()) return null
         val groupId = Uuid.random()
         val rows =
             channels.map { channel ->
@@ -424,6 +442,7 @@ open class NotificationService(
             }
         notificationsRepository.enqueue(rows)
         logger.debug { "Enqueued ${rows.size} notification(s) type=${type.dbValue} channels=$channels" }
+        return groupId
     }
 
     private suspend fun bestEffort(

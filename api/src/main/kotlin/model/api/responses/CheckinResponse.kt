@@ -30,6 +30,10 @@ data class CheckinResponse(
     // for "parentesco" (relationship) on adult registrations.
     @SerialName("has_minors")
     val hasMinors: Boolean,
+    // True when the form of the next guest should ask who the invoice is made out to (INV-010):
+    // only before the first guest registers, when the property asks for it and has an issuer.
+    @SerialName("invoice_question")
+    val invoiceQuestion: Boolean,
 ) {
     companion object {
         fun from(
@@ -39,6 +43,7 @@ data class CheckinResponse(
             checkinCompleted: Boolean,
             checkinClosed: Boolean,
             hasMinors: Boolean,
+            invoiceQuestion: Boolean,
         ): CheckinResponse =
             CheckinResponse(
                 property =
@@ -62,6 +67,7 @@ data class CheckinResponse(
                 checkinCompleted = checkinCompleted,
                 checkinClosed = checkinClosed,
                 hasMinors = hasMinors,
+                invoiceQuestion = invoiceQuestion,
             )
     }
 }

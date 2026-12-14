@@ -171,6 +171,36 @@ export type Invoice = {
   rectifies?: InvoiceRef | null;
   // Rectifying invoices of this one, oldest first (original invoices only).
   rectified_by: InvoiceRef[];
+  // Every time it was emailed, oldest first (INV-011).
+  emails: InvoiceEmail[];
+};
+
+export type InvoiceEmailStatus = "sending" | "sent" | "failed";
+export type EmailLocale = "es" | "en";
+
+/** An invoice emailed to someone (INV-011). */
+export type InvoiceEmail = {
+  id: string;
+  email: string;
+  locale: EmailLocale;
+  status: InvoiceEmailStatus;
+  created_at: string;
+};
+
+export type SendInvoiceEmailRequest = { email: string; locale?: EmailLocale };
+
+/** The guest's answer at check-in to "who should the invoice be made out to?" (INV-010). */
+// guest: the guest who answered; other: another person or a company, typed by the guest.
+export type InvoiceRequestChoice = "guest" | "other";
+
+export type CheckinInvoiceRequest = {
+  choice: InvoiceRequestChoice;
+  // The guest who answered, for `guest`.
+  guest_id?: string | null;
+  // Typed by the guest, for `person` and `company`.
+  recipient?: InvoiceRecipient | null;
+  email?: string | null;
+  created_at: string;
 };
 
 export type InvoiceSummary = {
@@ -200,7 +230,11 @@ export type InvoicesPage = {
   total?: number | null;
 };
 
-export type BookingInvoicesResponse = { invoices: Invoice[] };
+export type BookingInvoicesResponse = {
+  invoices: Invoice[];
+  // Where to email the invoices: the check-in address, else the first guest's, else the booking's.
+  suggested_email?: string | null;
+};
 
 export type InvoiceBlocker = "no_issuer" | "no_charges" | "owner_stay" | "already_issued" | "zero_total";
 export type InvoiceWarning =
@@ -234,6 +268,10 @@ export type InvoiceProposal = {
   tax_summary: TaxSummaryEntry[];
   lines: InvoiceLine[];
   invoices: InvoiceSummary[];
+  // What the guest answered at check-in about the invoice, if asked.
+  checkin_request?: CheckinInvoiceRequest | null;
+  // Where to email the invoice.
+  suggested_email?: string | null;
 };
 
 export type IssueInvoiceRequest = {
