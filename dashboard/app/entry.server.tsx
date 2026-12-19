@@ -13,6 +13,16 @@ import { createReadableStreamFromReadable } from "@react-router/node";
 
 const ABORT_DELAY = 5000;
 
+// Security headers for every server-rendered page. No Content-Security-Policy yet:
+// Kinde, the analytics script and Mantine's inline styles need an allowlist first.
+const SECURITY_HEADERS: Record<string, string> = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "SAMEORIGIN",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+};
+
 export default async function handleRequest(
   request: Request,
   responseStatusCode: number,
@@ -50,6 +60,9 @@ export default async function handleRequest(
           const body = new PassThrough();
           const stream = createReadableStreamFromReadable(body);
           responseHeaders.set("Content-Type", "text/html");
+          for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+            responseHeaders.set(name, value);
+          }
 
           resolve(
             new Response(stream, {

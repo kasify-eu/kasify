@@ -16,6 +16,7 @@ WORKDIR /app
 RUN SOURCE_COMMIT=$SOURCE_COMMIT npm run build
 
 FROM node:24-alpine
+ENV NODE_ENV=production
 COPY ./package.json package-lock.json /app/
 COPY --from=production-dependencies-env /app/node_modules /app/node_modules
 COPY --from=build-env /app/build /app/build
